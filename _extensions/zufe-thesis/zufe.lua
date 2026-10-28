@@ -68,12 +68,14 @@ local function configure(meta)
     fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording")
   end
   -- Keep ctex class options, but prevent a second degree/anonymity source.
+  local explicit_fontset = false
   if meta.classoption then
     local classoptions = meta.classoption
     if pandoc.utils.type(classoptions) ~= "List" then classoptions = {classoptions} end
     for _, option in ipairs(classoptions) do
       for name in stringify(option):gmatch("[^,]+") do
         name = name:match("^%s*(.-)%s*$")
+        if name:match("^fontset%s*=") then explicit_fontset = true end
         if name == "bachelor" or name == "master" or name == "doctor" or name == "anony" or name == "noprovenance" then
           fail("set degree, anonymous and provenance through zufe-thesis, not classoption")
         end
@@ -85,6 +87,7 @@ local function configure(meta)
     ["report-style"] = pandoc.MetaString(report),
     anonymous = anonymous,
     provenance = provenance,
+    ["check-windows-fonts"] = pandoc.system.os == "mingw32" and not explicit_fontset,
     ["subtitle-enabled"] = boolean(options, "subtitle-enabled", false),
     author = author_name(meta),
     date = options["date-cn"] or meta.date or pandoc.MetaInlines({}),

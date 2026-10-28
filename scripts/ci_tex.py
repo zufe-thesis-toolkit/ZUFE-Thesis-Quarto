@@ -2,6 +2,8 @@
 
 This bootstrap deliberately refuses local execution. It does not modify the
 developer's TeX installation or install anything when a Quarto extension is added.
+The base archive is pinned; CTAN packages are updated at run time, with their
+installed revision numbers recorded for review rather than claimed as frozen.
 """
 
 from __future__ import annotations
@@ -67,23 +69,35 @@ def main() -> None:
         raise RuntimeError(f"Could not locate unique TinyTeX binaries: {candidates}")
     bin_dir = candidates[0].parent
     environment = {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]}
+    manager = [str(candidates[0])]
+    if platform.system() == "Windows":
+        tex_root = bin_dir.parent.parent
+        perl = tex_root / "tlpkg" / "tlperl" / "bin" / "perl.exe"
+        manager_script = tex_root / "texmf-dist" / "scripts" / "texlive" / "tlmgr.pl"
+        if not perl.is_file() or not manager_script.is_file():
+            raise RuntimeError("Pinned Windows bundle is missing its Perl package manager")
+        # tlmgr.bat may lose the Perl exit status; call the bundled interpreter directly.
+        manager = [str(perl), str(manager_script)]
+        environment["PATH"] = str(perl.parent) + os.pathsep + environment["PATH"]
     for arguments in (
         ["option", "repository", "https://mirrors.mit.edu/CTAN/systems/texlive/tlnet/"],
         ["update", "--self"],
+        # Keep fmtutil, formats and TeX Live infrastructure on a coherent revision.
+        ["update", "--all"],
         ["install", *PACKAGES],
         ["postaction", "install", "script", "xetex"],
     ):
-        subprocess.run([str(candidates[0]), *arguments], env=environment, check=True, timeout=900)
+        subprocess.run([*manager, *arguments], env=environment, check=True, timeout=900)
     inventory = destination / "installed-packages.txt"
     result = subprocess.run(
-        [str(candidates[0]), "list", "--only-installed"], env=environment, check=True,
+        [*manager, "info", "--only-installed", "--data", "name,localrev,cat-version"], env=environment, check=True,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
     )
-    inventory.write_text(result.stdout, encoding="utf-8")
+    inventory.write_text("name,local_revision,package_version\n" + result.stdout, encoding="utf-8")
     with Path(os.environ["GITHUB_PATH"]).open("a", encoding="utf-8") as stream:
         stream.write(str(bin_dir) + "\n")
     with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as stream:
-        stream.write(f"ZUFE_TEX_BUNDLE=TinyTeX {VERSION}\n")
+        stream.write(f"ZUFE_TEX_BUNDLE=TinyTeX base {VERSION}; CTAN packages updated at run time\n")
         stream.write(f"ZUFE_TEX_PACKAGE_INVENTORY={inventory}\n")
         stream.write(f"TEXMFHOME={destination / 'empty-user-texmf'}\n")
     print(f"Installed checksum-verified TinyTeX {VERSION}: {bin_dir}", flush=True)

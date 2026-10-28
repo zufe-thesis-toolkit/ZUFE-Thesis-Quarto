@@ -3,6 +3,7 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #     "pypdf>=6.21.3",
+#     "pypdfium2>=5.14.0",
 #     "pyyaml>=6.0.3",
 # ]
 # ///
@@ -32,6 +33,7 @@ import zlib
 from dataclasses import asdict, dataclass
 
 from pypdf import PdfReader
+import pypdfium2 as pdfium
 import yaml
 
 
@@ -114,7 +116,7 @@ def source_archive(repository: Path, destination: Path) -> Path:
                 continue
             source = repository / relative_name
             if source.is_file():
-                package.write(source, Path("ZUFE-Thesis-Quarto") / relative_name)
+                package.write(source, relative_name)
     require(archive.stat().st_size > 0, "Archive is empty")
     return archive
 
@@ -227,7 +229,15 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     pdf = paper.with_suffix(".pdf")
     require(pdf.is_file(), f"Missing rendered PDF: {pdf}")
     reader = PdfReader(pdf)
-    pages = [page.extract_text() or "" for page in reader.pages]
+    # PDFium correctly decodes Fandol's CMaps, which pypdf currently misreads.
+    document = pdfium.PdfDocument(str(pdf))
+    pages = []
+    for page in document:
+        text_page = page.get_textpage()
+        pages.append(text_page.get_text_range())
+        text_page.close()
+        page.close()
+    document.close()
     text = normalize("\n".join(pages))
     pdf_metadata = normalize(json.dumps(dict(reader.metadata or {}), ensure_ascii=False))
     tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
@@ -270,6 +280,17 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(re.search(pattern, final_log) is None, f"Unresolved final LaTeX diagnostic: {pattern}")
     fonts = embedded_font_names(reader)
     require(len(fonts) >= 3, "Expected embedded Chinese and Latin fonts")
+    explicit_fontset = any("fontset=" in str(option).replace(" ", "")
+                           for option in metadata.get("classoption", []))
+    windows_default = platform.system() == "Windows" and not explicit_fontset
+    probe_present = r"\IfFontExistsTF{SimHei}" in tex
+    require(probe_present == windows_default,
+            "Automatic Windows font checks must run only on Windows without an explicit fontset")
+    fallback_selected = normalize("Windows Chinese fonts unavailable; using Fandol.") in normalize(final_log)
+    if fallback_selected:
+        require(windows_default and any("Fandol" in font for font in fonts),
+                "Windows fallback notice must correspond to embedded Fandol fonts")
+    font_selection = "windows-auto-fandol" if fallback_selected else "explicit-fontset" if explicit_fontset else "platform-default"
     acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)
     require(("ACKIDENTITYX" in text) == acknowledgement_expected, "Acknowledgement inclusion is incorrect")
     if acknowledgement_expected:
@@ -308,7 +329,9 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     artifacts.mkdir(parents=True, exist_ok=True)
     shutil.copy2(pdf, artifacts / f"{case.name}.pdf")
     shutil.copy2(paper.with_suffix(".tex"), artifacts / f"{case.name}.tex")
+    shutil.copy2(paper.with_suffix(".log"), artifacts / f"{case.name}-latex.log")
     return {**asdict(case), "pages": len(pages), "embedded_fonts": sorted(fonts),
+            "font_selection": font_selection,
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
 

@@ -60,5 +60,6 @@ jobs:
         with:
           name: thesis-verification-${{ matrix.os }}
           path: .work/verification/artifacts/
+          include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
