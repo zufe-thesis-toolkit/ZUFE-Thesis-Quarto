@@ -388,7 +388,10 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
 
 
 def negative_checks(source: str, work_dir: Path) -> None:
-    invalid_values = (("degree", "unsupported"), ("report-style", 3), ("anonymous", "sometimes"))
+    invalid_values = (
+        ("degree", "unsupported"), ("report-style", 3),
+        ("anonymous", "sometimes"), ("anonymuos", True),
+    )
     for name, value in invalid_values:
         project = work_dir / f"invalid-{name}"
         logs = project / "logs"

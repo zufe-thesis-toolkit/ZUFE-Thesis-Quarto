@@ -1,6 +1,12 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Runs after Quarto so extracted content retains resolved floats/crossrefs.
 local stringify = pandoc.utils.stringify
+local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class", "date-en"}
+local allowed_options = {}
+for _, key in ipairs(text_fields) do allowed_options[key] = true end
+for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "subtitle-enabled", "date-cn", "keywords-cn", "keywords-en"}) do
+  allowed_options[key] = true
+end
 
 local function fail(message)
   -- Quarto replaces Lua's global error() with a non-fatal logger.
@@ -54,6 +60,9 @@ local function configure(meta)
   if type(options) ~= "table" or (pandoc.utils.type(options) ~= "table" and pandoc.utils.type(options) ~= "MetaMap") then
     fail("zufe-thesis must be a YAML mapping")
   end
+  for key in pairs(options) do
+    if not allowed_options[key] then fail("unknown zufe-thesis option: " .. key) end
+  end
   local degree = stringify(options.degree or "bachelor")
   if degree ~= "bachelor" and degree ~= "master" and degree ~= "doctor" then
     fail("zufe-thesis.degree must be bachelor, master, or doctor")
@@ -93,7 +102,7 @@ local function configure(meta)
     date = options["date-cn"] or meta.date or pandoc.MetaInlines({}),
     appendices = pandoc.MetaList({}),
   })
-  for _, field in ipairs({"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class", "date-en"}) do
+  for _, field in ipairs(text_fields) do
     result[field] = options[field] or pandoc.MetaInlines({})
   end
   result["keywords-cn"] = keywords(options["keywords-cn"], "；")
