@@ -13,12 +13,25 @@ quarto install tinytex
 quarto check
 ```
 
-在空目录安装最新 Release 的写作模板并渲染：
+在空目录安装最新 Release 的写作模板：
 
 ```sh
 mkdir my-thesis
 cd my-thesis
 quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+```
+
+扩展附带 **TeX 宏包安装脚本**。macOS/Linux（含 WSL）可在首次渲染前手动运行：
+
+```sh
+bash _extensions/zufe-thesis/install-tex.sh
+```
+
+脚本检查已有 TinyTeX/TeX Live/MacTeX 环境，自动补装缺少的宏包，可重复运行；只检查时在命令末尾加 `--check`。Windows 原生环境跳过此步，联网渲染时由 Quarto 按需补包。环境选择与故障处理见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md#宏包预装可选)。
+
+最后渲染 PDF：
+
+```sh
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
