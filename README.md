@@ -63,7 +63,7 @@ zufe-thesis:
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板 | `doctor` | 无需设置 |
 
-没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`。`anonymous: true` 会清理封面身份和 PDF 元数据，省略声明、扉页、致谢及封底；正文与图片仍需自行检查。全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
+没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板溯源元数据。`anonymous: true` 会清理封面身份和 PDF 元数据，省略声明、扉页、致谢及封底；正文与图片仍需自行检查。全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 
 **博士页面仍沿用硕士占位资源，仅替换学位称谓。** 本扩展只适配 PDF，最终格式以所在院系要求为准。
 
@@ -115,6 +115,8 @@ $$ {#eq-mean}
 流程见 @fig-workflow，文件分工见 @tbl-files，均值见 @eq-mean。
 已有文献可这样引用 [@knuth1984]。
 ```
+
+标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号自动生成，不手写“图 2.1”；本扩展把图注排在图下、表题排在表上。
 
 新增文献写入 `references.bib`，正文使用 `[@文献键]`；参考文献页自动生成。**附录**写入 `article/appendix.qmd`：
 
