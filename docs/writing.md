@@ -1,0 +1,78 @@
+# 写作示例
+
+标题、图表、公式、引用、include 和代码单元使用标准 Quarto 语法。`zufe-thesis-pdf` 格式、`zufe-thesis:` 参数及下文的摘要／附录／致谢内容块由本扩展提供。
+
+## 分章与引用
+
+从根目录渲染 `index.qmd`。各章放在 `article/`，不重复写 YAML；在入口按顺序引入：
+
+```markdown
+{{< include article/introduction.qmd >}}
+{{< include article/method.qmd >}}
+```
+
+`#` / `##` / `###` 对应章 / 节 / 小节。用 `{#sec-method}` 标记章节、`@sec-method` 引用；`.unnumbered` 不编号，`.unlisted` 不进入目录。图片等资源路径按入口文档组织。
+
+```markdown
+![研究框架](assets/workflow.pdf){#fig-workflow width=80%}
+
+研究框架见 @fig-workflow。
+
+| 变量 | 含义 |
+| --- | --- |
+| Innovation | 创新产出 |
+
+: 变量定义 {#tbl-variables}
+
+$$
+y = \alpha + \beta x + \varepsilon
+$$ {#eq-model}
+
+变量和模型见 @tbl-variables、@eq-model；文献使用 [@knuth1984]。
+```
+
+`bibliography` 指向 `.bib`。扩展使用 BibLaTeX/Biber、GB/T 7714—2015，在正文后生成参考文献；不要再写参考文献标题或重复调用 `\printbibliography`。`nocite: '@*'` 可列出全部条目。
+
+## 摘要、附录与致谢
+
+这些内容可分别保存在 QMD 文件，再由 `index.qmd` include。摘要不另写标题，关键词在 YAML 中配置。
+
+```markdown
+::: {.abstract-cn}
+这里写中文摘要。
+:::
+
+::: {.abstract-en}
+Write the English abstract here.
+:::
+
+::: {.thesis-appendix title="附录 A 补充推导"}
+这里写附录内容；下一级标题使用 ##。
+:::
+
+::: {.acknowledgements}
+这里写致谢。
+:::
+```
+
+附录可有多个，按出现顺序放在参考文献后；摘要和致谢各只允许一个同类块。无需手写 `\appendix` 或页码命令。
+
+## 代码与原生 LaTeX
+
+普通 fenced code block 展示代码；`{python}` / `{r}` 计算单元按 Quarto 规则执行，运行环境由论文项目管理。复杂算法、手工表格与原模板宏可放进 raw LaTeX：
+
+````markdown
+```{=latex}
+\begin{breakablealgorithm}
+\caption{示例算法}
+\begin{algorithmic}[1]
+\State 初始化参数
+\State 返回结果
+\end{algorithmic}
+\end{breakablealgorithm}
+```
+````
+
+原模板的 `listings` 样式 `Python`、`Java`、`C++`，字体命令 `\mystsong`、`\mystkaiti`、`\xihei`、`\lishu`，字号及页面宏均保留。具体写法见 [starter 附录](../article/appendix.qmd)。局部字体命令用 `{...}` 分组，避免影响后文。
+
+定稿前完整渲染，检查目录、编号、缺字、图表分页和引用；匿名稿额外检查正文、图片与 PDF 属性。

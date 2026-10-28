@@ -1,0 +1,38 @@
+title: ZUFE Thesis
+author: SeraphinaGlacia
+version: 0.1.0
+quarto-required: ">=1.10.18"
+contributes:
+  formats:
+    pdf:
+      pdf-engine: xelatex
+      pdf-engine-opts:
+        - -no-mktex=tfm
+      documentclass: zufe-quarto
+      cite-method: biblatex
+      biblio-config: false
+      template: template.tex
+      template-partials:
+        - babel-lang.tex
+      filters:
+        - quarto
+        - zufe.lua
+      format-resources:
+        - zufe-quarto.cls
+        - zufe-quarto-assets
+      top-level-division: chapter
+      number-sections: true
+      toc: true
+      toc-depth: 3
+      indent: true
+      colorlinks: false
+      keep-tex: true
+      lang: zh
+      crossref:
+        chapters: true
+        fig-title: 图
+        tbl-title: 表
+        fig-prefix: 图
+        tbl-prefix: 表
+        eq-prefix: 式
+        sec-prefix: 第

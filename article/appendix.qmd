@@ -1,0 +1,61 @@
+::: {.thesis-appendix title="附录 A 原生 LaTeX 算法与代码"}
+
+以下内容演示原模板的 LaTeX 能力。原生代码块会直接交给 LaTeX，不会执行其中的程序。
+
+**算法示例。** `breakablealgorithm` 支持较长算法跨页，标题和引用仍由 LaTeX 维护。
+
+```{=latex}
+\begin{breakablealgorithm}
+  \caption{计算一组数值的算术平均值}
+  \label{alg-demo-mean}
+  \begin{algorithmic}[1]
+    \Require $n>0$，观测值 $x_1,\ldots,x_n$
+    \Ensure 算术平均值 $m$
+    \State $s\gets 0$
+    \For{$i=1,\ldots,n$}
+      \State $s\gets s+x_i$
+    \EndFor
+    \State $m\gets s/n$
+  \end{algorithmic}
+\end{breakablealgorithm}
+算法~\ref{alg-demo-mean} 与正文的均值定义对应。
+```
+
+**Python、Java 与 C++ 代码样式。** 三种样式来自原模板的 `listings` 配置，也可以使用 `\lstinputlisting` 引用外部文件。
+
+```{=latex}
+\begin{lstlisting}[style=Python,caption={Python 示例},label={lst-demo-python}]
+values = [2, 3, 4]
+mean = sum(values) / len(values)
+print(mean)
+\end{lstlisting}
+
+\begin{lstlisting}[style=Java,caption={Java 示例},label={lst-demo-java}]
+public class MeanExample {
+    public static void main(String[] args) {
+        double mean = (2.0 + 3.0 + 4.0) / 3.0;
+        System.out.println(mean);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=C++,caption={C++ 示例},label={lst-demo-cpp}]
+#include <iostream>
+
+int main() {
+    double mean = (2.0 + 3.0 + 4.0) / 3.0;
+    std::cout << mean << '\n';
+}
+\end{lstlisting}
+```
+
+**字体命令。** 生僻字可以局部使用模板提供的字体，避免影响后续正文。
+
+```{=latex}
+{\mystsong 生僻字示例：垚瑄。}
+{\mystkaiti 楷体示例。}
+{\xihei 黑体示例。}
+{\lishu 隶书示例。}
+```
+
+:::

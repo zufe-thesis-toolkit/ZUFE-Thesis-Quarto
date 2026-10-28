@@ -1,0 +1,11 @@
+::: {.abstract-cn}
+学位论文写作需要协调内容修订、引用管理与格式检查。本文以一个可复现的示例工程说明如何使用 Quarto 组织论文：作者在独立的 QMD 文件中维护章节，通过共享元数据配置封面和摘要，使用文献库管理引用，最终由 LaTeX 生成 PDF。示例涵盖图表、公式、交叉引用、附录和致谢，用于检验从写作源文件到成品的完整流程。
+
+本文展示的是写作与排版方法，不包含真实调查数据或实证研究结论。使用本工程撰写论文时，应将示例信息和正文替换为自己的内容。
+:::
+
+::: {.abstract-en}
+Thesis writing requires coordination among content revision, reference management, and formatting. This example demonstrates a reproducible Quarto project in which chapters are maintained in separate QMD files, shared metadata controls the front matter, and a bibliography manages citations. LaTeX produces the final PDF. Figures, tables, equations, cross-references, appendices, and acknowledgements illustrate the complete rendering workflow.
+
+This document demonstrates a writing and typesetting method. It contains no real survey data or empirical findings. Authors should replace the example metadata and text with their own work.
+:::

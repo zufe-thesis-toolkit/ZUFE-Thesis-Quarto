@@ -1,0 +1,121 @@
+% ZUFE-Thesis Quarto adapter. Upstream page layout remains in zufe-quarto.cls.
+$passoptions.latex()$
+$if(zufe.check-windows-fonts)$
+% English Windows installations may lack the Chinese supplemental fonts.
+% Preserve ctex's normal Windows fontset whenever its complete set is present.
+\RequirePackage{fontspec}
+\newif\ifzufeWindowsFonts
+\zufeWindowsFontstrue
+\IfFontExistsTF{SimSun}{}{\zufeWindowsFontsfalse}
+\IfFontExistsTF{SimHei}{}{\zufeWindowsFontsfalse}
+\IfFontExistsTF{KaiTi}{}{\zufeWindowsFontsfalse}
+\IfFontExistsTF{FangSong}{}{\zufeWindowsFontsfalse}
+\IfFontExistsTF{Microsoft YaHei}{}{\zufeWindowsFontsfalse}
+\IfFontExistsTF{Microsoft YaHei Bold}{}{\zufeWindowsFontsfalse}
+\IfFontExistsTF{LiSu}{}{\zufeWindowsFontsfalse}
+\IfFontExistsTF{YouYuan}{}{\zufeWindowsFontsfalse}
+\ifzufeWindowsFonts\else
+  \PassOptionsToClass{fontset=fandol}{ctexbook}
+  \typeout{ZUFE Thesis: Windows Chinese fonts unavailable; using Fandol.}
+\fi
+$endif$
+\documentclass[$zufe.degree$$if(zufe.anonymous)$,anony,noprovenance$else$$if(zufe.provenance)$$else$,noprovenance$endif$$endif$$for(classoption)$,$classoption$$endfor$]{zufe-quarto}
+\let\zufeOriginalContentsName\contentsname
+\usepackage{iftex}
+\setcounter{secnumdepth}{$if(secnumdepth)$$secnumdepth$$else$2$endif$}
+\setcounter{tocdepth}{$if(toc-depth)$$toc-depth$$else$3$endif$}
+
+% Keep Pandoc/Quarto support for tables, floats, code, links and user headers.
+$common.latex()$
+$after-header-includes.latex()$
+% Quarto's generic defaults must not override the upstream thesis layout.
+\setlength{\emergencystretch}{\maxdimen}
+\AtBeginDocument{\let\contentsname\zufeOriginalContentsName}
+% Pandoc emits \autocite for [@key]; preserve the upstream \cite brackets.
+\DeclareAutoCiteCommand{zufe}{\cite}{\cites}
+\ExecuteBibliographyOptions{autocite=zufe}
+
+$for(bibliography)$
+\addbibresource{$bibliography$}
+$endfor$
+$if(nocite-ids)$
+\nocite{$for(nocite-ids)$$it$$sep$, $endfor$}
+$endif$
+
+\newcommand{\reportStyle}{$zufe.report-style$}
+\newcommand{\thesisTitle}{$title$}
+$if(zufe.abstract-title)$
+\newcommand{\thesisTitleAbs}{$zufe.abstract-title$}
+$endif$
+\newcommand{\thesisTitleEN}{$zufe.title-en$}
+\newcommand{\thesisSubTitle}{$zufe.subtitle$}
+\newcommand{\thesisSubTitleEN}{$zufe.subtitle-en$}
+$if(zufe.subtitle-enabled)$\haveSub{}$endif$
+\newcommand{\deptName}{$zufe.department$}
+\newcommand{\majorName}{$zufe.major$}
+\newcommand{\yourName}{$zufe.author$}
+\newcommand{\yourStudentID}{$zufe.student-id$}
+\newcommand{\mentorName}{$zufe.supervisor$}
+\newcommand{\className}{$zufe.class$}
+\newcommand{\Today}{$zufe.date$}
+\newcommand{\TodayEN}{$zufe.date-en$}
+\newcommand{\abstractCN}{$zufe.abstract-cn$}
+\newcommand{\abstractEN}{$zufe.abstract-en$}
+\newcommand{\keywordsCN}{$zufe.keywords-cn$}
+\newcommand{\keywordsEN}{$zufe.keywords-en$}
+
+\hypersetup{hidelinks,pdftitle={$title-meta$},pdfauthor={$zufe.author$}}
+$if(zufe.anonymous)$
+% The class's anony option alone does not cover these fields or PDF metadata.
+\renewcommand{\schoolCode}{}
+\AtBeginDocument{\hypersetup{pdfauthor={},pdfsubject={},pdfkeywords={},pdfcreator={},pdfproducer={}}}
+$endif$
+
+\begin{document}
+\zufeMakeCover
+$if(zufe.anonymous)$$else$
+\zufeMakeStatement
+\zufeMakeTitlePages
+$endif$
+\frontmatter
+$if(zufe.has-abstract)$
+\input{zufe-quarto-assets/misc/abstract}
+$endif$
+$for(include-before)$
+$include-before$
+$endfor$
+$if(toc)$
+\renewcommand{\baselinestretch}{1.35}
+\tableofcontents
+\newpage
+$endif$
+\mainmatter
+\setlength{\parskip}{0em}
+\renewcommand{\baselinestretch}{1.53}
+% Front-matter pages can change the size even when no abstract resets it.
+\zihao{-4}
+\interfootnotelinepenalty=10000
+
+$body$
+
+$if(bibliography)$
+\input{zufe-quarto-assets/misc/reference}
+$endif$
+$for(zufe.appendices)$
+\unnumchapter{$it.title$}
+$it.content$
+$endfor$
+$if(zufe.acknowledgements)$
+\ifzufeIncludeAcknowledgement
+\unnumchapter{$zufe.acknowledgements-title$}
+\ctexset{section/number=\arabic{section}}
+$zufe.acknowledgements$
+\fi
+$endif$
+$for(include-after)$
+$include-after$
+$endfor$
+$if(zufe.anonymous)$$else$
+\zufeMakeBackCover
+$endif$
+\end{document}

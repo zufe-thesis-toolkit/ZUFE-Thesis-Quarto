@@ -1,0 +1,19 @@
+% Original illustration for ZUFE-Thesis-Quarto, 2026.
+% The generated workflow.pdf is included; users do not need to rebuild it.
+\documentclass{article}
+\usepackage[paperwidth=150mm,paperheight=30mm,margin=3mm]{geometry}
+\usepackage{tikz}
+\pagestyle{empty}
+\begin{document}
+\noindent
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \tikzset{stage/.style={draw=black,rounded corners=1mm,minimum width=27mm,minimum height=13mm,font=\sffamily}}
+  \node[stage] (qmd) at (15,0) {QMD};
+  \node[stage] (quarto) at (52,0) {Quarto};
+  \node[stage] (tex) at (89,0) {XeLaTeX};
+  \node[stage] (pdf) at (126,0) {PDF};
+  \draw[->,thick] (qmd) -- (quarto);
+  \draw[->,thick] (quarto) -- (tex);
+  \draw[->,thick] (tex) -- (pdf);
+\end{tikzpicture}
+\end{document}

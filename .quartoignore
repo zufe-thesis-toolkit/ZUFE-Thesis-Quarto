@@ -1,0 +1,18 @@
+# Developer files are not part of a newly initialized thesis.
+docs/
+tests/
+scripts/
+# Generated files are not starter content. Bundled extension assets are retained.
+/*.pdf
+/*.tex
+/*.log
+/*.aux
+/*.bbl
+/*.bcf
+/*.blg
+/*.run.xml
+/*.toc
+/*.out
+/zufe-quarto.cls
+/zufe-quarto-assets/
+_output/

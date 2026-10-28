@@ -1,0 +1,512 @@
+#!/usr/bin/env -S uv run --locked --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "pypdf>=6.21.3",
+#     "pypdfium2>=5.14.0",
+#     "pyyaml>=6.0.3",
+# ]
+# ///
+"""Render installed thesis formats and inspect their PDF behavior.
+
+The runner creates disposable projects beneath --work-dir. It never renders or
+rewrites the author's source project. Run with --case master for a quick smoke
+check, or omit --case for the complete platform matrix and lifecycle checks.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import zipfile
+import zlib
+from dataclasses import asdict, dataclass
+
+from pypdf import PdfReader
+import pypdfium2 as pdfium
+import yaml
+
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+FORMAT = "zufe-thesis-pdf"
+IDENTITIES = (
+    "AuthIdentityX", "MentorIdentityX", "DeptIdentityX", "MajorIdentityX",
+    "ClassIdentityX", "StudentIdentityX", "ACKIDENTITYX",
+)
+INSTITUTION_IDENTITIES = (
+    "浙江财经大学", "ZHEJIANGUNIVERSITYOFFINANCEANDECONOMICS", "11482",
+    "310018", "gs.zufe.edu.cn", "学源街18号",
+)
+
+
+@dataclass(frozen=True)
+class RenderCase:
+    name: str
+    degree: str
+    report_style: int = 0
+    anonymous: bool = False
+    include_abstracts: bool = True
+    toc: bool = True
+
+
+CASES = tuple(
+    RenderCase(
+        f"{degree}{f'-{style}' if degree == 'bachelor' else ''}"
+        f"{'-anonymous' if anonymous else ''}",
+        degree, style, anonymous,
+    )
+    for degree, style in (("bachelor", 0), ("bachelor", 1), ("bachelor", 2),
+                          ("master", 0), ("doctor", 0))
+    for anonymous in (False, True)
+)
+
+
+def run(command: list[str], cwd: Path, log_file: Path, *, expect_failure: bool = False) -> str:
+    """Execute a bounded command and preserve combined diagnostics for CI review."""
+    resolved = list(command)
+    if executable := shutil.which(resolved[0]):
+        resolved[0] = executable
+    started = time.monotonic()
+    result = subprocess.run(
+        resolved, cwd=cwd, text=True, encoding="utf-8", errors="replace",
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    log_file.write_text(result.stdout, encoding="utf-8")
+    duration = time.monotonic() - started
+    print(f"  {' '.join(command[:3])}: exit {result.returncode}, {duration:.1f}s", flush=True)
+    failed = result.returncode == 0 if expect_failure else result.returncode != 0
+    if failed:
+        print(result.stdout[-12000:], flush=True)
+        expectation = "fail" if expect_failure else "succeed"
+        raise AssertionError(f"Expected command to {expectation}; see {log_file}")
+    return result.stdout
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def source_archive(repository: Path, destination: Path) -> Path:
+    """Package extension and starter sources as a real Quarto archive."""
+    # Match a source release, including developer files; .quartoignore itself must
+    # prove that template installation filters them out.
+    source_list = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=repository, stdout=subprocess.PIPE, check=True,
+    ).stdout.decode("utf-8").split("\0")
+    archive = destination / "ZUFE-Thesis-Quarto-test.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
+        for relative_name in sorted(set(source_list)):
+            if not relative_name:
+                continue
+            source = repository / relative_name
+            if source.is_file():
+                package.write(source, relative_name)
+    require(archive.stat().st_size > 0, "Archive is empty")
+    return archive
+
+
+def install(source: str, project: Path, logs: Path) -> Path:
+    project.mkdir(parents=True, exist_ok=True)
+    run(["quarto", "add", source, "--no-prompt"], project, logs / "install.log")
+    manifests = list((project / "_extensions").rglob("_extension.yml"))
+    require(len(manifests) == 1, f"Expected one installed extension, got {manifests}")
+    return manifests[0].parent
+
+
+def write_figure(path: Path) -> None:
+    """Create a deterministic PNG without adding an imaging dependency."""
+    width, height = 180, 70
+    rows = bytearray()
+    for row in range(height):
+        rows.append(0)
+        for column in range(width):
+            rows.extend((36, 92, 134) if 8 < row < 62 and 8 < column < 172 else (242, 246, 250))
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(bytes(rows))) + chunk(b"IEND", b"")
+    )
+
+
+def case_metadata(case: RenderCase) -> dict:
+    return {
+        "title": "排版验证 & 百分比 % 下划线 _ 井号 #",
+        "author": "AuthIdentityX",
+        "date": "2026-10-28",
+        "date-format": "YYYY年M月",
+        "bibliography": "references.bib",
+        "format": {FORMAT: {"keep-tex": True, "latex-clean": False, "toc": case.toc}},
+        "zufe-thesis": {
+            "degree": case.degree, "report-style": case.report_style,
+            "anonymous": case.anonymous, "provenance": True,
+            "title-en": "Complete thesis rendering verification",
+            "abstract-title": "摘要独立标题验证",
+            "subtitle-enabled": True, "subtitle": "副标题SUBTITLEMARK",
+            "subtitle-en": "English SUBTITLEMARK",
+            "department": "DeptIdentityX", "major": "MajorIdentityX",
+            "student-id": "StudentIdentityX", "supervisor": "MentorIdentityX",
+            "class": "ClassIdentityX", "date-cn": "20xx年6月", "date-en": "October 2026",
+            "keywords-cn": ["排版", "交叉引用", "复现"],
+            "keywords-en": ["typesetting", "cross-reference", "reproducibility"],
+        },
+    }
+
+
+def prepare_fixture(project: Path, metadata: dict, *, omit_appendices: bool = False, include_abstracts: bool = True) -> tuple[Path, dict[Path, str]]:
+    paper_dir = project / "papers"
+    paper_dir.mkdir()
+    project.joinpath("_quarto.yml").write_text(
+        "project:\n  type: default\n  render:\n    - papers/paper.qmd\n", encoding="utf-8"
+    )
+    fixture = REPOSITORY / "tests" / "fixtures"
+    for name in ("references.bib", "external.py"):
+        shutil.copy2(fixture / name, paper_dir / name)
+    body = (fixture / "content.qmd").read_text(encoding="utf-8")
+    table = "| 行号 | 测量值 |\n|---:|---:|\n" + "".join(
+        f"| {index} | {'LONGTABLEFIRST' if index == 1 else 'LONGTABLELAST' if index == 48 else index * 3} |\n"
+        for index in range(1, 49)
+    ) + "\n: 跨页数据表 {#tbl-long}\n"
+    body = body.replace("<!-- LONG_TABLE -->", table).replace(
+        "% LONG_ALGORITHM", "\n".join(r"\State $s \gets s + 1$" for _ in range(48))
+    )
+    if omit_appendices:
+        body = re.sub(r"::: \{\.thesis-appendix[^\n]*\}\n.*?\n:::\n", "", body, flags=re.DOTALL)
+    if not include_abstracts:
+        body = re.sub(r"::: \{\.abstract-(?:cn|en)\}\n.*?\n:::\n", "", body, flags=re.DOTALL)
+    paper = paper_dir / "paper.qmd"
+    paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
+                     + "---\n\n" + body, encoding="utf-8")
+    write_figure(paper_dir / "figure.png")
+    paths = [paper, project / "_quarto.yml", paper_dir / "references.bib", paper_dir / "external.py"]
+    return paper, {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+
+
+def embedded_font_names(reader: PdfReader) -> set[str]:
+    embedded = set()
+    for page in reader.pages:
+        resources = page.get("/Resources")
+        if resources is None:
+            continue
+        fonts = resources.get_object().get("/Font")
+        if fonts is None:
+            continue
+        fonts = fonts.get_object()
+        for font_ref in fonts.values():
+            font = font_ref.get_object()
+            descendants = font.get("/DescendantFonts", [font])
+            for child_ref in descendants:
+                child = child_ref.get_object()
+                descriptor = child.get("/FontDescriptor")
+                if descriptor is not None:
+                    descriptor = descriptor.get_object()
+                    if any(name in descriptor for name in ("/FontFile", "/FontFile2", "/FontFile3")):
+                        embedded.add(str(child.get("/BaseFont", "unknown")))
+    return embedded
+
+
+def assert_aux_number(aux: str, label: str, number: str) -> None:
+    expression = rf"\\newlabel\{{{re.escape(label)}\}}\{{\{{{re.escape(number)}\}}"
+    require(re.search(expression, aux) is not None, f"{label} must be numbered {number}")
+
+
+def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, *, omit_appendices: bool = False) -> dict:
+    pdf = paper.with_suffix(".pdf")
+    require(pdf.is_file(), f"Missing rendered PDF: {pdf}")
+    reader = PdfReader(pdf)
+    # PDFium correctly decodes Fandol's CMaps, which pypdf currently misreads.
+    document = pdfium.PdfDocument(str(pdf))
+    pages = []
+    for page in document:
+        text_page = page.get_textpage()
+        pages.append(text_page.get_text_range())
+        text_page.close()
+        page.close()
+    document.close()
+    text = normalize("\n".join(pages))
+    pdf_metadata = normalize(json.dumps(dict(reader.metadata or {}), ensure_ascii=False))
+    tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
+    aux = paper.with_suffix(".aux").read_text(encoding="utf-8")
+    final_log = paper.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
+    require(len(pages) >= 6, "The complete fixture unexpectedly lost major sections")
+    for token in ("TheTeXbook", "垚瑄"):
+        require(token in text, f"Missing PDF content: {token}")
+    body_size = re.search(r"ZUFE-BODY-FONTSIZE=([\d.]+)", final_log)
+    require(body_size is not None and abs(float(body_size.group(1)) - 12.045) < 0.001,
+            "Body must use 小四 (12 bp / 12.045 TeX pt), regardless of optional frontmatter")
+    require((r"\tableofcontents" in tex) == case.toc, "Table of contents option was ignored")
+    citation = re.search(r"本章验证引用(.+?)、中文生僻字", text)
+    require(citation is not None and "[" in citation.group(1) and "]" in citation.group(1),
+            "Body citations lost the upstream bracket style")
+    require("UNUSEDREFERENCEIDENTITY" not in text, "Uncited bibliography entry was unexpectedly printed")
+    require("??" not in text, "PDF contains an unresolved reference")
+    require("InvalidDate" not in text, "Quarto emitted an invalid completion date")
+    expected_date = metadata["zufe-thesis"].get("date-cn", "2026年10月")
+    require(normalize(expected_date) in text, f"Completion date lost literal wording: {expected_date}")
+    if case.include_abstracts:
+        for token in ("摘要独立标题验证", "Completethesisrenderingverification", "排版", "reproducibility"):
+            require(token in text, f"Missing configured abstract metadata: {token}")
+        require(text.count("这是用于验证完整排版链的中文摘要") == 1, "Chinese abstract was duplicated")
+    else:
+        require("摘要独立标题验证" not in text and "这是用于验证完整排版链的中文摘要" not in text,
+                "Missing abstract Divs produced an abstract page")
+    if metadata["zufe-thesis"]["subtitle-enabled"]:
+        require("SUBTITLEMARK" in text, "Enabled subtitle is missing")
+    require(text.count("TheTeXbook") == 1, "Bibliography was printed more than once")
+    if omit_appendices:
+        require("APPENDIXALPHA" not in text and "APPENDIXBETA" not in text, "Empty appendix input produced appendix content")
+    else:
+        require("APPENDIXALPHA" in text and "APPENDIXBETA" in text, "An appendix was lost")
+        require(text.rfind("TheTeXbook") < text.rfind("APPENDIXALPHA") < text.rfind("APPENDIXBETA"),
+                "Bibliography and appendices are out of order")
+    for first, last in (("LONGTABLEFIRST", "LONGTABLELAST"), ("ALGORITHMFIRST", "ALGORITHMLAST")):
+        first_pages = [index for index, page in enumerate(pages) if first in normalize(page)]
+        last_pages = [index for index, page in enumerate(pages) if last in normalize(page)]
+        require(bool(first_pages) and bool(last_pages) and first_pages[0] < last_pages[-1],
+                f"Expected {first} through {last} to survive across page boundaries")
+    for label, number in (("fig-first", "1.1"), ("tbl-first", "1.1"), ("eq-first", "1-1"),
+                          ("fig-second", "2.1"), ("tbl-second", "2.1"), ("eq-second", "2-1")):
+        assert_aux_number(aux, label, number)
+    require(paper.with_suffix(".bbl").is_file(), "Biber did not produce a bibliography")
+    for pattern in (r"Missing character:", r"Citation .+ undefined", r"Reference .+ undefined",
+                    r"There were undefined (?:references|citations)"):
+        require(re.search(pattern, final_log) is None, f"Unresolved final LaTeX diagnostic: {pattern}")
+    fonts = embedded_font_names(reader)
+    require(len(fonts) >= 3, "Expected embedded Chinese and Latin fonts")
+    explicit_fontset = any("fontset=" in str(option).replace(" ", "")
+                           for option in metadata.get("classoption", []))
+    windows_default = platform.system() == "Windows" and not explicit_fontset
+    probe_present = r"\IfFontExistsTF{SimHei}" in tex
+    require(probe_present == windows_default,
+            "Automatic Windows font checks must run only on Windows without an explicit fontset")
+    fallback_selected = normalize("Windows Chinese fonts unavailable; using Fandol.") in normalize(final_log)
+    if fallback_selected:
+        require(windows_default and any("Fandol" in font for font in fonts),
+                "Windows fallback notice must correspond to embedded Fandol fonts")
+    font_selection = "windows-auto-fandol" if fallback_selected else "explicit-fontset" if explicit_fontset else "platform-default"
+    acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)
+    require(("ACKIDENTITYX" in text) == acknowledgement_expected, "Acknowledgement inclusion is incorrect")
+    if acknowledgement_expected:
+        preceding = "TheTeXbook" if omit_appendices else "APPENDIXBETA"
+        require(text.rfind("ACKIDENTITYX") > text.rfind(preceding), "Acknowledgement precedes backmatter")
+    if case.anonymous:
+        for identity in (*IDENTITIES, *INSTITUTION_IDENTITIES):
+            require(normalize(identity) not in text + pdf_metadata, f"Anonymous PDF exposes {identity}")
+        require("zufe" not in pdf_metadata.lower(), "Anonymous PDF exposes institutional provenance")
+        require("声明及论文使用的授权" not in text, "Anonymous PDF includes declaration page")
+    else:
+        for identity in IDENTITIES[:4]:
+            require(identity in text, f"Named PDF lost identity field: {identity}")
+        if case.degree == "bachelor":
+            for identity in IDENTITIES[4:6]:
+                require(identity in text, f"Bachelor PDF lost identity field: {identity}")
+        if metadata["zufe-thesis"]["provenance"]:
+            require("zufe" in pdf_metadata.lower(), "Named PDF is missing enabled template provenance")
+        else:
+            require("zufe" not in pdf_metadata.lower(), "Disabled provenance still exposes template signature")
+    if case.degree == "bachelor":
+        expected = "本科生毕业论文" if case.report_style == 0 else f"专业实践{case.report_style}"
+        require(expected in text, f"Wrong bachelor report label: {expected}")
+        if case.report_style != 0:
+            require("声明及论文使用的授权" not in text, "Practice report contains declaration page")
+    else:
+        label = "MASTERTHESIS" if case.degree == "master" else "DOCTORALTHESIS"
+        require(label in text, f"Wrong degree label: {label}")
+    if not metadata["zufe-thesis"]["subtitle-enabled"]:
+        require("SUBTITLEMARK" not in text, "Disabled subtitle still appears")
+    if "  \n" in metadata["title"]:
+        title_definition = tex.split(r"\newcommand{\thesisTitle}", 1)[1].split(r"\newcommand", 1)[0]
+        require(r"\\" in title_definition, "Explicit title line break was lost")
+    require(r"\&" in tex and r"\%" in tex and r"\_" in tex and r"\#" in tex,
+            "Special title characters were not escaped")
+    artifacts.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(pdf, artifacts / f"{case.name}.pdf")
+    shutil.copy2(paper.with_suffix(".tex"), artifacts / f"{case.name}.tex")
+    shutil.copy2(paper.with_suffix(".log"), artifacts / f"{case.name}-latex.log")
+    return {**asdict(case), "pages": len(pages), "embedded_fonts": sorted(fonts),
+            "body_font_size_tex_pt": float(body_size.group(1)),
+            "font_selection": font_selection,
+            "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
+
+
+def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict | None = None, alternate_layout: bool = False) -> dict:
+    project = work_dir / case.name / "project with spaces"
+    logs = work_dir / case.name / "logs"
+    install(source, project, logs)
+    metadata = case_metadata(case)
+    if options:
+        for key, value in options.items():
+            if value is None:
+                metadata["zufe-thesis"].pop(key, None)
+            else:
+                metadata["zufe-thesis"][key] = value
+    if alternate_layout:
+        metadata["title"] = "排版验证 & 百分比 %  \n下划线 _ 井号 #"
+        metadata["classoption"] = ["fontset=fandol"]
+    paper, source_hashes = prepare_fixture(project, metadata, omit_appendices=alternate_layout,
+                                          include_abstracts=case.include_abstracts)
+    run(["quarto", "inspect", "papers/paper.qmd"], project, logs / "inspect.log")
+    run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project, logs / "render.log")
+    for path, digest in source_hashes.items():
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == digest, f"Rendering rewrote source: {path}")
+    result = inspect_pdf(case, paper, metadata, work_dir / "artifacts", omit_appendices=alternate_layout)
+    shutil.copy2(logs / "render.log", work_dir / "artifacts" / f"{case.name}.log")
+    print(f"PASS {case.name}: {result['pages']} pages", flush=True)
+    return result
+
+
+def lifecycle_checks(source: str, work_dir: Path) -> None:
+    project = work_dir / "lifecycle" / "existing project"
+    logs = work_dir / "lifecycle" / "logs"
+    extension = install(source, project, logs)
+    user_file = project / "user-note.qmd"
+    user_file.write_text("# Existing author content\n", encoding="utf-8")
+    manifest = extension / "_extension.yml"
+    original = manifest.read_bytes()
+    manifest.write_bytes(original + b"\n# local edit to be replaced by update\n")
+    run(["quarto", "update", "extension", source, "--no-prompt"], project, logs / "update.log")
+    require(manifest.read_bytes() == original, "Extension update did not restore the packaged file")
+    extension_id = extension.relative_to(project / "_extensions").as_posix()
+    run(["quarto", "remove", extension_id, "--no-prompt"], project, logs / "remove.log")
+    require(not manifest.exists(), "Extension removal left its manifest behind")
+    require(user_file.read_text(encoding="utf-8") == "# Existing author content\n", "Lifecycle overwrote author content")
+    starter = work_dir / "lifecycle" / "new thesis"
+    starter.mkdir()
+    run(["quarto", "use", "template", source, "--no-prompt"], starter, logs / "template.log")
+    require((starter / "index.qmd").is_file(), "Starter installation did not provide index.qmd")
+    require(any((starter / "article").glob("*.qmd")), "Starter has no modular chapter sources")
+    for development_path in ("scripts", "tests", ".github", ".work"):
+        require(not (starter / development_path).exists(), f"Starter leaked development files: {development_path}")
+    run(["quarto", "render", "index.qmd", "--to", FORMAT], starter, logs / "starter-render.log")
+    require((starter / "_output" / "index.pdf").is_file(), "Installed starter did not render")
+    print("PASS install / update / remove / starter", flush=True)
+
+
+def negative_checks(source: str, work_dir: Path) -> None:
+    invalid_values = (
+        ("degree", "unsupported"), ("report-style", 3),
+        ("anonymous", "sometimes"), ("anonymuos", True),
+    )
+    for name, value in invalid_values:
+        project = work_dir / f"invalid-{name}"
+        logs = project / "logs"
+        install(source, project, logs)
+        metadata = case_metadata(CASES[0])
+        metadata["zufe-thesis"][name] = value
+        prepare_fixture(project, metadata)
+        output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
+                     logs / "expected-error.log", expect_failure=True)
+        require(name in output, f"Invalid {name} did not produce an actionable field-specific error")
+    project = work_dir / "invalid-missing-title"
+    logs = project / "logs"
+    install(source, project, logs)
+    metadata = case_metadata(CASES[0])
+    del metadata["title"]
+    prepare_fixture(project, metadata)
+    output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
+                 logs / "expected-error.log", expect_failure=True)
+    require("title" in output, "Missing title did not produce an actionable error")
+    project = work_dir / "invalid-date"
+    logs = project / "logs"
+    install(source, project, logs)
+    metadata = case_metadata(CASES[0])
+    metadata["date"] = "not-a-date"
+    del metadata["zufe-thesis"]["date-cn"]
+    prepare_fixture(project, metadata)
+    output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
+                 logs / "expected-error.log", expect_failure=True)
+    require("date" in output.lower(), "Invalid date did not produce an actionable error")
+    project = work_dir / "missing-font"
+    logs = project / "logs"
+    extension = install(source, project, logs)
+    fonts = list(extension.rglob("simhei.ttf"))
+    require(len(fonts) == 1, "Bundled simhei.ttf is missing before the corruption test")
+    fonts[0].unlink()
+    metadata = case_metadata(CASES[0])
+    metadata["format"][FORMAT]["latex-auto-install"] = False
+    prepare_fixture(project, metadata)
+    output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
+                 logs / "expected-error.log", expect_failure=True)
+    require("simhei" in output, "Missing font did not identify the missing resource")
+    print("PASS invalid metadata / date / missing font", flush=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case", action="append", choices=[case.name for case in CASES])
+    parser.add_argument("--work-dir", type=Path, default=REPOSITORY / ".work" / "verification")
+    parser.add_argument("--source", help="Install this Quarto archive or remote tag instead of packaging the checkout")
+    parser.add_argument("--skip-matrix", action="store_true", help="Run only the extra and lifecycle checks")
+    parser.add_argument("--skip-lifecycle", action="store_true")
+    parser.add_argument("--skip-extra", action="store_true")
+    args = parser.parse_args()
+    work_dir = args.work_dir.resolve()
+    if work_dir.exists():
+        parser.error(f"Work directory already exists; choose a new --work-dir: {work_dir}")
+    work_dir.mkdir(parents=True)
+    source = args.source or str(source_archive(REPOSITORY, work_dir))
+    if args.source and Path(args.source).is_file():
+        source = str(Path(args.source).resolve())
+    selected = [] if args.skip_matrix else [case for case in CASES if args.case is None or case.name in args.case]
+    summary = {"platform": platform.platform(), "python": platform.python_version(), "source": args.source or Path(source).name,
+               "tex_bundle": os.environ.get("ZUFE_TEX_BUNDLE", "system TeX installation"),
+               "cases": [], "status": "running"}
+    summary_path = work_dir / "artifacts" / "summary.json"
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    if inventory_path := os.environ.get("ZUFE_TEX_PACKAGE_INVENTORY"):
+        shutil.copy2(inventory_path, summary_path.parent / "tex-packages.txt")
+    try:
+        summary["quarto"] = run(["quarto", "--version"], REPOSITORY, work_dir / "quarto-version.log").strip()
+        for case in selected:
+            summary["cases"].append(render_case(case, source, work_dir))
+        if not args.skip_extra:
+            extra = RenderCase("bachelor-no-provenance-or-subtitle", "bachelor")
+            summary["cases"].append(render_case(extra, source, work_dir,
+                options={"provenance": False, "subtitle-enabled": False, "date-cn": None,
+                         "keywords-cn": "排版；交叉引用；复现", "keywords-en": "typesetting; reproducibility"},
+                alternate_layout=True))
+            for toc in (True, False):
+                no_abstract = RenderCase(f"bachelor-no-abstract{'-no-toc' if not toc else ''}", "bachelor",
+                                         include_abstracts=False, toc=toc)
+                summary["cases"].append(render_case(no_abstract, source, work_dir))
+            negative_checks(source, work_dir)
+        if not args.skip_lifecycle:
+            lifecycle_checks(source, work_dir)
+        summary["status"] = "passed"
+        print(f"All requested checks passed. Artifacts: {summary_path.parent}", flush=True)
+        return 0
+    except (AssertionError, OSError, subprocess.TimeoutExpired) as error:
+        summary["status"] = "failed"
+        summary["error"] = str(error)
+        print(f"FAIL: {error}", file=sys.stderr, flush=True)
+        return 1
+    finally:
+        if summary["status"] == "failed":
+            for log in work_dir.glob("*/logs/*.log"):
+                diagnostic = summary_path.parent / "diagnostics" / log.parent.parent.name / log.name
+                diagnostic.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(log, diagnostic)
+        summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
