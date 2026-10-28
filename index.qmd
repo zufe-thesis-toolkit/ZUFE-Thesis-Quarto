@@ -1,0 +1,36 @@
+---
+title: "基于 Quarto 的学位论文协作写作方法"
+author: "示例作者"
+date: "2026-10-01"
+date-format: "YYYY年M月"
+bibliography: references.bib
+zufe-thesis:
+  degree: bachelor
+  report-style: 0
+  anonymous: false
+  provenance: true
+  title-en: "A Collaborative Thesis Writing Method Based on Quarto"
+  subtitle-enabled: true
+  subtitle: "从结构化源文件到可复现的 PDF"
+  subtitle-en: "From Structured Sources to Reproducible PDF"
+  department: "示例学院"
+  major: "示例专业"
+  student-id: "202600000001"
+  supervisor: "示例导师"
+  class: "示例班级"
+  date-en: "October 2026"
+  keywords-cn: [学位论文, 协作写作, 可复现排版]
+  keywords-en: [Thesis, Collaborative writing, Reproducible typesetting]
+---
+
+{{< include article/abstract.qmd >}}
+
+{{< include article/introduction.qmd >}}
+
+{{< include article/method.qmd >}}
+
+{{< include article/results.qmd >}}
+
+{{< include article/appendix.qmd >}}
+
+{{< include article/acknowledgements.qmd >}}

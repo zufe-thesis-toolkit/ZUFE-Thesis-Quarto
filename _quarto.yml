@@ -1,0 +1,10 @@
+project:
+  type: default
+  render:
+    - index.qmd
+  output-dir: _output
+
+format: zufe-thesis-pdf
+
+lang: zh
+editor: source

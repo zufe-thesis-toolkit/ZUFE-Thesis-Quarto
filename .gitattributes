@@ -1,0 +1,7 @@
+*.ttf binary
+*.png binary
+*.pdf binary
+
+# Preserve vendored upstream bytes, including their original whitespace.
+_extensions/zufe-thesis/zufe-quarto.cls -whitespace
+_extensions/zufe-thesis/zufe-quarto-assets/** -whitespace

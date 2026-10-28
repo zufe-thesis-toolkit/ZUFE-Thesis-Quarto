@@ -1,0 +1,111 @@
+::: {.abstract-cn}
+这是用于验证完整排版链的中文摘要，包含**强调**与数学表达式 $E=mc^2$。
+
+第二段用于检查多段摘要。摘要内容不得在正文中重复输出。
+:::
+
+::: {.abstract-en}
+This abstract checks **formatted text**, multiple paragraphs, and mathematics $E=mc^2$.
+
+The second paragraph verifies the original template's abstract layout.
+:::
+
+# 引言 {#sec-introduction}
+
+本章验证引用 [@knuth1984; @zhang2024]、中文生僻字和脚注。[^note]
+图片见 @fig-first，表格见 @tbl-first，公式见 @eq-first。
+
+[^note]: 这是用于验证脚注及链接的内容。
+
+![第一章示意图](figure.png){#fig-first width=35mm}
+
+| 项目 | 数值 |
+|:-----|-----:|
+| 甲   | 10   |
+| 乙   | 20   |
+
+: 第一章数据表 {#tbl-first}
+
+$$
+E=mc^2
+$$ {#eq-first}
+
+```python
+def square(value):
+    return value * value
+```
+
+```{=latex}
+{\mystsong 垚瑄}\quad{\mystkaiti 字体测试}\quad{\xihei 黑体测试}\quad{\lishu 隶书测试}
+```
+
+# 方法与结果 {#sec-results}
+
+跨章引用仍应使用原模板编号：@fig-first、@tbl-first、@eq-first。
+本章另有 @fig-second、@tbl-second 和 @eq-second。
+
+![第二章示意图](figure.png){#fig-second width=35mm}
+
+| 方案 | 误差 |
+|:-----|-----:|
+| A    | 0.1  |
+| B    | 0.2  |
+
+: 第二章结果表 {#tbl-second}
+
+$$
+x^2+y^2=1
+$$ {#eq-second}
+
+## 跨页长表
+
+<!-- LONG_TABLE -->
+
+## 原模板算法与代码接口
+
+```{=latex}
+\begin{breakablealgorithm}
+\caption{可跨页算法验证}\label{alg-regression}
+\begin{algorithmic}[1]
+\Require $n > 0$
+\Ensure $s = n$
+\State ALGORITHMFIRST
+\State $s \gets 0$
+% LONG_ALGORITHM
+\State ALGORITHMLAST
+\end{algorithmic}
+\end{breakablealgorithm}
+
+算法\ref{alg-regression}保留原模板的环境与编号。
+```
+
+```{=latex}
+\lstinputlisting[style=Python,caption={外部 Python 文件}]{external.py}
+\begin{lstlisting}[style=Java,caption={Java 示例}]
+class Example { public static void main(String[] args) {} }
+\end{lstlisting}
+\begin{lstlisting}[style=C++,caption={C++ 示例}]
+int main() { return 0; }
+\end{lstlisting}
+```
+
+```{=latex}
+\begin{tabular}{ll}
+\toprule
+\multirow{2}{*}{合并单元格} & 第一行 \\
+ & 第二行 \\
+\bottomrule
+\end{tabular}
+```
+
+::: {.thesis-appendix title="附录 A 补充材料"}
+APPENDIXALPHA 用于验证第一个附录的位置。
+:::
+
+::: {.thesis-appendix title="附录 B 复现说明"}
+APPENDIXBETA 用于验证多个附录，不能变成新的正文编号章。
+:::
+
+::: {.acknowledgements}
+ACKIDENTITYX 感谢导师和家人的帮助。匿名版本及本科实践报告不能输出这一段。
+:::
