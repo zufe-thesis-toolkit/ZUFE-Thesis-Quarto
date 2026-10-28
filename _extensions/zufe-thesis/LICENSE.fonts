@@ -1,15 +1,30 @@
-Third-party font notice
+Third-party font notice — redistribution not verified
 
 Source: sqsssq/ZUFE-Thesis v1.2.1
 https://github.com/sqsssq/ZUFE-Thesis/tree/v1.2.1/fonts
 
-simhei.ttf: SimHei, Beijing ZhongYi Electronics Co., 1995–2005.
-stkaiti.ttf: STKaiti, Changzhou SinoType Technology Co., Ltd., 1991–1998.
-stsong.ttf: STSong, Changzhou SinoType Technology Co., Ltd., 1991–1998.
+simhei.ttf: SimHei 5.01, Beijing ZhongYi Electronics Co., 1995–2005.
+stkaiti.ttf: STKaiti 1.02, Changzhou SinoType Technology Co., Ltd., 1991–1998.
+stsong.ttf: STSong 1.02, Changzhou SinoType Technology Co., Ltd., 1991–1998.
 
-The project maintainer has confirmed noncommercial use and redistribution
-with this extension. The font files retain their original rights; neither
-the template's MIT license nor the adapter's AGPL license relicenses them.
-The files contain copyright notices, but no separate embedded license text.
-This notice does not grant commercial font rights. School graphics also
-retain their original third-party rights.
+Audit date: 2026-10-28. No permission covering public redistribution of
+these raw font files with this extension has been verified. The previous
+statement that noncommercial redistribution was confirmed is withdrawn.
+Noncommercial use alone does not establish redistribution permission.
+
+All three files have OS/2.fsType = 0x0008 (editable document embedding),
+copyright notices, and no embedded license text or URL (name IDs 13/14).
+Document embedding flags do not establish permission to distribute raw
+font files as software resources. The fonts retain their original rights;
+neither the upstream MIT license nor the adapter's AGPL relicenses them.
+This notice is attribution and audit information, not a font license grant.
+
+Public packages must omit these files unless a rights holder's permission
+covering their redistribution is obtained and documented.
+
+References:
+https://learn.microsoft.com/en-us/typography/opentype/spec/os2#fstype
+https://learn.microsoft.com/en-us/typography/fonts/font-faq
+https://sinotype.vcg.com/
+
+School graphics retain their original third-party rights.

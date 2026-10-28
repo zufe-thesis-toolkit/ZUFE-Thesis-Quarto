@@ -16,13 +16,13 @@
 
 ## 字体与运行环境
 
-- 捆绑 `simhei.ttf`、`stkaiti.ttf`、`stsong.ttf`，用于原模板专用命令，无需安装到系统；第三方归属与分发范围见 [LICENSE.fonts](../_extensions/zufe-thesis/LICENSE.fonts)。
+- 当前私有版包含 `simhei.ttf`、`stkaiti.ttf`、`stsong.ttf`，用于原模板专用命令。尚未核实其原始字体再分发授权；私有发布不构成授权，公开发行前必须移除或取得明确许可。见 [LICENSE.fonts](../_extensions/zufe-thesis/LICENSE.fonts)。
 - 西文优先 Times New Roman，缺失时用 TeX Gyre Termes；隶书依次探测 LiSu、隶书、STLiti、华文隶书、Baoli SC，缺失时用捆绑黑体。
 - Windows 未指定 `fontset=` 时检查 SimSun、SimHei、KaiTi、FangSong、Microsoft YaHei、Microsoft YaHei Bold、LiSu、YouYuan，任一缺失则为 ctex 选择 Fandol。完整 Windows 字体环境和其他平台保持原逻辑。
 - `classoption: [fontset=fandol]` 等显式配置优先，扩展不会覆盖；选择的字体集须在本机可用。Python/R 及分析依赖也由论文项目管理。
 
 ## 升级
 
-先保存论文的 Git 改动，再用 `quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto@新tag` 更新并完整渲染。论文的 QMD、BibTeX 与 YAML 不会自动迁移；不要把个人内容写入扩展内部文件。
+先保存论文的 Git 改动，再从私有 Release 下载新版本 ZIP，在论文根目录运行 `quarto update extension /实际路径/新版本.zip` 并完整渲染。论文的 QMD、BibTeX 与 YAML 不会自动迁移；不要把个人内容写入扩展内部文件。
 
 环境细节见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)，实际构建与版式检查见 [验证记录](validation.md)。

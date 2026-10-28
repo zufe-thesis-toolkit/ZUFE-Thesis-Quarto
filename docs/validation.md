@@ -35,7 +35,7 @@ uv run --locked --script scripts/verify.py --case master --work-dir .work/check-
 - macOS、Quarto 1.10.18：10 个基础模式、1 个额外参数场景、7 个负向测试及安装／更新／移除／模板渲染全部通过。本科、硕士和匿名硕士 PDF 的代表性页面已完成独立视觉检查；受测的 33 个运行时文件与发布候选源码一致。
 - Windows / Linux：当前版本尚未完成验证。初轮 CI 发现的问题已修正，远端重跑受 GitHub 账户付款/额度限制，初始发布不作三平台验证通过的声明。
 
-后续验证见 [GitHub Actions](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，版本变更与发布附件统一记录在 [Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
+首版仅发布私有 Release，仓库保持私有；字体原文件再分发授权尚未核实，详见 [字体声明](../_extensions/zufe-thesis/LICENSE.fonts)。后续验证见 [GitHub Actions](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，版本变更与发布附件统一记录在 [Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
 ## 同环境上游对照（2026-10-28）
 
