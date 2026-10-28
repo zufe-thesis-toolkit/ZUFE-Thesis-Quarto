@@ -39,10 +39,23 @@ PACKAGE_MANIFEST = Path(__file__).resolve().parents[1] / "_extensions/zufe-thesi
 
 
 def read_packages(manifest: Path) -> list[str]:
-    packages = [name for line in manifest.read_text(encoding="utf-8").splitlines()
-                if (name := line.partition("#")[0].strip())]
-    if not packages or any(re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", name) is None for name in packages):
-        raise ValueError(f"Expected one TeX Live package name per line in {manifest}")
+    """Read all package roots, including optional resources, for disposable CI."""
+    packages: list[str] = []
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        fields = line.partition("#")[0].split()
+        if not fields:
+            continue
+        if len(fields) != 3:
+            raise ValueError(f"Expected package, scope and resource probes in {manifest}: {line}")
+        name, scope, resources = fields
+        valid_resources = (resources == "-" if scope == "system" else
+                           re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9,._-]*", resources) is not None)
+        if (re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", name) is None
+                or scope not in {"system", "required", "optional"} or not valid_resources):
+            raise ValueError(f"Invalid TeX package entry in {manifest}: {line}")
+        packages.append(name)
+    if not packages:
+        raise ValueError(f"Empty TeX package manifest: {manifest}")
     return packages
 
 

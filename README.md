@@ -6,10 +6,19 @@
 
 ## 二、快速开始
 
-安装 [Quarto 1.10.18+](https://quarto.org/docs/get-started/)（macOS 可用 `brew install --cask quarto`）。已有 TeX Live/MacTeX 可复用；没有 TeX 时先运行：
+以下按推荐 macOS 工作流配置：[Quarto 1.10.18+](https://quarto.org/docs/get-started/) 负责渲染，BasicTeX/MacTeX 提供 TeX 引擎，Homebrew 提供 Biber，额外宏包装入用户目录。
+
+先安装 [Homebrew](https://brew.sh/)，再手动安装缺少的基础软件；已有 MacTeX 可跳过 BasicTeX：
 
 ```sh
-quarto install tinytex
+brew install --cask quarto
+brew install --cask basictex
+brew install biber
+```
+
+首次安装 BasicTeX 后重新打开终端，确认环境可用：
+
+```sh
 quarto check
 ```
 
@@ -21,13 +30,15 @@ cd my-thesis
 quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-扩展附带 **TeX 宏包安装脚本**。macOS/Linux（含 WSL）可在首次渲染前手动运行：
+扩展附带 **macOS 环境检查与宏包安装脚本**。在首次渲染前手动运行：
 
 ```sh
 bash _extensions/zufe-thesis/install-tex.sh
 ```
 
-脚本检查已有 TinyTeX/TeX Live/MacTeX 环境，自动补装缺少的宏包，可重复运行；只检查时在命令末尾加 `--check`。Windows 原生环境跳过此步，联网渲染时由 Quarto 按需补包。环境选择与故障处理见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md#宏包预装可选)。
+脚本按实际可找到的文件检查宏包，只把缺失的必要宏包补装到用户 `TEXMFHOME`（通常为 `~/Library/texmf`），再试编译中文、公式和参考文献，可重复运行。可选依赖只提示；加 `--check` 可检查并试编译而不安装。
+
+基础软件由上面的命令手动安装，详见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md#macos-环境检查与宏包补装)。
 
 最后渲染 PDF：
 
@@ -35,7 +46,9 @@ bash _extensions/zufe-thesis/install-tex.sh
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
-已有源码可直接在仓库根目录执行渲染命令。用 VS Code 打开整个文件夹：`index.qmd` 填信息，`article/` 写章节，`assets/` 放图片；输出是 `_output/index.pdf`。首次渲染可能联网补齐 TeX 宏包。
+已有源码可在仓库根目录执行上述脚本和渲染命令。用 VS Code 打开整个文件夹：`index.qmd` 填信息，`article/` 写章节，`assets/` 放图片；输出是 `_output/index.pdf`。此格式默认使用 PATH 中的 TeX，关闭渲染时自动补包；遇到缺包时重新运行脚本。
+
+Linux/Windows 仍可使用该格式，但需自行准备 XeLaTeX、Biber 与宏包；安装脚本仅支持 macOS。
 
 已有论文项目只安装扩展：
 
@@ -43,7 +56,9 @@ quarto render index.qmd --to zufe-thesis-pdf
 quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-随后设置 `format: zufe-thesis-pdf`。需要固定版本以复现论文时，保存该 Release 的 ZIP，并改用本地路径安装。TeX 环境检查与宏包预装见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)。
+随后设置 `format: zufe-thesis-pdf`。需要固定版本以复现论文时，保存该 Release 的 ZIP，并改用本地路径安装。
+
+TeX 环境检查与宏包预装见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)。
 
 ## 三、参数设置
 

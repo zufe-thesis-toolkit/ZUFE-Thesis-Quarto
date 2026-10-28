@@ -15,8 +15,8 @@
 | `_extensions/zufe-thesis/zufe-quarto.cls` | 上游 class，仅调整名称与资源路径 |
 | `scripts/verify.py` | 安装、渲染、PDF 与负向检查 |
 | `scripts/ci_tex.py` | 仅供临时 CI runner 安装 TeX；拒绝本机运行 |
-| `_extensions/zufe-thesis/install-tex.sh` | 用户手动检查或预装 TeX 宏包 |
-| `_extensions/zufe-thesis/tex-packages.txt` | 用户安装器与 CI 共用的宏包清单 |
+| `_extensions/zufe-thesis/install-tex.sh` | macOS 系统 TeX、用户宏包与 Homebrew Biber 的检查及补包 |
+| `_extensions/zufe-thesis/tex-packages.txt` | 包名、用途和资源探针；CI 安装全部包，macOS 只补必要缺项 |
 
 ```sh
 uv run --locked --script scripts/verify.py
@@ -32,10 +32,12 @@ uv run --locked --script scripts/verify.py --case master --work-dir .work/check-
 
 自动检查覆盖页序与页码、跨章编号、引用、脚注、跨页表格/算法、多个附录、三种 listings 样式、内嵌字体、身份字符串与 PDF 元数据，以及安装、更新、移除、模板初始化、含空格路径和子目录入口。
 
-## v0.2.1 平台状态
+## v0.2.2 平台状态
 
-- macOS、Quarto 1.10.18：10 个基础模式、3 个额外参数场景、7 个负向测试及安装／更新／移除／模板渲染全部通过，共生成 14 份 PDF。使用独立 TinyTeX-0 v2026.10，关闭个人宏包目录与 Quarto 自动补包；渲染前后 178 条包记录完全一致。
-- 安装器：12 项行为测试、真实宏包安装后的检查与重复运行通过。空白环境的旧基础工具需先更新 `tlmgr` 与 `texlive-scripts`、重建 XeLaTeX 格式；手动恢复步骤见 [FAQ](faq.md#宏包预装可选)。脚本不自动升级整套环境，新增格式文件缺失检查，避免只凭包清单误报可用。
+- macOS、Quarto 1.10.18：使用本机 BasicTeX 2026、用户宏包目录和 Homebrew Biber 2.21；关闭 TinyTeX 优先选择与渲染自动补包。10 个基础模式、3 个额外参数场景、7 个负向测试及安装／更新／移除／模板渲染全部通过，共生成 14 份 PDF。
+- 安装器：21 组行为测试通过，覆盖用户模式安装、格式生成、重复执行、只读检查、基础软件缺失、路径异常及编译失败。实际在用户树副本移除 `lipsum` 与数据库后，初始化、补装、检查及重复执行通过。
+- 冷启动：保留系统 BasicTeX 与 Homebrew Biber，使用空白用户宏包、格式及缓存目录。脚本单次补齐 13 项必要包（实际安装 33 个包及依赖），生成用户格式；重复执行、检查和整篇示例渲染全部通过。未升级系统 TeX。
+- 本机环境核对：系统与用户包版本清单、4,323 个个人宏包文件的 SHA-256、个人 XeLaTeX 格式文件均保持不变。示例 12 页与修改前同环境输出在 72 dpi 下逐像素一致；检查图表、公式及引用页面未见排版变化。
 - Windows / Linux：当前版本尚未完成验证。初轮 CI 发现的问题已修正，远端重跑受 GitHub 账户付款/额度限制，初始发布不作三平台验证通过的声明。
 
 后续验证见 [GitHub Actions](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，版本变更与发布附件统一记录在 [Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。

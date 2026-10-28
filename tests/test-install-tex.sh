@@ -1,184 +1,398 @@
 #!/bin/bash
-# Exercise installer behavior without contacting TeX Live or changing real packages.
+# Validate the local macOS policy without touching real TeX, Homebrew, or HOME.
 set -eu
 
 repository=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/zufe installer tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 installer="$work/extension with spaces/install-tex.sh"
-bin="$work/TeX binaries"
-poison="$work/unselected binaries"
-export ZUFE_TEST_STATE="$work/state"
-mkdir -p "$(dirname "$installer")" "$bin" "$poison" "$ZUFE_TEST_STATE"
-: > "$ZUFE_TEST_STATE/xelatex.fmt"
+tex_bin="$work/system TeX/bin"
+commands="$work/mock commands"
+brew_prefix="$work/Homebrew biber"
+export ZUFE_TEST_STATE="$work/state" ZUFE_TEST_TEX_ROOT="$work/system TeX"
+export ZUFE_TEST_BREW_PREFIX="$brew_prefix" TEXMFHOME="$work/user TEXMF"
+export TMPDIR="$work/probes"
+mkdir -p "$(dirname "$installer")" "$tex_bin" "$commands" "$brew_prefix/bin" "$ZUFE_TEST_STATE" "$TMPDIR"
+export ZUFE_TEST_ALLOWED_ROOT=$(cd "$work" && pwd -P)
 cp "$repository/_extensions/zufe-thesis/install-tex.sh" "$installer"
-printf '# Small fixture dependency set\nalpha\nbiber\n\ngamma\nxetex\n' > "$(dirname "$installer")/tex-packages.txt"
+cat > "$(dirname "$installer")/tex-packages.txt" <<'MANIFEST'
+# The system inventory deliberately does not own these user resources.
+xetex system -
+biber system -
+alpha required alpha.sty
+beta required beta.cls,beta.bbx
+optional-supplement optional optional.sty
+MANIFEST
 
 cat > "$work/mock-tool" <<'MOCK'
 #!/bin/bash
 set -eu
-tool=${0##*/}
-printf '%s %s\n' "$tool" "$*" >> "$ZUFE_TEST_STATE/calls"
+name=${0##*/}
+printf '%s %s\n' "$name" "$*" >> "$ZUFE_TEST_STATE/calls"
+forbidden() {
+    printf '%s %s\n' "$name" "$*" >> "$ZUFE_TEST_STATE/forbidden"
+    exit 98
+}
+require_local_user_tree() {
+    local parent=$TEXMFHOME physical
+    while [ ! -d "$parent" ]; do parent=$(dirname "$parent"); done
+    physical=$(builtin cd "$parent" && pwd -P) || forbidden 'unresolvable mock target'
+    case "$physical/" in "$ZUFE_TEST_ALLOWED_ROOT/"*) ;; *) forbidden 'target outside temporary test tree' ;; esac
+}
 if [ "${1:-}" = --version ]; then
-    [ "$tool" != biber ] || [ "${ZUFE_TEST_BIBER_FAIL:-0}" = 0 ] || exit 41
-    printf '%s mock version\n' "$tool"
+    printf '%s mock version\n' "$name"
     exit 0
 fi
-case "$tool" in
+case "$name" in
+    uname)
+        case "${1:-}" in -m) printf 'arm64\n' ;; *) printf 'Darwin\n' ;; esac ;;
+    quarto) forbidden "$@" ;;
+    brew)
+        [ "$*" = '--prefix biber' ] || forbidden "$@"
+        [ "${HOMEBREW_NO_AUTO_UPDATE:-}" = 1 ] || forbidden 'automatic Homebrew update not disabled'
+        printf '%s\n' "$ZUFE_TEST_BREW_PREFIX"
+        ;;
+    kpsewhich)
+        case "$*" in
+            -var-value=TEXMFROOT) printf '%s\n' "$ZUFE_TEST_TEX_ROOT" ;;
+            -var-value=TEXMFHOME) printf '%s\n' "$TEXMFHOME" ;;
+            '-engine=xetex -format=fmt xelatex.fmt')
+                for base in "$TEXMFHOME" "$ZUFE_TEST_TEX_ROOT"; do
+                    if [ -f "$base/web2c/xetex/xelatex.fmt" ]; then
+                        printf '%s/web2c/xetex/xelatex.fmt\n' "$base"
+                        exit 0
+                    fi
+                done
+                exit 1
+                ;;
+            *)
+                [ "$#" = 1 ] || forbidden "$@"
+                for base in "$TEXMFHOME" "$ZUFE_TEST_TEX_ROOT"; do
+                    if [ -f "$base/tex/latex/$1" ]; then
+                        printf '%s/tex/latex/%s\n' "$base" "$1"
+                        exit 0
+                    fi
+                done
+                exit 1
+                ;;
+        esac
+        ;;
     tlmgr)
+        require_local_user_tree
+        if [ "${1:-}" = --package-logfile ]; then
+                [ "$#" = 7 ] && [ "$2" = /dev/null ] && [ "$3" = --command-logfile ] && [ "$4" = /dev/null ] && [ "$5" = --usertree ] && [ "$6" = "$TEXMFHOME" ] && [ "$7" = init-usertree ] || forbidden "$@"
+                printf 'user-init\n' >> "$ZUFE_TEST_STATE/mutations"
+                [ "${ZUFE_TEST_INIT_FAIL:-0}" = 0 ] || exit 41
+                mkdir -p "$TEXMFHOME/tlpkg"
+                : > "$TEXMFHOME/tlpkg/texlive.tlpdb"
+                exit 0
+        fi
+        [ "${1:-}" = --usermode ] && [ "${2:-}" = --usertree ] && [ "${3:-}" = "$TEXMFHOME" ] || forbidden "$@"
+        shift 3
         case "${1:-}" in
-            info)
-                [ "$*" = 'info --only-installed --data name' ] || exit 93
-                [ "${ZUFE_TEST_QUERY_FAIL:-0}" = 0 ] || exit 42
-                cat "$ZUFE_TEST_STATE/installed"
+            init-usertree)
+                printf 'Cannot initialize user mode before the user database exists\n' >&2
+                exit 47
                 ;;
             install)
                 shift
-                printf '%s\n' "$*" >> "$ZUFE_TEST_STATE/mutations"
-                [ "${ZUFE_TEST_INSTALL_FAIL:-0}" = 0 ] || exit 43
-                printf '%s\n' "$@" >> "$ZUFE_TEST_STATE/installed"
+                printf 'user-install %s\n' "$*" >> "$ZUFE_TEST_STATE/mutations"
+                [ "${ZUFE_TEST_INSTALL_FAIL:-0}" = 0 ] || exit 42
+                [ "${ZUFE_TEST_INSTALL_NO_EFFECT:-0}" = 0 ] || exit 0
+                mkdir -p "$TEXMFHOME/tex/latex"
                 for package in "$@"; do
-                    if [ "$package" = biber ] && [ ! -x "${0%/*}/biber" ]; then
-                        cp "$0" "${0%/*}/biber"
-                    fi
-                    if [ "$package" = xetex ] && [ ! -x "${0%/*}/xelatex" ]; then
-                        cp "$0" "${0%/*}/xelatex"
-                    fi
+                    case "$package" in
+                        alpha) : > "$TEXMFHOME/tex/latex/alpha.sty" ;;
+                        beta) : > "$TEXMFHOME/tex/latex/beta.cls"; : > "$TEXMFHOME/tex/latex/beta.bbx" ;;
+                        *) forbidden install "$package" ;;
+                    esac
                 done
                 ;;
-            *) exit 94 ;;
+            *) forbidden "$@" ;;
         esac
         ;;
-    kpsewhich)
-        [ "$*" = '-engine=xetex -format=fmt xelatex.fmt' ] || exit 97
-        case "${ZUFE_TEST_FORMAT_MISSING:-0}" in
-            1) exit 1 ;;
-            2) printf '%s/nonexistent.fmt\n' "$ZUFE_TEST_STATE" ;;
-            *) printf '%s/xelatex.fmt\n' "$ZUFE_TEST_STATE" ;;
+    fmtutil-user)
+        [ "$*" = '--byfmt xelatex' ] || forbidden "$@"
+        require_local_user_tree
+        printf 'user-format\n' >> "$ZUFE_TEST_STATE/mutations"
+        [ "${ZUFE_TEST_FORMAT_FAIL:-0}" = 0 ] || exit 43
+        mkdir -p "$TEXMFHOME/web2c/xetex"
+        : > "$TEXMFHOME/web2c/xetex/xelatex.fmt"
+        ;;
+    xelatex)
+        [ -f probe.tex ] || forbidden "$@"
+        case " $* " in *' -shell-restricted '*) ;; *) forbidden "$@" ;; esac
+        case " $* " in *' -no-shell-escape '*|*' -shell-escape '*) forbidden "$@" ;; esac
+        case " $* " in *' -no-mktex=fmt '*) ;; *) forbidden "$@" ;; esac
+        case " $* " in *' -no-mktex=tfm '*) ;; *) forbidden "$@" ;; esac
+        [ "${ZUFE_TEST_PROBE_FAULT:-}" != xelatex-fail ] || exit 44
+        printf 'This is XeTeX mock\n' > probe.log
+        printf '<bcf:controlfile/>\n' > probe.bcf
+        printf '%%PDF-1.7 mock\n' > probe.pdf
+        case "${ZUFE_TEST_PROBE_FAULT:-}" in
+            empty-pdf) : > probe.pdf ;;
+            undefined) printf 'LaTeX Warning: There were undefined references.\n' >> probe.log ;;
+            missing-glyph) printf 'Missing character: There is no X in font mock\n' >> probe.log ;;
         esac
         ;;
-    *) exit 95 ;;
+    biber)
+        [ "$*" = probe ] || forbidden "$@"
+        if [ "${ZUFE_TEST_PROBE_FAULT:-}" = biber-incompatible ]; then
+            printf 'ERROR - Found biblatex control file version 3.11, expected version 3.10\n' >&2
+            exit 45
+        fi
+        key=$(sed -n 's/^[[:space:]]*@[^{]*{\([^,]*\),.*/\1/p' probe.bib | head -n 1)
+        [ -n "$key" ] || exit 46
+        [ "${ZUFE_TEST_PROBE_FAULT:-}" != wrong-bibkey ] || key=unrelated-key
+        printf '\\entry{%s}{book}{}\n' "$key" > probe.bbl
+        [ "${ZUFE_TEST_PROBE_FAULT:-}" != empty-bbl ] || : > probe.bbl
+        ;;
+    *) forbidden "$@" ;;
 esac
 MOCK
 chmod +x "$work/mock-tool"
-for tool in tlmgr xelatex biber kpsewhich; do
-    cp "$work/mock-tool" "$bin/$tool"
-    printf '#!/bin/bash\nprintf "wrong toolchain selected\\n" >&2\nexit 96\n' > "$poison/$tool"
-    chmod +x "$poison/$tool"
-done
+for tool in tlmgr xelatex kpsewhich fmtutil-user; do cp "$work/mock-tool" "$tex_bin/$tool"; done
+for tool in uname quarto brew sudo curl wget fmtutil-sys; do cp "$work/mock-tool" "$commands/$tool"; done
+cp "$work/mock-tool" "$brew_prefix/bin/biber"
+ln -s "$brew_prefix/bin/biber" "$commands/biber"
+base_path="$commands:/usr/bin:/bin"
 
 reset_state() {
-    printf 'alpha\n' > "$ZUFE_TEST_STATE/installed"
+    rm -rf "$TEXMFHOME" "$ZUFE_TEST_TEX_ROOT/tex" "$ZUFE_TEST_TEX_ROOT/web2c"
+    mkdir -p "$TEXMFHOME/tex/latex" "$TEXMFHOME/tlpkg" "$ZUFE_TEST_TEX_ROOT/tex/latex" "$ZUFE_TEST_TEX_ROOT/web2c/xetex"
+    : > "$TEXMFHOME/tlpkg/texlive.tlpdb"
+    : > "$TEXMFHOME/tex/latex/beta.cls"
+    : > "$TEXMFHOME/tex/latex/beta.bbx"
+    : > "$ZUFE_TEST_TEX_ROOT/tex/latex/alpha.sty"
+    : > "$ZUFE_TEST_TEX_ROOT/web2c/xetex/xelatex.fmt"
     : > "$ZUFE_TEST_STATE/calls"
     : > "$ZUFE_TEST_STATE/mutations"
-    export ZUFE_TEST_QUERY_FAIL=0 ZUFE_TEST_INSTALL_FAIL=0 ZUFE_TEST_BIBER_FAIL=0
-    export ZUFE_TEST_FORMAT_MISSING=0
+    : > "$ZUFE_TEST_STATE/forbidden"
+    export ZUFE_TEST_INIT_FAIL=0 ZUFE_TEST_INSTALL_FAIL=0 ZUFE_TEST_INSTALL_NO_EFFECT=0
+    export ZUFE_TEST_FORMAT_FAIL=0 ZUFE_TEST_PROBE_FAULT=
+    test_path=$base_path
 }
 
+system_fingerprint() { find "$ZUFE_TEST_TEX_ROOT" -type f -exec cksum {} \; | sort; }
 expect_status() {
     expected=$1
     shift
+    system_before=$(system_fingerprint)
     set +e
-    PATH="$poison:/usr/bin:/bin" /bin/bash "$installer" "$@" > "$work/output" 2>&1
+    PATH="$test_path" /bin/bash "$installer" "$@" > "$work/output" 2>&1
     actual=$?
     set -e
     if [ "$actual" -ne "$expected" ]; then
-        cat "$work/output" >&2
+        cat "$work/output" "$ZUFE_TEST_STATE/calls" >&2
         printf 'Expected exit %s, got %s: %s\n' "$expected" "$actual" "$*" >&2
         exit 1
     fi
+    [ ! -s "$ZUFE_TEST_STATE/forbidden" ] || { cat "$ZUFE_TEST_STATE/forbidden" >&2; exit 1; }
+    [ "$(system_fingerprint)" = "$system_before" ] || { printf 'System TeX tree changed\n' >&2; exit 1; }
 }
-
-no_mutation() {
-    if [ -s "$ZUFE_TEST_STATE/mutations" ]; then
-        printf 'Unexpected package mutation\n' >&2
-        cat "$ZUFE_TEST_STATE/mutations" >&2
-        exit 1
-    fi
-}
-
+no_mutation() { [ ! -s "$ZUFE_TEST_STATE/mutations" ]; }
 passed=0
-pass() {
-    passed=$((passed + 1))
-    printf 'PASS %s\n' "$1"
-}
+pass() { passed=$((passed + 1)); printf 'PASS %s\n' "$1"; }
 
 reset_state
-expect_status 1 --tex-bin "$bin" --check
+expect_status 0 --tex-bin "$tex_bin" --check
 no_mutation
-grep -q biber "$work/output"
-grep -q gamma "$work/output"
-pass 'check reports missing packages without mutation'
+grep -q '^biber probe$' "$ZUFE_TEST_STATE/calls"
+[ "$(grep -c '^xelatex .*probe.tex' "$ZUFE_TEST_STATE/calls")" = 3 ]
+pass 'system TeX + user resources + Homebrew Biber passes an actual local probe'
 
 reset_state
-expect_status 0 --tex-bin "$bin" --dry-run
+expect_status 0 --tex-bin "$tex_bin"
 no_mutation
-grep -q biber "$work/output"
-grep -q gamma "$work/output"
-pass 'dry-run previews missing packages without mutation'
+grep -q optional-supplement "$work/output"
+pass 'missing optional resources do not block or trigger installation'
 
 reset_state
-expect_status 0 --tex-bin "$bin"
-[ "$(cat "$ZUFE_TEST_STATE/mutations")" = 'biber gamma xetex' ]
-pass 'installs only missing packages using the explicit space-containing bin path'
-expect_status 0 --tex-bin "$bin"
-[ "$(wc -l < "$ZUFE_TEST_STATE/mutations" | tr -d ' ')" = 1 ]
-expect_status 0 --tex-bin "$bin" --check
-pass 'repeat installation and successful check are idempotent'
-
-reset_state
-expect_status 1 --tex-bin "$work/nonexistent toolchain" --check
+rm "$TEXMFHOME/tex/latex/beta.bbx"
+expect_status 1 --tex-bin "$tex_bin" --check
 no_mutation
-pass 'explicit missing toolchain fails instead of falling back to PATH'
-
-reset_state
-mv "$bin/kpsewhich" "$bin/kpsewhich.saved"
-expect_status 1 --tex-bin "$bin"
+expect_status 0 --tex-bin "$tex_bin" --dry-run
 no_mutation
-mv "$bin/kpsewhich.saved" "$bin/kpsewhich"
-pass 'incomplete TeX toolchain fails before package installation'
+grep -q 'fmtutil-user' "$work/output"
+! grep -q '^biber probe$' "$ZUFE_TEST_STATE/calls"
+pass 'check/dry-run report a missing required resource without mutation, probe, or network'
 
 reset_state
-export ZUFE_TEST_QUERY_FAIL=1
-expect_status 1 --tex-bin "$bin"
+rm "$TEXMFHOME/tex/latex/beta.bbx" "$TEXMFHOME/tlpkg/texlive.tlpdb"
+expect_status 0 --tex-bin "$tex_bin"
+[ "$(cat "$ZUFE_TEST_STATE/mutations")" = "$(printf 'user-init\nuser-install beta\nuser-format')" ]
+[ -f "$TEXMFHOME/tex/latex/beta.bbx" ]
+[ -f "$TEXMFHOME/web2c/xetex/xelatex.fmt" ]
+pass 'missing user packages are installed and the existing XeLaTeX format is rebuilt for them'
+: > "$ZUFE_TEST_STATE/mutations"
+expect_status 0 --tex-bin "$tex_bin"
 no_mutation
-pass 'inventory-query failure cannot be treated as missing packages'
+pass 'a complete environment neither initializes, installs, nor rebuilds formats again'
 
 reset_state
+rm "$ZUFE_TEST_TEX_ROOT/web2c/xetex/xelatex.fmt"
+expect_status 1 --tex-bin "$tex_bin" --check
+no_mutation
+expect_status 0 --tex-bin "$tex_bin" --dry-run
+no_mutation
+expect_status 0 --tex-bin "$tex_bin"
+[ "$(cat "$ZUFE_TEST_STATE/mutations")" = user-format ]
+[ -f "$TEXMFHOME/web2c/xetex/xelatex.fmt" ]
+pass 'missing format is only rebuilt with fmtutil-user in install mode'
+
+reset_state
+mv "$brew_prefix/bin/biber" "$brew_prefix/bin/biber.saved"
+expect_status 1 --tex-bin "$tex_bin" --check
+no_mutation
+grep -q 'brew install biber' "$work/output"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+expect_status 1 --tex-bin "$tex_bin" --dry-run
+no_mutation
+mv "$brew_prefix/bin/biber.saved" "$brew_prefix/bin/biber"
+pass 'missing Biber remains a manual prerequisite and never invokes brew install/upgrade'
+
+reset_state
+for tool in brew quarto; do
+    mv "$commands/$tool" "$commands/$tool.saved"
+    expect_status 1 --tex-bin "$tex_bin" --check
+    no_mutation
+    mv "$commands/$tool.saved" "$commands/$tool"
+done
+pass 'missing Homebrew or Quarto fails without installing base software'
+
+reset_state
+mkdir -p "$work/wrong Biber/bin"
+cp "$work/mock-tool" "$work/wrong Biber/bin/biber"
+test_path="$work/wrong Biber/bin:$base_path"
+expect_status 1 --tex-bin "$tex_bin" --check
+no_mutation
+pass 'a different PATH Biber cannot masquerade as the selected Homebrew executable'
+
+reset_state
+export ZUFE_TEST_PROBE_FAULT=biber-incompatible
+expect_status 1 --tex-bin "$tex_bin" --check
+no_mutation
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+pass 'biblatex/Biber incompatibility fails without automatic upgrading'
+
+for fault in xelatex-fail empty-pdf empty-bbl wrong-bibkey undefined missing-glyph; do
+    reset_state
+    export ZUFE_TEST_PROBE_FAULT=$fault
+    expect_status 1 --tex-bin "$tex_bin" --check
+    no_mutation
+done
+pass 'probe validates artifacts, citation key, and diagnostics in addition to exit codes'
+
+reset_state
+rm "$TEXMFHOME/tex/latex/beta.bbx" "$TEXMFHOME/tlpkg/texlive.tlpdb"
+export ZUFE_TEST_INIT_FAIL=1
+expect_status 1 --tex-bin "$tex_bin"
+! grep -q 'user-install' "$ZUFE_TEST_STATE/mutations"
+pass 'failed user-tree initialization stops installation'
+
+reset_state
+rm "$TEXMFHOME/tex/latex/beta.bbx"
 export ZUFE_TEST_INSTALL_FAIL=1
-expect_status 1 --tex-bin "$bin"
-[ "$(cat "$ZUFE_TEST_STATE/installed")" = alpha ]
-pass 'package installation failure propagates'
+expect_status 1 --tex-bin "$tex_bin"
+export ZUFE_TEST_INSTALL_FAIL=0 ZUFE_TEST_INSTALL_NO_EFFECT=1
+expect_status 1 --tex-bin "$tex_bin"
+pass 'failed or ineffective package installation cannot report success'
 
 reset_state
-printf 'biber\ngamma\nxetex\n' >> "$ZUFE_TEST_STATE/installed"
-export ZUFE_TEST_BIBER_FAIL=1
-expect_status 1 --tex-bin "$bin" --check
+rm "$ZUFE_TEST_TEX_ROOT/web2c/xetex/xelatex.fmt"
+export ZUFE_TEST_FORMAT_FAIL=1
+expect_status 1 --tex-bin "$tex_bin"
+pass 'format rebuilding failure propagates'
+
+reset_state
+rm "$TEXMFHOME/tex/latex/beta.bbx"
+export ZUFE_TEST_FORMAT_FAIL=1
+expect_status 1 --tex-bin "$tex_bin"
+[ "$(cat "$ZUFE_TEST_STATE/mutations")" = "$(printf 'user-install beta\nuser-format')" ]
+! grep -q '^biber probe$' "$ZUFE_TEST_STATE/calls"
+pass 'format rebuilding failure after a successful package install still fails the command'
+
+reset_state
+expect_status 1 --tex-bin "$work/missing TeX" --check
 no_mutation
-pass 'an installed but unusable Biber fails verification'
-
-reset_state
-printf 'biber\ngamma\nxetex\n' >> "$ZUFE_TEST_STATE/installed"
-export ZUFE_TEST_FORMAT_MISSING=1
-expect_status 1 --tex-bin "$bin" --check
+mv "$tex_bin/kpsewhich" "$tex_bin/kpsewhich.saved"
+expect_status 1 --tex-bin "$tex_bin"
 no_mutation
-export ZUFE_TEST_FORMAT_MISSING=2
-expect_status 1 --tex-bin "$bin" --check
+mv "$tex_bin/kpsewhich.saved" "$tex_bin/kpsewhich"
+pass 'explicit invalid/incomplete TeX paths fail without fallback or mutation'
+
+reset_state
+saved_user_tree=$TEXMFHOME
+mkdir -p "$ZUFE_TEST_TEX_ROOT/inside-user"
+export TEXMFHOME="$ZUFE_TEST_TEX_ROOT/inside-user"
+expect_status 1 --tex-bin "$tex_bin"
 no_mutation
-pass 'missing XeLaTeX format fails even when all packages and executables exist'
+ln -s "$ZUFE_TEST_TEX_ROOT/inside-user" "$work/system-tree-link"
+export TEXMFHOME="$work/system-tree-link"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+ln -s "$ZUFE_TEST_TEX_ROOT" "$work/system-parent-link"
+export TEXMFHOME="$work/system-parent-link/not-yet-created"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+export TEXMFHOME=/
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+ln -s / "$work/filesystem-root-link"
+export TEXMFHOME="$work/filesystem-root-link"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+ln -s "$work/missing-target" "$work/dangling-user"
+export TEXMFHOME="$work/dangling-user"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+export TEXMFHOME="$work/not-yet-created/../unexpected-user-tree"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+export TEXMFHOME=$saved_user_tree
+pass 'TEXMFHOME cannot target the system tree, a symlink into it, or filesystem root'
 
 reset_state
-rm "$bin/biber" "$bin/xelatex"
-expect_status 0 --tex-bin "$bin"
-[ -x "$bin/biber" ]
-[ -x "$bin/xelatex" ]
-pass 'missing XeLaTeX and Biber can be installed before final executable validation'
+saved_user_tree=$TEXMFHOME
+export TEXMFHOME="$saved_user_tree:$work/second-user-tree"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+grep -q '路径列表或展开表达式' "$work/output"
+export TEXMFHOME=$saved_user_tree
+pass 'TEXMFHOME rejects colon-separated path lists'
 
 reset_state
-expect_status 2 --check --dry-run --tex-bin "$bin"
+export TEXMFHOME="$work/{first,second}-user-tree"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+grep -q '路径列表或展开表达式' "$work/output"
+export TEXMFHOME=$saved_user_tree
+pass 'TEXMFHOME rejects brace-expansion expressions'
+
+reset_state
+export ZUFE_TEST_UNENTERABLE_PARENT="$work/unenterable parent"
+mkdir -p "$ZUFE_TEST_UNENTERABLE_PARENT"
+export TEXMFHOME="$ZUFE_TEST_UNENTERABLE_PARENT/new-user-tree"
+# 模拟 cd 失败，不依赖 chmod、执行用户权限或真实不可访问目录。
+cd() {
+    [ "${1:-}" != "$ZUFE_TEST_UNENTERABLE_PARENT" ] || return 1
+    builtin cd "$@"
+}
+export -f cd
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+grep -q '无法进入用户目录的已有父目录' "$work/output"
+unset -f cd
+export TEXMFHOME=$saved_user_tree
+pass 'an unenterable existing parent fails explicitly before creating a user tree'
+
+reset_state
+expect_status 2 --check --dry-run --tex-bin "$tex_bin"
 no_mutation
 expect_status 2 --unsupported
 no_mutation
-pass 'invalid or conflicting arguments fail without mutation'
+pass 'invalid arguments are rejected without mutation'
 
 printf 'All %s installer behavior checks passed.\n' "$passed"

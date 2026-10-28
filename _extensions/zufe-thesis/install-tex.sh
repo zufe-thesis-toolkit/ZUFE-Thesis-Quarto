@@ -1,118 +1,197 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Optional manual setup; never invoked by extension installation or rendering.
+# macOS cohort setup: system TeX + user TEXMF + Homebrew Biber.
 set -euo pipefail
 
 usage() {
     cat <<'USAGE'
 用法：bash install-tex.sh [--check | --dry-run] [--tex-bin DIR]
-  默认          用 tlmgr 安装清单中缺少的宏包及其依赖
-  --check       只检查本地宏包、命令和格式文件；缺少依赖时返回非零状态
-  --dry-run     只显示目标环境及拟执行的安装命令，不安装、不联网
-  --tex-bin DIR 指定 TeX 的 bin 目录，覆盖自动探测
+  默认          补装缺失的必要宏包到用户 TEXMF，再试编译中文与参考文献
+  --check       检查实际资源并试编译；不安装、不联网
+  --dry-run     只显示环境、缺项及拟执行的命令
+  --tex-bin DIR 指定系统 TeX 的 bin 目录（默认 /Library/TeX/texbin）
   --help        显示帮助
 
-支持 macOS/Linux（含安装 Linux TeX 环境的 WSL），需要 Bash 和现有 TeX Live。
-默认优先选择 Quarto 标准位置的 TinyTeX，其次选择 PATH 中的 tlmgr。
-不安装整套 TeX、不自动提权、不更换镜像、不升级已有宏包。
+本脚本按 macOS 工作流维护：Quarto + BasicTeX/MacTeX + Homebrew Biber。
+宏包由 tlmgr --usermode 管理，默认目录为 ~/Library/texmf；尊重 TEXMFHOME。
+基础软件需先安装；脚本不使用 sudo、不升级已有软件、不切换镜像。
 USAGE
 }
-
 fail() { printf '错误：%s\n' "$*" >&2; exit 1; }
 bad_argument() { printf '参数错误：%s\n' "$*" >&2; usage >&2; exit 2; }
+print_command() { printf '  '; printf '%q ' "$@"; printf '\n'; }
 
 mode=install
-tex_bin=
+tex_bin=/Library/TeX/texbin
+explicit_bin=false
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --check|--dry-run)
             [ "$mode" = install ] || bad_argument '不能同时指定多个运行模式。'
-            mode=${1#--}
-            shift ;;
+            mode=${1#--}; shift ;;
         --tex-bin)
             [ "$#" -ge 2 ] && [ -n "$2" ] || bad_argument '--tex-bin 需要目录。'
-            tex_bin=$2
-            shift 2 ;;
+            tex_bin=$2; explicit_bin=true; shift 2 ;;
         --help|-h) usage; exit 0 ;;
         *) bad_argument "未知参数：$1" ;;
     esac
 done
-
-case "$(uname -s)" in
-    Darwin) tiny_bin="${HOME}/Library/TinyTeX/bin/universal-darwin" ;;
-    Linux)
-        architecture=$(uname -m)
-        [ "$architecture" != arm64 ] || architecture=aarch64
-        tiny_bin="${HOME}/.TinyTeX/bin/${architecture}-linux" ;;
-    *) fail '此 .sh 脚本支持 macOS/Linux。Windows 原生环境请使用 TeX Live Manager 安装同目录清单中的包。' ;;
-esac
-if [ -z "$tex_bin" ]; then
-    if [ -x "$tiny_bin/tlmgr" ]; then
-        tex_bin=$tiny_bin
-    elif manager=$(command -v tlmgr); then
-        tex_bin=$(dirname "$manager")
-    else
-        fail '找不到 tlmgr。请先安装 TeX Live/MacTeX，或运行 quarto install tinytex。'
-    fi
-fi
-[ -d "$tex_bin" ] || fail "TeX bin 目录不存在：$tex_bin"
+[ "$(uname -s)" = Darwin ] || fail '此安装脚本按 macOS 的 BasicTeX + 用户宏包 + Homebrew Biber 工作流维护。'
+[ -d "$tex_bin" ] || fail '找不到系统 TeX。请先安装 BasicTeX：brew install --cask basictex，然后重新打开终端。'
 tex_bin=$(cd "$tex_bin" && pwd)
-for tool in tlmgr kpsewhich; do
-    [ -x "$tex_bin/$tool" ] || fail "TeX 环境不完整：缺少 $tex_bin/$tool"
+for tool in tlmgr xelatex kpsewhich; do
+    [ -x "$tex_bin/$tool" ] || fail "系统 TeX 不完整：缺少 $tex_bin/$tool；请检查 BasicTeX/MacTeX 安装。"
+    "$tex_bin/$tool" --version >/dev/null 2>&1 || fail "命令无法运行：$tex_bin/$tool"
 done
+# 保证默认检查的引擎与 Quarto 从 PATH 找到的引擎一致。
+if [ "$explicit_bin" = false ]; then
+    active_xelatex=$(command -v xelatex || true)
+    [ -n "$active_xelatex" ] && [ "$active_xelatex" -ef "$tex_bin/xelatex" ] || fail 'PATH 中的 XeLaTeX 与系统 TeX 不一致；请将 /Library/TeX/texbin 加入 PATH 并重新打开终端。'
+fi
+quarto=$(command -v quarto) || fail '找不到 Quarto；请先运行 brew install --cask quarto。'
+"$quarto" --version >/dev/null 2>&1 || fail 'Quarto 无法运行。'
+brew=$(command -v brew) || fail '找不到 Homebrew；请先安装 Homebrew，再运行 brew install biber。'
+biber_prefix=$(HOMEBREW_NO_AUTO_UPDATE=1 "$brew" --prefix biber) || fail '无法定位 Homebrew Biber；请先运行 brew install biber。'
+biber="$biber_prefix/bin/biber"
+[ -x "$biber" ] || fail '缺少 Homebrew Biber；请先运行 brew install biber。'
+active_biber=$(command -v biber || true)
+[ -n "$active_biber" ] && [ "$active_biber" -ef "$biber" ] || fail 'PATH 中的 Biber 与 Homebrew Biber 不一致；请先将 Homebrew 的 bin 目录加入 PATH。'
+"$biber" --version >/dev/null 2>&1 || fail "Homebrew Biber 无法运行：$biber"
 export PATH="$tex_bin:$PATH"
-printf '目标 TeX 环境：%s\n' "$tex_bin"
+
+tex_root=$("$tex_bin/kpsewhich" -var-value=TEXMFROOT) || fail '无法读取系统 TeX 根目录。'
+texmf_home=$("$tex_bin/kpsewhich" -var-value=TEXMFHOME) || fail '无法读取用户 TEXMF 目录。'
+case "$texmf_home" in /*) ;; *) fail "TEXMFHOME 必须是单个绝对路径：$texmf_home" ;; esac
+case "$texmf_home" in *:*|*'{'*|*'}'*) fail 'TEXMFHOME 必须是单个目录，不能是路径列表或展开表达式。' ;; esac
+[ "$texmf_home" != / ] || fail 'TEXMFHOME 不能是文件系统根目录。'
+# 新用户树尚未创建时，也必须解析父目录中的符号链接。
+resolve_tree() {
+    local tree=$1 suffix= component parent resolved
+    while [ ! -d "$tree" ]; do
+        [ ! -e "$tree" ] && [ ! -L "$tree" ] || fail "目录路径不可解析：$tree"
+        component=$(basename "$tree")
+        case "$component" in .|..) fail "未创建的目录请使用不含 . 或 .. 的路径：$1" ;; esac
+        suffix="/$component$suffix"
+        parent=$(dirname "$tree")
+        [ "$parent" != "$tree" ] || fail "找不到已存在的父目录：$1"
+        tree=$parent
+    done
+    resolved=$(cd "$tree" && pwd -P) || fail "无法进入用户目录的已有父目录：$tree"
+    resolved="${resolved%/}$suffix"
+    printf '%s\n' "${resolved:-/}"
+}
+texmf_home=$(resolve_tree "$texmf_home")
+[ "$texmf_home" != / ] || fail 'TEXMFHOME 不能解析为文件系统根目录。'
+[ ! -d "$tex_root" ] || tex_root=$(cd "$tex_root" && pwd -P)
+[ -n "$tex_root" ] || fail '系统 TeX 根目录为空。'
+case "$texmf_home/" in "$tex_root/"*) fail 'TEXMFHOME 指向系统 TeX 内部；请改用自己的用户目录。' ;; esac
+export TEXMFHOME="$texmf_home"
+printf '系统 TeX：%s\n用户宏包目录：%s\nHomebrew Biber：%s\n' "$tex_root" "$texmf_home" "$biber"
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 manifest="$script_dir/tex-packages.txt"
 [ -r "$manifest" ] || fail "缺少宏包清单：$manifest"
-packages=()
+packages=(); scopes=(); resources=()
 while IFS= read -r line || [ -n "$line" ]; do
     line=${line%%#*}
-    line="${line#"${line%%[![:space:]]*}"}"
-    line="${line%"${line##*[![:space:]]}"}"
-    [ -n "$line" ] || continue
-    [[ $line =~ ^[a-z0-9][a-z0-9+._-]*$ ]] || fail "宏包清单必须每行一个包名：$line"
-    packages+=("$line")
+    [ -n "${line//[[:space:]]/}" ] || continue
+    read -r package scope files extra <<< "$line"
+    [[ $package =~ ^[a-z0-9][a-z0-9+._-]*$ ]] && [ -z "$extra" ] || fail "无效宏包清单行：$line"
+    case "$scope" in
+        system) [ "$files" = - ] || fail "系统工具不应配置宏包资源：$line" ;;
+        required|optional) [[ $files =~ ^[A-Za-z0-9][A-Za-z0-9,._-]*$ ]] || fail "无效资源名称：$line" ;;
+        *) fail "无效宏包用途：$line" ;;
+    esac
+    packages+=("$package"); scopes+=("$scope"); resources+=("$files")
 done < "$manifest"
 [ "${#packages[@]}" -gt 0 ] || fail '宏包清单为空。'
 
 read_missing() {
-    local installed package
-    installed=$("$tex_bin/tlmgr" info --only-installed --data name) || fail '无法读取本地 TeX 包清单；请检查 tlmgr 和 Perl 环境。'
-    missing=()
-    for package in "${packages[@]}"; do
-        case $'\n'"$installed"$'\n' in
-            *$'\n'"$package"$'\n'*) ;;
-            *) missing+=("$package") ;;
-        esac
+    local i resource found resolved
+    missing=(); optional=()
+    for ((i=0; i<${#packages[@]}; i++)); do
+        [ "${scopes[i]}" != system ] || continue
+        found=true
+        IFS=, read -r -a probes <<< "${resources[i]}"
+        for resource in "${probes[@]}"; do
+            resolved=$("$tex_bin/kpsewhich" "$resource" 2>/dev/null) || resolved=
+            if [ -z "$resolved" ] || [ ! -f "$resolved" ]; then found=false; break; fi
+        done
+        if [ "$found" = false ]; then
+            if [ "${scopes[i]}" = required ]; then missing+=("${packages[i]}"); else optional+=("${packages[i]}"); fi
+        fi
     done
 }
 read_missing
-printf '清单共 %s 个宏包，缺少 %s 个。\n' "${#packages[@]}" "${#missing[@]}"
-if [ "${#missing[@]}" -gt 0 ]; then
-    printf '缺少：%s\n' "${missing[*]}"
-fi
+printf '必要宏包缺失：%s 项。\n' "${#missing[@]}"
+[ "${#missing[@]}" -eq 0 ] || printf '需要补装：%s\n' "${missing[*]}"
+[ "${#optional[@]}" -eq 0 ] || printf '可选回退/兼容项未安装：%s（不阻止基础检查；启用对应功能时需补齐）。\n' "${optional[*]}"
+format_file=$("$tex_bin/kpsewhich" -engine=xetex -format=fmt xelatex.fmt) || format_file=
+manager=("$tex_bin/tlmgr" --usermode --usertree "$texmf_home")
+# 初始化需读取系统数据库；--usermode 会先读取尚未存在的用户数据库。
+# 此动作只创建指定用户树，日志也不写入系统目录。
+initializer=("$tex_bin/tlmgr" --package-logfile /dev/null --command-logfile /dev/null --usertree "$texmf_home" init-usertree)
 if [ "$mode" = dry-run ]; then
     if [ "${#missing[@]}" -gt 0 ]; then
-        printf '拟执行：'
-        printf '%q ' "$tex_bin/tlmgr" install "${missing[@]}"
-        printf '\n'
+        [ -f "$texmf_home/tlpkg/texlive.tlpdb" ] || print_command "${initializer[@]}"
+        print_command "${manager[@]}" install "${missing[@]}"
     fi
+    if [ ! -f "$format_file" ] || [ "${#missing[@]}" -gt 0 ]; then
+        print_command "$tex_bin/fmtutil-user" --byfmt xelatex
+    fi
+    printf '随后将在临时目录试编译中文、公式及参考文献；本次未执行。\n'
     exit 0
 fi
+installed_packages=false
 if [ "${#missing[@]}" -gt 0 ]; then
-    [ "$mode" != check ] || exit 1
-    if ! "$tex_bin/tlmgr" install "${missing[@]}"; then
-        fail '安装失败。请检查上方 tlmgr 的网络、权限、年度仓库或基础工具版本提示；脚本不会自动提权或更新整套环境。'
+    [ "$mode" != check ] || fail '必要宏包缺失；去掉 --check 后会仅补装到上方用户目录。'
+    if [ ! -f "$texmf_home/tlpkg/texlive.tlpdb" ]; then
+        "${initializer[@]}" || fail '用户宏包目录初始化失败；请检查目录权限与上方 TeX Live 提示。'
     fi
+    "${manager[@]}" install "${missing[@]}" || fail '用户模式补包失败；请检查上方网络、年度仓库或基础工具提示。脚本不会切换到系统安装或自动升级。'
+    installed_packages=true
     read_missing
-    [ "${#missing[@]}" -eq 0 ] || fail "安装后仍缺少：${missing[*]}"
+    [ "${#missing[@]}" -eq 0 ] || fail "补装后仍找不到必要资源：${missing[*]}"
 fi
-for tool in xelatex biber kpsewhich; do
-    [ -x "$tex_bin/$tool" ] || fail "缺少命令：$tex_bin/$tool。请检查对应宏包及 TeX 命令链接。"
-    "$tex_bin/$tool" --version >/dev/null 2>&1 || fail "命令无法运行：$tex_bin/$tool"
-done
-format_file=$("$tex_bin/kpsewhich" -engine=xetex -format=fmt xelatex.fmt) || fail '找不到 XeLaTeX 格式文件。请检查 tlmgr 安装日志，修复基础工具版本后运行 fmtutil-sys --byfmt xelatex。'
-[ -f "$format_file" ] || fail "XeLaTeX 格式文件不存在：$format_file"
-printf '依赖检查通过。请在论文根目录执行 quarto render index.qmd --to zufe-thesis-pdf 验证实际渲染。\n'
+if [ ! -f "$format_file" ] || [ "$installed_packages" = true ]; then
+    [ "$mode" != check ] || fail '缺少 XeLaTeX 格式文件；去掉 --check 后会用 fmtutil-user 在用户目录生成。'
+    [ -x "$tex_bin/fmtutil-user" ] || fail '缺少 fmtutil-user；请检查系统 TeX 的基础工具。'
+    printf '正在生成用户 XeLaTeX 格式，使其与当前宏包保持一致。\n'
+    "$tex_bin/fmtutil-user" --byfmt xelatex || fail '用户格式生成失败；请检查基础工具和用户宏包的版本配合。'
+    format_file=$("$tex_bin/kpsewhich" -engine=xetex -format=fmt xelatex.fmt) || format_file=
+    [ -f "$format_file" ] || fail '格式生成后仍找不到 xelatex.fmt。'
+fi
+
+# 不读取论文源文件；用固定本地小样验证实际生效的宏包和 Biber 配合。
+probe_dir=$(mktemp -d "${TMPDIR:-/tmp}/zufe-tex-check.XXXXXX")
+cleanup() {
+    local status=$?
+    if [ "$status" -eq 0 ]; then rm -r -- "$probe_dir"; else printf '检查日志保留在：%s\n' "$probe_dir" >&2; fi
+}
+trap cleanup EXIT
+cat > "$probe_dir/probe.bib" <<'BIB'
+@book{zufeprobe, author={Knuth, Donald E.}, title={The TeXbook}, year={1984}, publisher={Addison-Wesley}}
+BIB
+cat > "$probe_dir/probe.tex" <<'TEX'
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath}
+\usepackage[backend=biber,style=gb7714-2015]{biblatex}
+\addbibresource{probe.bib}
+\begin{document}
+中文排版环境检查。公式 $E=mc^2$。文献引用\cite{zufeprobe}。
+\printbibliography
+\end{document}
+TEX
+probe_latex() {
+    "$tex_bin/xelatex" -shell-restricted -no-mktex=fmt -no-mktex=tfm -interaction=nonstopmode -halt-on-error probe.tex
+}
+if ! (cd "$probe_dir" && probe_latex && "$biber" probe && probe_latex && probe_latex) > "$probe_dir/check.log" 2>&1; then
+    tail -n 30 "$probe_dir/check.log" >&2
+    fail '试编译失败；请查看日志中的缺失资源或 BibLaTeX/Biber 兼容性信息。不会自动升级已有软件。'
+fi
+[ -s "$probe_dir/probe.pdf" ] && [ -s "$probe_dir/probe.bbl" ] || fail '试编译未生成完整 PDF 与文献结果。'
+grep -Fq '\entry{zufeprobe}' "$probe_dir/probe.bbl" || fail '试编译的参考文献条目未生成。'
+if grep -Eq 'Missing character:|Citation .*undefined|Reference .*undefined|There were undefined references|Please.*rerun Biber|Please.*run Biber' "$probe_dir/probe.log"; then
+    fail '试编译仍有缺字或未解析引用；请查看 probe.log。'
+fi
+printf '基础检查通过：当前组合可以排版中文、公式和参考文献。\n请在论文根目录运行 quarto render index.qmd --to zufe-thesis-pdf 验证整篇论文。\n'
