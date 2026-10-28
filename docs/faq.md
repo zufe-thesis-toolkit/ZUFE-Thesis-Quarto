@@ -49,4 +49,8 @@ bash _extensions/zufe-thesis/install-tex.sh
 
 遇到权限、镜像、年度版本不兼容或 Biber/BibLaTeX 版本问题时，按 `tlmgr` 原始提示处理；脚本不会自动 `sudo`、切换镜像或升级全部宏包。Windows 原生环境请在 TeX Live Manager 中安装同一清单；WSL 使用其自己的 Linux TeX 环境。预装完成后仍需实际渲染验证。
 
+若提示 `tlmgr itself needs to be updated`，先在选定的 TeX 环境运行 `tlmgr update --self`，再重试脚本。系统 TeX 目录不可写时，使用自己有写入权限的 TinyTeX，或由管理员维护该环境。
+
+若随后出现 `fmtutil: multiple commands found: byengine byhyphen`，说明基础工具版本不匹配。在同一环境执行 `tlmgr update texlive-scripts`，再运行 `fmtutil-sys --byfmt xelatex`，最后重试脚本。`--check` 也会检查 XeLaTeX 格式文件是否存在。
+
 环境细节见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)，实际构建与版式检查见 [验证记录](validation.md)。

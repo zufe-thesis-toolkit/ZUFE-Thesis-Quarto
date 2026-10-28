@@ -7,7 +7,7 @@ usage() {
     cat <<'USAGE'
 用法：bash install-tex.sh [--check | --dry-run] [--tex-bin DIR]
   默认          用 tlmgr 安装清单中缺少的宏包及其依赖
-  --check       只检查本地宏包和命令；缺少依赖时返回非零状态
+  --check       只检查本地宏包、命令和格式文件；缺少依赖时返回非零状态
   --dry-run     只显示目标环境及拟执行的安装命令，不安装、不联网
   --tex-bin DIR 指定 TeX 的 bin 目录，覆盖自动探测
   --help        显示帮助
@@ -104,7 +104,7 @@ fi
 if [ "${#missing[@]}" -gt 0 ]; then
     [ "$mode" != check ] || exit 1
     if ! "$tex_bin/tlmgr" install "${missing[@]}"; then
-        fail '安装失败。请检查上方 tlmgr 的网络、权限或 TeX 年度仓库提示；脚本不会自动提权或更新整套环境。'
+        fail '安装失败。请检查上方 tlmgr 的网络、权限、年度仓库或基础工具版本提示；脚本不会自动提权或更新整套环境。'
     fi
     read_missing
     [ "${#missing[@]}" -eq 0 ] || fail "安装后仍缺少：${missing[*]}"
@@ -113,4 +113,6 @@ for tool in xelatex biber kpsewhich; do
     [ -x "$tex_bin/$tool" ] || fail "缺少命令：$tex_bin/$tool。请检查对应宏包及 TeX 命令链接。"
     "$tex_bin/$tool" --version >/dev/null 2>&1 || fail "命令无法运行：$tex_bin/$tool"
 done
+format_file=$("$tex_bin/kpsewhich" -engine=xetex -format=fmt xelatex.fmt) || fail '找不到 XeLaTeX 格式文件。请检查 tlmgr 安装日志，修复基础工具版本后运行 fmtutil-sys --byfmt xelatex。'
+[ -f "$format_file" ] || fail "XeLaTeX 格式文件不存在：$format_file"
 printf '依赖检查通过。请在论文根目录执行 quarto render index.qmd --to zufe-thesis-pdf 验证实际渲染。\n'

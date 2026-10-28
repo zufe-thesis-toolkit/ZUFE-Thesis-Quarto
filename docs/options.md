@@ -66,4 +66,4 @@ zufe-thesis:
 - 省略声明、扉页、致谢和封底，移除 PDF 作者与模板来源元数据。
 - 正文、图片、参考文献及 raw LaTeX 不自动改写；源文件和 Git 历史也不会被清理。
 
-这是对 [上游匿名行为](https://github.com/sqsssq/ZUFE-Thesis/issues/6) 的增强。单独设置 `provenance: false` 只关闭来源标记，不会匿名化论文。
+这是相对固定基线 v1.2.1 的增强。[上游 v1.2.2](https://github.com/sqsssq/ZUFE-Thesis/releases/tag/v1.2.2) 已修复 [issue #6](https://github.com/sqsssq/ZUFE-Thesis/issues/6)；相关修复已由本扩展的适配层覆盖，本轮不更换上游基线。单独设置 `provenance: false` 只关闭来源标记，不会匿名化论文。

@@ -10,6 +10,7 @@ bin="$work/TeX binaries"
 poison="$work/unselected binaries"
 export ZUFE_TEST_STATE="$work/state"
 mkdir -p "$(dirname "$installer")" "$bin" "$poison" "$ZUFE_TEST_STATE"
+: > "$ZUFE_TEST_STATE/xelatex.fmt"
 cp "$repository/_extensions/zufe-thesis/install-tex.sh" "$installer"
 printf '# Small fixture dependency set\nalpha\nbiber\n\ngamma\nxetex\n' > "$(dirname "$installer")/tex-packages.txt"
 
@@ -48,7 +49,14 @@ case "$tool" in
             *) exit 94 ;;
         esac
         ;;
-    kpsewhich) printf '/mock/texmf/%s\n' "${1:-}" ;;
+    kpsewhich)
+        [ "$*" = '-engine=xetex -format=fmt xelatex.fmt' ] || exit 97
+        case "${ZUFE_TEST_FORMAT_MISSING:-0}" in
+            1) exit 1 ;;
+            2) printf '%s/nonexistent.fmt\n' "$ZUFE_TEST_STATE" ;;
+            *) printf '%s/xelatex.fmt\n' "$ZUFE_TEST_STATE" ;;
+        esac
+        ;;
     *) exit 95 ;;
 esac
 MOCK
@@ -64,6 +72,7 @@ reset_state() {
     : > "$ZUFE_TEST_STATE/calls"
     : > "$ZUFE_TEST_STATE/mutations"
     export ZUFE_TEST_QUERY_FAIL=0 ZUFE_TEST_INSTALL_FAIL=0 ZUFE_TEST_BIBER_FAIL=0
+    export ZUFE_TEST_FORMAT_MISSING=0
 }
 
 expect_status() {
@@ -147,6 +156,16 @@ export ZUFE_TEST_BIBER_FAIL=1
 expect_status 1 --tex-bin "$bin" --check
 no_mutation
 pass 'an installed but unusable Biber fails verification'
+
+reset_state
+printf 'biber\ngamma\nxetex\n' >> "$ZUFE_TEST_STATE/installed"
+export ZUFE_TEST_FORMAT_MISSING=1
+expect_status 1 --tex-bin "$bin" --check
+no_mutation
+export ZUFE_TEST_FORMAT_MISSING=2
+expect_status 1 --tex-bin "$bin" --check
+no_mutation
+pass 'missing XeLaTeX format fails even when all packages and executables exist'
 
 reset_state
 rm "$bin/biber" "$bin/xelatex"
