@@ -2,16 +2,7 @@
 docs/
 tests/
 scripts/
-examples/
 CHANGELOG.md
-AGENTS.md
-CLAUDE.md
-pyproject.toml
-uv.lock
-package.json
-package-lock.json
-pnpm-lock.yaml
-Makefile
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf
 /*.tex
@@ -26,6 +17,3 @@ Makefile
 /zufe-quarto.cls
 /zufe-quarto-assets/
 _output/
-_book/
-_site/
-_freeze/

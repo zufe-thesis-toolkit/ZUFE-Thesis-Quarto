@@ -1,91 +1,44 @@
 # 参数参考
 
-扩展格式名称为 `zufe-thesis-pdf`。通用信息使用 Quarto 字段，学校模板专用信息放在 `zufe-thesis:` 中。配置可位于 `_quarto.yml` 或 `index.qmd` 的 YAML；同一个字段只维护一处，文档中的设置可覆盖项目默认值。
+格式名称为 `zufe-thesis-pdf`。配置写在 `_quarto.yml` 或 `index.qmd` 的 YAML 中；文档设置覆盖项目默认值。只有 `title` 必填，其余文本默认留空。
 
-## Quarto 标准字段
+## Quarto 字段
 
-| 字段 | 用途 | 默认与要求 |
+| 字段 | 用途与要求 | 上游接口 |
 | --- | --- | --- |
-| `title` | 中文封面题目 | 必填 |
-| `author` | 论文作者 | 可用字符串或 Quarto 的结构化作者 `name`；学位论文使用单一作者 |
-| `date` | 封面、中文扉页完成日期 | 使用 Quarto 可解析的日期，如 `"2026-06-01"`；任意文本使用 `zufe-thesis.date-cn` |
-| `date-format` | 标准日期的显示格式 | 例如 `"YYYY年M月"` 把上述日期显示为“2026年6月” |
-| `bibliography` | BibTeX 数据文件 | 字符串或文件列表；路径相对于论文入口 |
-| `format` | 输出格式 | `zufe-thesis-pdf` |
-| `classoption` | 传递给上游文档类/ctexbook 的高级选项 | 如 `twoside`；学位、匿名、来源开关请使用下表的专用字段 |
-| `include-in-header` | 高级 LaTeX 导言区补充 | 按 Quarto 语法提供 `.tex` 文件；通常不需要 |
+| `title` | 中文封面题目，必填 | `\thesisTitle` |
+| `author` | 单一作者，支持字符串或 Quarto 结构化 `name` | `\yourName` |
+| `date` | Quarto 可解析的日期，如 `"2026-06-01"` | `\Today` |
+| `date-format` | 如 `"YYYY年M月"`；自由文本改用下表 `date-cn` | 日期显示格式 |
+| `bibliography` | `.bib` 路径或路径列表，相对于论文入口 | `\addbibresource` |
+| `format` | `zufe-thesis-pdf` | XeLaTeX PDF |
+| `classoption` | 其他 ctexbook 选项，如 `twoside`、`fontset=fandol` | class 选项透传 |
+| `include-in-header` | 高级 LaTeX 导言区 `.tex` 文件 | 补充宏与配置 |
 
-空白信息不会自动生成虚构作者或日期。首次写作可以从示例字段开始，但定稿前应逐项替换。
+## `zufe-thesis` 字段
 
-## 模板字段
+学位、匿名和来源开关通过下表配置，不要重复写入 `classoption`。未知字段和无效枚举、布尔值会报错；例如把 `anonymous` 拼错不会静默生成具名稿。
 
-以下字段均写在 `zufe-thesis:` 下。
-
-| 字段 | 类型 / 可选值 | 默认 | 含义 |
+| 字段 | 类型 / 默认 | 含义 | 上游接口 |
 | --- | --- | --- | --- |
-| `degree` | `bachelor` / `master` / `doctor` | `bachelor` | 学位入口；博士沿用上游占位页面 |
-| `report-style` | `0` / `1` / `2` | `0` | 本科毕业论文 / 专业实践 1 / 专业实践 2；硕博忽略此值 |
-| `anonymous` | 布尔值 | `false` | 启用本扩展的匿名输出规则 |
-| `provenance` | 布尔值 | `true` | 保留上游模板来源 PDF 元数据；匿名时强制关闭 |
-| `title-en` | 文本 | 空 | 英文题目 |
-| `abstract-title` | 文本 | 使用 `title` | 摘要页的中文题目，可与封面不同 |
-| `subtitle-enabled` | 布尔值 | `false` | 是否显示副标题 |
-| `subtitle` | 文本 | 空 | 中文副标题 |
-| `subtitle-en` | 文本 | 空 | 英文副标题 |
-| `department` | 文本 | 空 | 所在学院 |
-| `major` | 文本 | 空 | 专业名称 |
-| `student-id` | 文本 | 空 | 学号；带引号可保留前导零 |
-| `supervisor` | 文本 | 空 | 指导教师 |
-| `class` | 文本 | 空 | 班级，本科封面使用 |
-| `date-cn` | 文本 | 使用格式化后的 `date` | 中文完成日期原样覆盖，可填 `"二〇二六年六月"` 或 `"20xx年6月"` |
-| `date-en` | 文本 | 空 | 英文扉页日期，如 `"June 2026"`；不会自动翻译 `date` |
-| `keywords-cn` | 文本或文本列表 | 空 | 中文关键词 |
-| `keywords-en` | 文本或文本列表 | 空 | 英文关键词 |
+| `degree` | `bachelor`（默认）/ `master` / `doctor` | 学位；博士为上游占位页面 | 同名 class 选项 |
+| `report-style` | `0`（默认）/ `1` / `2` | 本科论文 / 实践 1 / 实践 2；硕博忽略 | `\reportStyle` |
+| `anonymous` | 布尔，`false` | 匿名输出，规则见下 | `anony`，另有增强清理 |
+| `provenance` | 布尔，`true` | 模板来源 PDF 元数据；匿名时关闭 | `false` 对应 `noprovenance` |
+| `title-en` | 文本 | 英文题目 | `\thesisTitleEN` |
+| `abstract-title` | 文本，默认 `title` | 摘要页中文题目 | `\thesisTitleAbs` |
+| `subtitle-enabled` | 布尔，`false` | 是否显示副标题 | `\haveSub{}` |
+| `subtitle` / `subtitle-en` | 文本 | 中 / 英文副标题 | `\thesisSubTitle` / `\thesisSubTitleEN` |
+| `department` / `major` | 文本 | 学院 / 专业 | `\deptName` / `\majorName` |
+| `student-id` | 文本 | 学号，带引号保留前导零 | `\yourStudentID` |
+| `supervisor` / `class` | 文本 | 导师 / 班级 | `\mentorName` / `\className` |
+| `date-cn` | 文本，默认格式化的 `date` | 中文日期原样覆盖，允许 `"20xx年6月"` | `\Today` |
+| `date-en` | 文本 | 英文日期，独立填写，如 `"June 2026"` | `\TodayEN` |
+| `keywords-cn` / `keywords-en` | 文本或文本列表 | 中 / 英文关键词 | `\keywordsCN` / `\keywordsEN` |
 
-摘要正文使用 `.abstract-cn` / `.abstract-en` 内容块，见 [写作指南](writing.md#双语摘要)。正文较长时不必塞进 YAML。
+使用自由日期文本时可省略 `date`，直接填写 `zufe-thesis.date-cn`。关闭副标题只需设 `subtitle-enabled: false`，无需删除内容。完整配置可直接修改 [starter](../index.qmd)，不必另复制一套示例。
 
-## 完整信息示例
-
-```yaml
-title: "数字金融与企业创新"
-author: "张同学"
-date: "2026-06-01"
-date-format: "YYYY年M月"
-bibliography: references.bib
-format: zufe-thesis-pdf
-zufe-thesis:
-  degree: master
-  report-style: 0
-  anonymous: false
-  provenance: true
-  title-en: "Digital Finance and Corporate Innovation"
-  abstract-title: "数字金融与企业创新"
-  subtitle-enabled: true
-  subtitle: "基于上市公司数据的研究"
-  subtitle-en: "Evidence from Listed Companies"
-  department: "金融学院"
-  major: "金融学"
-  student-id: "202200000001"
-  supervisor: "李老师"
-  class: "金融学2201"
-  date-en: "June 2026"
-  keywords-cn: [数字金融, 企业创新, 融资约束]
-  keywords-en: [Digital finance, Corporate innovation, Financing constraints]
-```
-
-关闭副标题时设置 `subtitle-enabled: false`，可以保留已写的副标题内容。`report-style` 的有效值只有 `0`、`1`、`2`；不属于这些值的输入应先修正，而不是依赖 LaTeX 在编译中猜测。
-
-Quarto 会先解析 `date`，不能把 `"2026年6月"` 等任意文本直接当作标准日期。如果需要原模板允许的自由日期文本，可以省略 `date` 并设置：
-
-```yaml
-zufe-thesis:
-  date-cn: "二〇二六年六月"
-  date-en: "June 2026"
-```
-
-`date-cn` 有值时优先于标准 `date` 的显示结果，英文日期始终独立填写。
-
-封面题目需要手动断行时，可用 Markdown 的硬换行，并为摘要提供不含换行的独立题目：
+封面题目需断行时可用 Markdown 硬换行，摘要题目单独设置：
 
 ```yaml
 title: |
@@ -95,34 +48,22 @@ zufe-thesis:
   abstract-title: "数字金融与企业创新：基于上市公司数据的研究"
 ```
 
-只有一个中文摘要块、一个英文摘要块和一个致谢块；附录块可有多个。重复声明同一种摘要或致谢会报错，避免静默覆盖内容。
+## 内容块与页序
 
-## 页面编排
+| QMD 内容块 | 用途 | 上游接口 |
+| --- | --- | --- |
+| `.abstract-cn` / `.abstract-en` | 中 / 英文摘要，各一个 | `\abstractCN` / `\abstractEN` |
+| `.thesis-appendix` | 可多个，`title` 默认“附录” | `\unnumchapter` |
+| `.acknowledgements` | 一个，`title` 默认“致谢” | `\unnumchapter` + 致谢包含规则 |
 
-非匿名模式沿用上游顺序：封面 → 声明/授权页 → 硕博中英文扉页 → 双语摘要 → 目录 → 正文 → 参考文献 → 附录 → 致谢 → 硕博封底。
-
-- 本科实践 1/2 不输出声明与致谢。
-- 本科没有硕博中英文扉页或封底。
-- 参考文献由 `.bib` 及正文引用生成；附录、致谢仅在提供相应内容块时输出。
-- 多个附录按其在源文档中的出现顺序输出。
+写法见 [写作示例](writing.md)。页序为封面 → 声明 → 硕博扉页 → 双语摘要 → 目录 → 正文 → 参考文献 → 附录 → 致谢 → 硕博封底。本科实践省略声明和致谢；未提供的附录、致谢不输出。
 
 ## 匿名输出
 
-```yaml
-zufe-thesis:
-  anonymous: true
-```
+设置 `anonymous: true` 后：
 
-本扩展比上游 `anony` 开关增加了身份清理：
+- 替换学校名称与标识，清空封面作者、学号、导师、学院、专业、班级和学校代码。
+- 省略声明、扉页、致谢和封底，移除 PDF 作者与模板来源元数据。
+- 正文、图片、参考文献及 raw LaTeX 不自动改写；源文件和 Git 历史也不会被清理。
 
-- 使用匿名校名与标识；封面作者、学号、导师、学院、专业、班级和学校代码清空。
-- 不输出声明/授权页、中英文扉页、致谢与封底。
-- 移除 PDF 作者信息，关闭模板来源元数据；即使同时设置 `provenance: true`，匿名规则仍优先。
-
-论文题目、正文、引用文献、图片及用户自行插入的 raw LaTeX 不会自动改写。匿名 PDF 的生成也不会删除 QMD、BibTeX 或 Git 历史中的个人信息；向评审交付时应检查所发送的文件本身。
-
-## 元数据与高级覆盖
-
-`provenance: false` 对应上游 `noprovenance`，用于关闭上游模板标记；它与匿名开关是不同用途，单独关闭来源标记不会隐藏作者。
-
-用 `classoption` 与 `include-in-header` 调整 LaTeX 时，内容、页码和字体可能偏离上游基线。常规写作无需改动扩展内部文件。高级入口及原命令的对应关系见 [上游功能映射](upstream-compatibility.md)。
+这是对 [上游匿名行为](https://github.com/sqsssq/ZUFE-Thesis/issues/6) 的增强。单独设置 `provenance: false` 只关闭来源标记，不会匿名化论文。

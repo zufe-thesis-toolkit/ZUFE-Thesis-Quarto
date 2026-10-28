@@ -1,0 +1,48 @@
+# 开发与验证
+
+## 固定基线
+
+- 上游：[ZUFE-Thesis v1.2.1](https://github.com/sqsssq/ZUFE-Thesis/tree/c77b62afe0884eb77bde6b1c85f14f60aa5d3f85)，提交 `c77b62afe0884eb77bde6b1c85f14f60aa5d3f85`。
+- Quarto 1.10.18；CI 使用 Python 3.12.13、uv 0.12.5、校验 SHA-256 的 TinyTeX v2026.10 基础包，Action 固定提交。
+- CTAN 包在 CI 中更新；每次保存实际包版本与修订号。基础包固定不代表整个 TeX 包仓库冻结。
+
+## 维护入口
+
+| 文件 | 职责 |
+| --- | --- |
+| `_extensions/zufe-thesis/zufe.lua` | 参数校验、匿名字段、内容块提取、原生表格样式 |
+| `_extensions/zufe-thesis/template.tex` | 上游页面编排、Quarto 支持、Windows 字体回退 |
+| `_extensions/zufe-thesis/zufe-quarto.cls` | 上游 class，仅调整名称与资源路径 |
+| `scripts/verify.py` | 安装、渲染、PDF 与负向检查 |
+| `scripts/ci_tex.py` | 仅供临时 CI runner 安装 TeX；拒绝本机运行 |
+
+```sh
+uv run --locked --script scripts/verify.py
+# 单场景调试；每次使用新的工作目录
+uv run --locked --script scripts/verify.py --case master --work-dir .work/check-master
+```
+
+测试不会修改论文源文件。输出在 `.work/verification/artifacts/`；CI 保留 PDF、文本、元数据、LaTeX 日志、包版本及 JSON 报告。
+
+## 验收范围
+
+每个平台渲染本科毕业论文、专业实践 1/2、硕士、博士兼容模式及其匿名版本，共 10 个基础场景；另测参数开关、显式字体集、无效输入和资源缺失。
+
+自动检查覆盖页序与页码、跨章编号、引用、脚注、跨页表格/算法、多个附录、三种 listings 样式、内嵌字体、身份字符串与 PDF 元数据，以及安装、更新、移除、模板初始化、含空格路径和子目录入口。
+
+正式发布要求三平台 CI 通过并检查实际 PDF。
+
+当前状态（2026-10-28）：本地 macOS 完整测试通过，包含 10 个基础场景、额外参数场景、错误诊断和安装生命周期。初轮 CI 暴露的 TeX 初始化与 Windows 字体问题已修正；重跑因 GitHub 账户付款/额度限制未能启动。按维护者要求暂停远端验证，仓库保持私有，v0.1.0 尚未发布。恢复后须重新运行 [三平台 CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，检查 PDF，并完成远端标签安装验证。
+
+## 同环境上游对照（2026-10-28）
+
+macOS，Quarto 1.10.18、TeX Live 2026、Biber 2.21；上游只替换示例信息，使本科封面、声明和双语摘要与扩展示例内容相同。两者完整编译后，以 72 dpi 栅格化比较。
+
+| 检查 | 结果 |
+| --- | --- |
+| 页面、图片、字体资源 | 25 个文件与上游逐字节相同 |
+| class 差异 | 仅类名称与资源路径 |
+| 封面、声明、双语摘要 | 各 501,832 像素，差异均为 0 |
+| 示例正文、目录、文献、附录、致谢 | 人工检查字体、编号、分页和引用；未发现裁切或重叠 |
+
+为保持上游效果，适配层恢复目录标题和断行容差，将原生 QMD 引用映射为带方括号的上标，并为普通表格局部设置 5 号宋体与 1.5 倍行距。

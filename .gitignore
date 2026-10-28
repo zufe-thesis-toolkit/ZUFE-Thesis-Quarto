@@ -22,7 +22,6 @@ _output/
 /zufe-quarto.cls
 /zufe-quarto-assets/
 
-/.quarto/
 **/*.quarto_ipynb
 
 /.luarc.json
