@@ -1,10 +1,10 @@
 # ZUFE-Thesis-Quarto
 
-## 一、简介
+用 Quarto Markdown 撰写浙江财经大学论文，沿用 [ZUFE-Thesis v1.2.1](https://github.com/sqsssq/ZUFE-Thesis/tree/v1.2.1) 的 LaTeX 排版生成 PDF。
 
-用 Quarto Markdown 撰写浙江财经大学论文，沿用 [ZUFE-Thesis v1.2.1](https://github.com/sqsssq/ZUFE-Thesis/tree/v1.2.1) 的 LaTeX 排版生成 PDF。封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。
+封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。
 
-## 二、快速开始
+## 一、快速开始
 
 以下按推荐 macOS 工作流配置：[Quarto 1.10.18+](https://quarto.org/docs/get-started/) 负责渲染，BasicTeX/MacTeX 提供 TeX 引擎，Homebrew 提供 Biber，额外宏包装入用户目录。
 
@@ -30,7 +30,7 @@ cd my-thesis
 quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-扩展附带 **macOS 环境检查与宏包安装脚本**。在首次渲染前手动运行：
+扩展附带 macOS 环境检查与宏包安装脚本。在首次渲染前手动运行：
 
 ```sh
 bash _extensions/zufe-thesis/install-tex.sh
@@ -60,7 +60,7 @@ quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest
 
 TeX 环境检查与宏包预装见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)。
 
-## 三、参数设置
+## 二、参数设置
 
 修改 `index.qmd` 顶部 YAML。下面保留常用字段；输出格式已由 starter 的 `_quarto.yml` 配置：
 
@@ -99,9 +99,9 @@ zufe-thesis:
 
 没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板溯源元数据。`anonymous: true` 会清理封面身份和 PDF 元数据，省略声明、扉页、致谢及封底；正文与图片仍需自行检查。全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 
-**博士页面仍沿用硕士占位资源，仅替换学位称谓。** 本扩展只适配 PDF，最终格式以所在院系要求为准。
+博士页面仍沿用硕士占位资源，仅替换学位称谓。本扩展只适配 PDF，最终格式以所在院系要求为准。
 
-## 四、最佳实例
+## 三、最佳实践
 
 `index.qmd` 在 YAML 后按顺序引入文件；各章不重复写 YAML。`#`、`##`、`###` 分别是章、节、小节，资源路径按根目录组织。
 
@@ -170,7 +170,7 @@ $$ {#eq-mean}
 
 普通正文按 include 顺序排列；摘要、附录和致谢由扩展放到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
 
-## 五、相关文档
+## 四、相关文档
 
 - [参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)：全部字段、上游参数映射及匿名规则。
 - [写作示例](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/writing.md)：分章、摘要、引用、附录和高级 LaTeX。
