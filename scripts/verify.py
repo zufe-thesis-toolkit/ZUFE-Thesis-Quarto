@@ -55,6 +55,8 @@ class RenderCase:
     degree: str
     report_style: int = 0
     anonymous: bool = False
+    include_abstracts: bool = True
+    toc: bool = True
 
 
 CASES = tuple(
@@ -153,7 +155,7 @@ def case_metadata(case: RenderCase) -> dict:
         "date": "2026-10-28",
         "date-format": "YYYY年M月",
         "bibliography": "references.bib",
-        "format": {FORMAT: {"keep-tex": True, "latex-clean": False}},
+        "format": {FORMAT: {"keep-tex": True, "latex-clean": False, "toc": case.toc}},
         "zufe-thesis": {
             "degree": case.degree, "report-style": case.report_style,
             "anonymous": case.anonymous, "provenance": True,
@@ -170,7 +172,7 @@ def case_metadata(case: RenderCase) -> dict:
     }
 
 
-def prepare_fixture(project: Path, metadata: dict, *, omit_appendices: bool = False) -> tuple[Path, dict[Path, str]]:
+def prepare_fixture(project: Path, metadata: dict, *, omit_appendices: bool = False, include_abstracts: bool = True) -> tuple[Path, dict[Path, str]]:
     paper_dir = project / "papers"
     paper_dir.mkdir()
     project.joinpath("_quarto.yml").write_text(
@@ -189,6 +191,8 @@ def prepare_fixture(project: Path, metadata: dict, *, omit_appendices: bool = Fa
     )
     if omit_appendices:
         body = re.sub(r"::: \{\.thesis-appendix[^\n]*\}\n.*?\n:::\n", "", body, flags=re.DOTALL)
+    if not include_abstracts:
+        body = re.sub(r"::: \{\.abstract-(?:cn|en)\}\n.*?\n:::\n", "", body, flags=re.DOTALL)
     paper = paper_dir / "paper.qmd"
     paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
                      + "---\n\n" + body, encoding="utf-8")
@@ -244,8 +248,12 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     aux = paper.with_suffix(".aux").read_text(encoding="utf-8")
     final_log = paper.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
     require(len(pages) >= 6, "The complete fixture unexpectedly lost major sections")
-    for token in ("摘要独立标题验证", "TheTeXbook", "垚瑄"):
+    for token in ("TheTeXbook", "垚瑄"):
         require(token in text, f"Missing PDF content: {token}")
+    body_size = re.search(r"ZUFE-BODY-FONTSIZE=([\d.]+)", final_log)
+    require(body_size is not None and abs(float(body_size.group(1)) - 12.045) < 0.001,
+            "Body must use 小四 (12 bp / 12.045 TeX pt), regardless of optional frontmatter")
+    require((r"\tableofcontents" in tex) == case.toc, "Table of contents option was ignored")
     citation = re.search(r"本章验证引用(.+?)、中文生僻字", text)
     require(citation is not None and "[" in citation.group(1) and "]" in citation.group(1),
             "Body citations lost the upstream bracket style")
@@ -254,12 +262,16 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     require("InvalidDate" not in text, "Quarto emitted an invalid completion date")
     expected_date = metadata["zufe-thesis"].get("date-cn", "2026年10月")
     require(normalize(expected_date) in text, f"Completion date lost literal wording: {expected_date}")
-    for token in ("Completethesisrenderingverification", "排版", "reproducibility"):
-        require(token in text, f"Missing configured abstract metadata: {token}")
+    if case.include_abstracts:
+        for token in ("摘要独立标题验证", "Completethesisrenderingverification", "排版", "reproducibility"):
+            require(token in text, f"Missing configured abstract metadata: {token}")
+        require(text.count("这是用于验证完整排版链的中文摘要") == 1, "Chinese abstract was duplicated")
+    else:
+        require("摘要独立标题验证" not in text and "这是用于验证完整排版链的中文摘要" not in text,
+                "Missing abstract Divs produced an abstract page")
     if metadata["zufe-thesis"]["subtitle-enabled"]:
         require("SUBTITLEMARK" in text, "Enabled subtitle is missing")
     require(text.count("TheTeXbook") == 1, "Bibliography was printed more than once")
-    require(text.count("这是用于验证完整排版链的中文摘要") == 1, "Chinese abstract was duplicated")
     if omit_appendices:
         require("APPENDIXALPHA" not in text and "APPENDIXBETA" not in text, "Empty appendix input produced appendix content")
     else:
@@ -331,6 +343,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     shutil.copy2(paper.with_suffix(".tex"), artifacts / f"{case.name}.tex")
     shutil.copy2(paper.with_suffix(".log"), artifacts / f"{case.name}-latex.log")
     return {**asdict(case), "pages": len(pages), "embedded_fonts": sorted(fonts),
+            "body_font_size_tex_pt": float(body_size.group(1)),
             "font_selection": font_selection,
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
@@ -349,7 +362,8 @@ def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict 
     if alternate_layout:
         metadata["title"] = "排版验证 & 百分比 %  \n下划线 _ 井号 #"
         metadata["classoption"] = ["fontset=fandol"]
-    paper, source_hashes = prepare_fixture(project, metadata, omit_appendices=alternate_layout)
+    paper, source_hashes = prepare_fixture(project, metadata, omit_appendices=alternate_layout,
+                                          include_abstracts=case.include_abstracts)
     run(["quarto", "inspect", "papers/paper.qmd"], project, logs / "inspect.log")
     run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project, logs / "render.log")
     for path, digest in source_hashes.items():
@@ -470,6 +484,10 @@ def main() -> int:
                 options={"provenance": False, "subtitle-enabled": False, "date-cn": None,
                          "keywords-cn": "排版；交叉引用；复现", "keywords-en": "typesetting; reproducibility"},
                 alternate_layout=True))
+            for toc in (True, False):
+                no_abstract = RenderCase(f"bachelor-no-abstract{'-no-toc' if not toc else ''}", "bachelor",
+                                         include_abstracts=False, toc=toc)
+                summary["cases"].append(render_case(no_abstract, source, work_dir))
             negative_checks(source, work_dir)
         if not args.skip_lifecycle:
             lifecycle_checks(source, work_dir)

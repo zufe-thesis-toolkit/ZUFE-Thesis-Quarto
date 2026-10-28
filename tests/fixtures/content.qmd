@@ -15,6 +15,13 @@ The second paragraph verifies the original template's abstract layout.
 本章验证引用 [@knuth1984; @zhang2024]、中文生僻字和脚注。[^note]
 图片见 @fig-first，表格见 @tbl-first，公式见 @eq-first。
 
+```{=latex}
+\makeatletter
+\typeout{ZUFE-BODY-FONTSIZE=\f@size}
+\typeout{ZUFE-BODY-PARINDENT=\the\parindent}
+\makeatother
+```
+
 [^note]: 这是用于验证脚注及链接的内容。
 
 ![第一章示意图](figure.png){#fig-first width=35mm}
