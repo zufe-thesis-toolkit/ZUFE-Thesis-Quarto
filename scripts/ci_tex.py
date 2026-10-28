@@ -12,6 +12,7 @@ import hashlib
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import tarfile
@@ -34,18 +35,21 @@ BUNDLES = {
         "dc1d6e63b21af62130ede1dcc4113bffdc184544690a23e3f489d75340f4ff61",
     ),
 }
-PACKAGES = (
-    "ctex", "xecjk", "fandol", "fontspec", "tex-gyre", "biber", "biblatex",
-    "biblatex-gb7714-2015", "titlesec", "setspace", "fancyhdr", "pdfpages",
-    "booktabs", "multirow", "caption", "pgf", "algorithms", "algorithmicx",
-    "float", "lipsum", "listings", "tools", "bookmark", "xurl", "fvextra",
-    "framed", "upquote", "unicode-math", "lualatex-math", "footnotehyper",
-)
+PACKAGE_MANIFEST = Path(__file__).resolve().parents[1] / "_extensions/zufe-thesis/tex-packages.txt"
+
+
+def read_packages(manifest: Path) -> list[str]:
+    packages = [name for line in manifest.read_text(encoding="utf-8").splitlines()
+                if (name := line.partition("#")[0].strip())]
+    if not packages or any(re.fullmatch(r"[a-z0-9][a-z0-9+._-]*", name) is None for name in packages):
+        raise ValueError(f"Expected one TeX Live package name per line in {manifest}")
+    return packages
 
 
 def main() -> None:
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("This script only runs in a disposable GitHub Actions runner.")
+    packages = read_packages(PACKAGE_MANIFEST)
     filename, expected_digest = BUNDLES[platform.system()]
     destination = Path(os.environ["RUNNER_TEMP"]) / f"zufe-tex-{VERSION}"
     destination.mkdir()
@@ -84,7 +88,7 @@ def main() -> None:
         ["update", "--self"],
         # Keep fmtutil, formats and TeX Live infrastructure on a coherent revision.
         ["update", "--all"],
-        ["install", *PACKAGES],
+        ["install", *packages],
         ["postaction", "install", "script", "xetex"],
     ):
         subprocess.run([*manager, *arguments], env=environment, check=True, timeout=900)

@@ -37,6 +37,10 @@ jobs:
         with:
           version: '0.12.5'
 
+      - name: Check optional TeX installer behavior
+        if: runner.os != 'Windows'
+        run: bash tests/test-install-tex.sh
+
       - name: Install managed Python
         run: uv python install 3.12.13
 

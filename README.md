@@ -13,18 +13,24 @@ quarto install tinytex
 quarto check
 ```
 
-在空目录拉取写作模板并渲染：
+在空目录安装最新 Release 的写作模板并渲染：
 
 ```sh
 mkdir my-thesis
 cd my-thesis
-quarto use template SeraphinaGlacia/ZUFE-Thesis-Quarto@v0.2.0
+quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
 已有源码可直接在仓库根目录执行渲染命令。用 VS Code 打开整个文件夹：`index.qmd` 填信息，`article/` 写章节，`assets/` 放图片；输出是 `_output/index.pdf`。首次渲染可能联网补齐 TeX 宏包。
 
-已有论文项目可用 `quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto@v0.2.0` 只安装扩展，再设置 `format: zufe-thesis-pdf`。
+已有论文项目只安装扩展：
+
+```sh
+quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+```
+
+随后设置 `format: zufe-thesis-pdf`。需要固定版本以复现论文时，保存该 Release 的 ZIP，并改用本地路径安装。TeX 环境检查与宏包预装见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)。
 
 ## 三、参数设置
 
@@ -116,7 +122,7 @@ $$ {#eq-mean}
 已有文献可这样引用 [@knuth1984]。
 ```
 
-标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号自动生成，不手写“图 2.1”；本扩展把图注排在图下、表题排在表上。
+标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号自动生成，不需要手动编辑“图 2.1”；本扩展按原 LaTeX 模板要求，把图注排在图下、表题排在表上。
 
 新增文献写入 `references.bib`，正文使用 `[@文献键]`；参考文献页自动生成。**附录**写入 `article/appendix.qmd`：
 

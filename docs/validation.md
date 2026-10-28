@@ -15,6 +15,8 @@
 | `_extensions/zufe-thesis/zufe-quarto.cls` | 上游 class，仅调整名称与资源路径 |
 | `scripts/verify.py` | 安装、渲染、PDF 与负向检查 |
 | `scripts/ci_tex.py` | 仅供临时 CI runner 安装 TeX；拒绝本机运行 |
+| `_extensions/zufe-thesis/install-tex.sh` | 用户手动检查或预装 TeX 宏包 |
+| `_extensions/zufe-thesis/tex-packages.txt` | 用户安装器与 CI 共用的宏包清单 |
 
 ```sh
 uv run --locked --script scripts/verify.py
@@ -49,3 +51,7 @@ macOS，Quarto 1.10.18、TeX Live 2026、Biber 2.21；上游只替换示例信�
 | 示例正文、目录、文献、附录、致谢 | 人工检查字体、编号、分页和引用；未发现裁切或重叠 |
 
 为保持上游效果，适配层恢复目录标题和断行容差，将原生 QMD 引用映射为带方括号的上标，并为普通表格局部设置 5 号宋体与 1.5 倍行距。
+
+## 发布约定
+
+每次 Release 上传与对应 tag 一致的 `zufe-thesis.zip`，维护 `releases/latest/download/zufe-thesis.zip` 这一固定安装入口。文档改动无需重发版本；新增可分发脚本在下一次版本中发布，不覆盖旧 tag 的源文件安装包。

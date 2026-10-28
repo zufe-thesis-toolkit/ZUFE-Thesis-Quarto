@@ -23,6 +23,30 @@
 
 ## 升级
 
-先保存论文的 Git 改动，在论文根目录运行 `quarto update extension SeraphinaGlacia/ZUFE-Thesis-Quarto@新tag` 并完整渲染。也可从 Release 下载 ZIP 后传入实际文件路径。论文的 QMD、BibTeX 与 YAML 不会自动迁移；不要把个人内容写入扩展内部文件。
+先保存论文的 Git 改动，再更新到最新 Release 并完整渲染：
+
+```sh
+quarto update extension https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+```
+
+也可传入已下载的 ZIP 路径。`@latest` 与不写版本都跟随 `main`，并不查找最新 Release。论文的 QMD、BibTeX 与 YAML 不会自动迁移；不要把个人内容写入扩展内部文件。
+
+## 宏包预装（可选）
+
+仓库提供手动运行的 `install-tex.sh`，适用于 macOS/Linux、TinyTeX/TeX Live/MacTeX。它读取同目录的 `tex-packages.txt`，先检查现有环境，只安装缺少的包；`tlmgr` 自动安装传递依赖。Quarto、整套 TeX 和系统字体不由该脚本安装。
+
+在源码仓库根目录运行：
+
+```sh
+bash _extensions/zufe-thesis/install-tex.sh --check
+bash _extensions/zufe-thesis/install-tex.sh --dry-run
+bash _extensions/zufe-thesis/install-tex.sh
+```
+
+安装到论文项目后使用实际扩展路径；GitHub 仓库简写安装可能多一层 `SeraphinaGlacia/`。旧版安装包若没有脚本，可继续由 Quarto 渲染时按需补包；此脚本和清单需一同获取。
+
+默认选择 Quarto 标准位置的 TinyTeX，其次选择 PATH 中的 TeX。可用 `--tex-bin "/实际路径/bin目录"` 指定；若 Quarto 应使用外部 TeX，设置 `latex-tinytex: false`。脚本只检查该目录的 XeLaTeX、Biber、`kpsewhich`，不会混用其他环境的命令。
+
+遇到权限、镜像、年度版本不兼容或 Biber/BibLaTeX 版本问题时，按 `tlmgr` 原始提示处理；脚本不会自动 `sudo`、切换镜像或升级全部宏包。Windows 原生环境请在 TeX Live Manager 中安装同一清单；WSL 使用其自己的 Linux TeX 环境。预装完成后仍需实际渲染验证。
 
 环境细节见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)，实际构建与版式检查见 [验证记录](validation.md)。

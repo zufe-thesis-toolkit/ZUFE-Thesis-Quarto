@@ -1,0 +1,58 @@
+# TeX Live package names shared by the optional installer and CI.
+# One package per line. tlmgr installs their transitive dependencies.
+# Engine, LaTeX formats, and bibliography executable.
+xetex
+latex-bin
+biber
+
+# Chinese typesetting and the template's system-font fallbacks.
+# The three bundled TTF files are extension resources, not tlmgr packages.
+ctex
+xecjk
+fontspec
+fandol
+tex-gyre
+
+# Packages used by the upstream class, pages, and bibliography style.
+geometry
+titlesec
+setspace
+graphics
+fancyhdr
+pdfpages
+booktabs
+multirow
+caption
+pgf
+etoolbox
+hyperref
+xcolor
+tools
+amsmath
+amsfonts
+biblatex
+biblatex-gb7714-2015
+xstring
+algorithms
+algorithmicx
+float
+lipsum
+listings
+
+# Quarto's generated LaTeX for the supplied code, tables, figures, and links.
+iftex
+fancyvrb
+framed
+footnotehyper
+bookmark
+xurl
+pdflscape
+
+# Compatibility preinstallation; not all are loaded by the default example.
+# English bibliography strings themselves come from biblatex's english.lbx.
+babel
+babel-english
+fvextra
+upquote
+unicode-math
+lualatex-math
