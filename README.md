@@ -2,8 +2,6 @@
 
 用 Quarto Markdown 撰写浙江财经大学论文，沿用 [ZUFE-Thesis v1.2.1](https://github.com/sqsssq/ZUFE-Thesis/tree/v1.2.1) 的 LaTeX 排版生成 PDF。正文、摘要、附录、致谢写在 QMD 中，封面信息用 YAML 配置，参考文献使用 BibTeX。
 
-当前为 v0.1.0 开发版，尚未发布。
-
 ## 快速开始
 
 安装 [Quarto](https://quarto.org/docs/get-started/) **1.10.18+**（macOS 可用 `brew install --cask quarto`）。已有 TeX Live/MacTeX 可继续使用；没有 TeX 时先安装：
@@ -13,7 +11,7 @@ quarto install tinytex
 quarto check
 ```
 
-发布后，在新的空目录初始化并渲染：
+在新的空目录初始化并渲染：
 
 ```sh
 quarto use template SeraphinaGlacia/ZUFE-Thesis-Quarto@v0.1.0
@@ -22,7 +20,7 @@ quarto render index.qmd --to zufe-thesis-pdf
 
 修改 `index.qmd` 的论文信息和 `article/` 下的章节；图片等素材放在 `assets/`，PDF 输出到 `_output/`。
 
-发布后，已有项目可只安装格式：
+已有项目可只安装格式：
 
 ```sh
 quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto@v0.1.0

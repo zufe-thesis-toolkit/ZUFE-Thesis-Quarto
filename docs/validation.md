@@ -30,9 +30,12 @@ uv run --locked --script scripts/verify.py --case master --work-dir .work/check-
 
 自动检查覆盖页序与页码、跨章编号、引用、脚注、跨页表格/算法、多个附录、三种 listings 样式、内嵌字体、身份字符串与 PDF 元数据，以及安装、更新、移除、模板初始化、含空格路径和子目录入口。
 
-正式发布要求三平台 CI 通过并检查实际 PDF。
+## v0.1.0 平台状态
 
-当前状态（2026-10-28）：本地 macOS 完整测试通过，包含 10 个基础场景、额外参数场景、错误诊断和安装生命周期。初轮 CI 暴露的 TeX 初始化与 Windows 字体问题已修正；重跑因 GitHub 账户付款/额度限制未能启动。按维护者要求暂停远端验证，仓库保持私有，v0.1.0 尚未发布。恢复后须重新运行 [三平台 CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，检查 PDF，并完成远端标签安装验证。
+- macOS、Quarto 1.10.18：10 个基础模式、1 个额外参数场景、7 个负向测试及安装／更新／移除／模板渲染全部通过。本科、硕士和匿名硕士 PDF 的代表性页面已完成独立视觉检查；受测的 33 个运行时文件与发布候选源码一致。
+- Windows / Linux：当前版本尚未完成验证。初轮 CI 发现的问题已修正，远端重跑受 GitHub 账户付款/额度限制，初始发布不作三平台验证通过的声明。
+
+后续验证见 [GitHub Actions](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，版本变更与发布附件统一记录在 [Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
 ## 同环境上游对照（2026-10-28）
 

@@ -1,5 +1,7 @@
 # 写作示例
 
+标题、图表、公式、引用、include 和代码单元使用标准 Quarto 语法。`zufe-thesis-pdf` 格式、`zufe-thesis:` 参数及下文的摘要／附录／致谢内容块由本扩展提供。
+
 ## 分章与引用
 
 从根目录渲染 `index.qmd`。各章放在 `article/`，不重复写 YAML；在入口按顺序引入：
