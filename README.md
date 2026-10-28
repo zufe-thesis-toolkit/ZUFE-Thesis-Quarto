@@ -13,18 +13,18 @@ quarto install tinytex
 quarto check
 ```
 
-仓库和 Release 均保持私有。登录有访问权限的 GitHub 账号，从 [v0.1.0 Release](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/tag/v0.1.0) 下载 `ZUFE-Thesis-Quarto-v0.1.0.zip`，再在空目录初始化：
+在空目录拉取写作模板并渲染：
 
 ```sh
 mkdir my-thesis
 cd my-thesis
-quarto use template ~/Downloads/ZUFE-Thesis-Quarto-v0.1.0.zip
+quarto use template SeraphinaGlacia/ZUFE-Thesis-Quarto@v0.2.0
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
 已有源码可直接在仓库根目录执行渲染命令。用 VS Code 打开整个文件夹：`index.qmd` 填信息，`article/` 写章节，`assets/` 放图片；输出是 `_output/index.pdf`。首次渲染可能联网补齐 TeX 宏包。
 
-已有论文项目可用 `quarto add ~/Downloads/ZUFE-Thesis-Quarto-v0.1.0.zip` 只安装扩展，再设置 `format: zufe-thesis-pdf`。Windows 请改为实际下载路径。私有仓库采用 ZIP 安装，直接使用 GitHub 仓库简写可能返回 404。
+已有论文项目可用 `quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto@v0.2.0` 只安装扩展，再设置 `format: zufe-thesis-pdf`。
 
 ## 三、参数设置
 
@@ -143,4 +143,4 @@ $$ {#eq-mean}
 - [常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)：环境、日期、字体与参考文献排错。
 - [验证记录](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/validation.md)、[CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
-新增代码使用 [AGPL-3.0](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE)；上游模板保留 [MIT](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.upstream)。字体另见 [LICENSE.fonts](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.fonts)。
+新增代码使用 [AGPL-3.0](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE)；上游模板保留 [MIT](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.upstream)。
