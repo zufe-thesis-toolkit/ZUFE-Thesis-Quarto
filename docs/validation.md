@@ -30,12 +30,12 @@ uv run --locked --script scripts/verify.py --case master --work-dir .work/check-
 
 自动检查覆盖页序与页码、跨章编号、引用、脚注、跨页表格/算法、多个附录、三种 listings 样式、内嵌字体、身份字符串与 PDF 元数据，以及安装、更新、移除、模板初始化、含空格路径和子目录入口。
 
-## v0.1.0 平台状态
+## v0.2.0 平台状态
 
-- macOS、Quarto 1.10.18：10 个基础模式、3 个额外参数场景、7 个负向测试及安装／更新／移除／模板渲染全部通过，共生成 14 份 PDF。额外场景包括无摘要时有／无目录，13 个功能样本均实测正文为小四号（12 bp）。本科、硕士和匿名硕士 PDF 的代表性页面已完成独立视觉检查；受测的 33 个扩展文件与发布候选源码一致。
+- macOS、Quarto 1.10.18：10 个基础模式、3 个额外参数场景、7 个负向测试及安装／更新／移除／模板渲染全部通过，共生成 14 份 PDF。额外场景包括无摘要时有／无目录，13 个功能样本均实测正文为小四号（12 bp）。本科、硕士和匿名硕士 PDF 的代表性页面已完成独立视觉检查。v0.2.0 沿用该排版实现，更新版本元数据和文档，并移除字体说明文件；发行包另做安装与渲染复验。
 - Windows / Linux：当前版本尚未完成验证。初轮 CI 发现的问题已修正，远端重跑受 GitHub 账户付款/额度限制，初始发布不作三平台验证通过的声明。
 
-首版仅发布私有 Release，仓库保持私有；字体原文件再分发授权尚未核实，详见 [字体声明](../_extensions/zufe-thesis/LICENSE.fonts)。后续验证见 [GitHub Actions](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，版本变更与发布附件统一记录在 [Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
+后续验证见 [GitHub Actions](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)，版本变更与发布附件统一记录在 [Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
 ## 同环境上游对照（2026-10-28）
 
