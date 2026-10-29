@@ -55,12 +55,13 @@ class UpstreamAnonymity(unittest.TestCase):
             for field in ('majorName', 'deptName', 'yourName', 'mentorName'):
                 self.assertIn(r'\ifanony 匿名\else ' + chr(92) + field + r'\fi', cover)
 
-    def test_adapter_delegates_anonymity_to_class(self):
-        # Only the class option belongs in the adapter; no extra scrub or guards.
-        self.assertEqual(TEMPLATE.count('$if(zufe.anonymous)$'), 1)
+    def test_adapter_delegates_pages_and_omits_anonymous_author(self):
+        # 页面规则交给 class；适配层只避免给匿名稿额外写入作者属性。
+        self.assertEqual(TEMPLATE.count('$if(zufe.anonymous)$'), 2)
         self.assertIn('$if(zufe.anonymous)$,anony$endif$', TEMPLATE)
         self.assertNotIn('pdfauthor={}', TEMPLATE)
-        self.assertIn(r'\hypersetup{hidelinks,pdftitle={$title-meta$},pdfauthor={$zufe.author$}}', TEMPLATE)
+        self.assertIn('$if(zufe.anonymous)$$else$\n'
+                      r'\hypersetup{pdfauthor={$zufe.author$}}' + '\n$endif$', TEMPLATE)
         self.assertIn('\\zufeMakeCover\n\\zufeMakeStatement\n\\zufeMakeTitlePages', TEMPLATE)
         self.assertIn('\\zufeMakeBackCover\n\\end{document}', TEMPLATE)
         self.assertNotIn('if anonymous then', LUA)

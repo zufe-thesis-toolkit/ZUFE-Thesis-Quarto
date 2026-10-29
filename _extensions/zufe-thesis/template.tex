@@ -64,7 +64,10 @@ $if(zufe.subtitle-enabled)$\haveSub{}$endif$
 \newcommand{\keywordsCN}{$zufe.keywords-cn$}
 \newcommand{\keywordsEN}{$zufe.keywords-en$}
 
-\hypersetup{hidelinks,pdftitle={$title-meta$},pdfauthor={$zufe.author$}}
+\hypersetup{hidelinks,pdftitle={$title-meta$}}
+$if(zufe.anonymous)$$else$
+\hypersetup{pdfauthor={$zufe.author$}}
+$endif$
 
 \begin{document}
 \zufeMakeCover

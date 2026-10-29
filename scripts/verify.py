@@ -309,7 +309,8 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         preceding = "TheTeXbook" if omit_appendices else "APPENDIXBETA"
         require(text.rfind("ACKIDENTITYX") > text.rfind(preceding), "Acknowledgement precedes backmatter")
     if case.anonymous:
-        # Upstream anonymizes rendered template pages, not arbitrary PDF metadata.
+        # 页面由 class 匿名化；适配层也不能把 YAML 作者重新写入 PDF 属性。
+        require(not (reader.metadata or {}).get("/Author"), "Anonymous PDF retains an author property")
         for identity in (*IDENTITIES, *INSTITUTION_IDENTITIES):
             require(normalize(identity) not in text, f"Anonymous template page exposes {identity}")
         require("zufe" not in pdf_metadata.lower(), "Anonymous PDF exposes institutional provenance")
@@ -318,6 +319,8 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             require("XXXXX" in cover_text, "Anonymous graduate cover lacks upstream school-code placeholder")
             require(cover_text.count("匿名") >= 4, "Anonymous graduate cover lacks personal-field placeholders")
     else:
+        require((reader.metadata or {}).get("/Author") == metadata["author"],
+                "Named PDF lost its author property")
         for identity in IDENTITIES[:4]:
             require(identity in text, f"Named PDF lost identity field: {identity}")
         if case.degree == "bachelor":
