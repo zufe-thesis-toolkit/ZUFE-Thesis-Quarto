@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / '_extensions/zufe-thesis'
@@ -16,7 +17,28 @@ LUA = (EXT / 'zufe.lua').read_text()
 
 def tex_available():
     return bool(shutil.which("xelatex") and shutil.which("kpsewhich") and subprocess.run(
-        ["kpsewhich", "xelatex.fmt"], capture_output=True).returncode == 0)
+        ["kpsewhich", "-engine=xetex", "-format=fmt", "xelatex.fmt"], capture_output=True).returncode == 0)
+
+
+class TexAvailability(unittest.TestCase):
+    def test_format_probe_uses_xetex_engine(self):
+        with mock.patch.object(shutil, "which", side_effect=lambda name: name), \
+                mock.patch.object(subprocess, "run") as run:
+            for status, expected in ((0, True), (1, False)):
+                with self.subTest(returncode=status):
+                    run.return_value.returncode = status
+                    self.assertEqual(tex_available(), expected)
+                    run.assert_called_with(
+                        ["kpsewhich", "-engine=xetex", "-format=fmt", "xelatex.fmt"],
+                        capture_output=True)
+
+    def test_missing_tools_do_not_probe_format(self):
+        for missing in ("xelatex", "kpsewhich"):
+            with self.subTest(missing=missing), \
+                    mock.patch.object(shutil, "which", side_effect=lambda name: None if name == missing else name), \
+                    mock.patch.object(subprocess, "run") as run:
+                self.assertFalse(tex_available())
+                run.assert_not_called()
 
 
 class UpstreamAnonymity(unittest.TestCase):
