@@ -15,13 +15,17 @@ concurrency:
 
 jobs:
   render:
-    name: Render / macOS (isolated TinyTeX)
+    name: Render / macOS (BasicTeX + Homebrew Biber)
     runs-on: macos-15
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     env:
       UV_PYTHON_PREFERENCE: only-managed
       UV_PYTHON: '3.12.13'
       PYTHONIOENCODING: utf-8
+      ZUFE_TEX_BUNDLE: BasicTeX + Homebrew Biber + isolated user TEXMF
     steps:
       - name: Check out sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +37,7 @@ jobs:
         with:
           version: '0.12.5'
 
-      - name: Check optional TeX installer behavior
+      - name: Check TeX installer behavior with mocks
         run: bash tests/test-install-tex.sh
 
       - name: Install managed Python
@@ -44,24 +48,71 @@ jobs:
         with:
           version: '1.10.18'
 
-      - name: Install isolated TinyTeX for rendering (not the recommended user setup)
-        run: uv run --no-project --python 3.12.13 scripts/ci_tex.py
+      - name: Install BasicTeX and Homebrew Biber
+        run: |
+          brew install --cask basictex
+          brew install biber
+          printf '%s\n' /Library/TeX/texbin "$(brew --prefix biber)/bin" >> "$GITHUB_PATH"
 
-      - name: Check upstream anonymity source and isolated TeX control flow
+      - name: Start with empty user TeX directories
+        run: |
+          tex_workspace=$(mktemp -d "$RUNNER_TEMP/zufe-tex.XXXXXX")
+          mkdir "$tex_workspace/texmf" "$tex_workspace/var" "$tex_workspace/config"
+          {
+            printf 'TEXMFHOME=%s/texmf\n' "$tex_workspace"
+            printf 'TEXMFVAR=%s/var\n' "$tex_workspace"
+            printf 'TEXMFCONFIG=%s/config\n' "$tex_workspace"
+          } >> "$GITHUB_ENV"
+          mkdir -p .work/verification/environment
+
+      - name: Install required user packages with the extension installer
+        run: |
+          bash _extensions/zufe-thesis/install-tex.sh 2>&1 | tee .work/verification/environment/install-tex.log
+          bash _extensions/zufe-thesis/install-tex.sh --check 2>&1 | tee .work/verification/environment/check-tex.log
+
+      - name: Check anonymity source and real TeX control flow
         run: uv run --no-project --python 3.12.13 tests/test-upstream-anonymity.py --require-tex
 
       - name: Validate script lock
         run: uv lock --check --script scripts/verify.py
 
-      - name: Render every degree, practice report, and anonymous mode
-        run: uv run --locked --script scripts/verify.py
+      - name: Render all modes and test template installation with required packages
+        run: uv run --locked --script scripts/verify.py --skip-extra --work-dir .work/verification/default
+
+      - name: Install the optional font used by the Fandol regression
+        run: tlmgr --usermode --usertree "$TEXMFHOME" install fandol
+
+      - name: Check optional layouts and invalid inputs
+        run: uv run --locked --script scripts/verify.py --skip-matrix --skip-lifecycle --work-dir .work/verification/extra
+
+      - name: Record the effective TeX environment
+        if: always()
+        run: |
+          mkdir -p .work/verification/environment
+          {
+            sw_vers
+            command -v xelatex biber
+            xelatex --version
+            biber --version
+            for variable in TEXMFROOT TEXMFHOME TEXMFVAR TEXMFCONFIG; do
+              printf '%s=%s\n' "$variable" "$(kpsewhich -var-value="$variable")"
+            done
+            kpsewhich -engine=xetex -format=fmt xelatex.fmt
+          } > .work/verification/environment/tools.txt
+          tlmgr info --only-installed > .work/verification/environment/system-packages.txt
+          if [ -f "$TEXMFHOME/tlpkg/texlive.tlpdb" ]; then
+            tlmgr --usermode --usertree "$TEXMFHOME" info --only-installed > .work/verification/environment/user-packages.txt
+          fi
 
       - name: Retain review PDFs and validation report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: thesis-verification-macos-tinytex
-          path: .work/verification/artifacts/
+          name: thesis-verification-macos-basictex
+          path: |
+            .work/verification/default/artifacts/
+            .work/verification/extra/artifacts/
+            .work/verification/environment/
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
