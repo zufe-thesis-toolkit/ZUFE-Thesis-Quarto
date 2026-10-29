@@ -1,10 +1,12 @@
 # ZUFE-Thesis-Quarto
 
-用 Quarto Markdown 撰写浙江财经大学论文，沿用 [ZUFE-Thesis v1.2.1](https://github.com/sqsssq/ZUFE-Thesis/tree/v1.2.1) 的 LaTeX 排版生成 PDF。
+用 Quarto Markdown 撰写浙江财经大学论文，沿用 [ZUFE-Thesis v1.2.2](https://github.com/sqsssq/ZUFE-Thesis/tree/v1.2.2) 的 LaTeX 排版生成 PDF。
 
 封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。
 
 ## 一、快速开始
+
+本项目仅支持和维护 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。
 
 以下按推荐 macOS 工作流配置：[Quarto 1.10.18+](https://quarto.org/docs/get-started/) 负责渲染，BasicTeX/MacTeX 提供 TeX 引擎，Homebrew 提供 Biber，额外宏包装入用户目录。
 
@@ -48,7 +50,7 @@ quarto render index.qmd --to zufe-thesis-pdf
 
 已有源码可在仓库根目录执行上述脚本和渲染命令。用 VS Code 打开整个文件夹：`index.qmd` 填信息，`article/` 写章节，`assets/` 放图片；输出是 `_output/index.pdf`。此格式默认使用 PATH 中的 TeX，关闭渲染时自动补包；遇到缺包时重新运行脚本。
 
-Linux/Windows 仍可使用该格式，但需自行准备 XeLaTeX、Biber 与宏包；安装脚本仅支持 macOS。
+CI 仅在 macOS 上运行。CI 使用隔离 TinyTeX 验证渲染，不代表已验证上述 BasicTeX/MacTeX + Homebrew Biber 的真实安装流程。
 
 已有论文项目只安装扩展：
 
@@ -97,7 +99,7 @@ zufe-thesis:
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板 | `doctor` | 无需设置 |
 
-没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板溯源元数据。`anonymous: true` 会清理封面身份和 PDF 元数据，省略声明、扉页、致谢及封底；正文与图片仍需自行检查。全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
+没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板溯源元数据。`anonymous: true` 采用上游 v1.2.2 的匿名规则：封面使用占位符、省略致谢和封底、关闭模板来源元数据；声明与扉页仍按学位类型输出。不额外清理作者等 PDF 属性，提交前需自行检查最终文件。全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 
 博士页面仍沿用硕士占位资源，仅替换学位称谓。本扩展只适配 PDF，最终格式以所在院系要求为准。
 

@@ -15,13 +15,9 @@ concurrency:
 
 jobs:
   render:
-    name: Render / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Render / macOS (isolated TinyTeX)
+    runs-on: macos-15
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
     env:
       UV_PYTHON_PREFERENCE: only-managed
       UV_PYTHON: '3.12.13'
@@ -38,7 +34,6 @@ jobs:
           version: '0.12.5'
 
       - name: Check optional TeX installer behavior
-        if: runner.os != 'Windows'
         run: bash tests/test-install-tex.sh
 
       - name: Install managed Python
@@ -49,8 +44,11 @@ jobs:
         with:
           version: '1.10.18'
 
-      - name: Install pinned TinyTeX bundle and thesis packages
+      - name: Install isolated TinyTeX for rendering (not the recommended user setup)
         run: uv run --no-project --python 3.12.13 scripts/ci_tex.py
+
+      - name: Check upstream anonymity source and isolated TeX control flow
+        run: uv run --no-project --python 3.12.13 tests/test-upstream-anonymity.py --require-tex
 
       - name: Validate script lock
         run: uv lock --check --script scripts/verify.py
@@ -62,7 +60,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: thesis-verification-${{ matrix.os }}
+          name: thesis-verification-macos-tinytex
           path: .work/verification/artifacts/
           include-hidden-files: true
           if-no-files-found: ignore

@@ -309,10 +309,14 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         preceding = "TheTeXbook" if omit_appendices else "APPENDIXBETA"
         require(text.rfind("ACKIDENTITYX") > text.rfind(preceding), "Acknowledgement precedes backmatter")
     if case.anonymous:
+        # Upstream anonymizes rendered template pages, not arbitrary PDF metadata.
         for identity in (*IDENTITIES, *INSTITUTION_IDENTITIES):
-            require(normalize(identity) not in text + pdf_metadata, f"Anonymous PDF exposes {identity}")
+            require(normalize(identity) not in text, f"Anonymous template page exposes {identity}")
         require("zufe" not in pdf_metadata.lower(), "Anonymous PDF exposes institutional provenance")
-        require("声明及论文使用的授权" not in text, "Anonymous PDF includes declaration page")
+        if case.degree != "bachelor":
+            cover_text = normalize(pages[0])
+            require("XXXXX" in cover_text, "Anonymous graduate cover lacks upstream school-code placeholder")
+            require(cover_text.count("匿名") >= 4, "Anonymous graduate cover lacks personal-field placeholders")
     else:
         for identity in IDENTITIES[:4]:
             require(identity in text, f"Named PDF lost identity field: {identity}")
@@ -326,11 +330,27 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     if case.degree == "bachelor":
         expected = "本科生毕业论文" if case.report_style == 0 else f"专业实践{case.report_style}"
         require(expected in text, f"Wrong bachelor report label: {expected}")
-        if case.report_style != 0:
-            require("声明及论文使用的授权" not in text, "Practice report contains declaration page")
+        require(("声明及论文使用的授权" in text) == (case.report_style == 0),
+                "Bachelor declaration inclusion differs from upstream")
     else:
         label = "MASTERTHESIS" if case.degree == "master" else "DOCTORALTHESIS"
         require(label in text, f"Wrong degree label: {label}")
+        require("研究生学位论文原创性声明" in text and "研究生学位论文使用授权书" in text,
+                "Graduate declaration/authorization pages are missing")
+        # Identify dedicated title pages by their own content, allowing blank pages.
+        page_texts = [normalize(page) for page in pages]
+        degree_cn = "硕士" if case.degree == "master" else "博士"
+        chinese_title_pages = [i for i, page in enumerate(page_texts)
+                               if degree_cn + "学位论文" in page
+                               and normalize(metadata["title"]) in page
+                               and "学校代码" not in page]
+        english_title_pages = [i for i, page in enumerate(page_texts)
+                               if label in page
+                               and normalize(metadata["zufe-thesis"]["title-en"]) in page
+                               and normalize(metadata["zufe-thesis"]["date-en"]) in page]
+        require(bool(chinese_title_pages) and bool(english_title_pages)
+                and chinese_title_pages[0] < english_title_pages[0],
+                "Graduate Chinese/English title pages are missing or out of order")
     if not metadata["zufe-thesis"]["subtitle-enabled"]:
         require("SUBTITLEMARK" not in text, "Disabled subtitle still appears")
     if "  \n" in metadata["title"]:

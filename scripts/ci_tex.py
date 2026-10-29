@@ -17,24 +17,13 @@ import shutil
 import subprocess
 import tarfile
 import urllib.request
-import zipfile
 
 
 VERSION = "v2026.10"
-BUNDLES = {
-    "Linux": (
-        "TinyTeX-linux-x86_64-v2026.10.tar.xz",
-        "54fec1c79ab437d2d52e2f918bdb738c85779d654a93e62cc44f022e227692b5",
-    ),
-    "Darwin": (
-        "TinyTeX-darwin-v2026.10.tar.xz",
-        "9962e445b56f06feb2c28f73561e523e89d550e98abf910ba60b0ffb3856921f",
-    ),
-    "Windows": (
-        "TinyTeX-v2026.10.zip",
-        "dc1d6e63b21af62130ede1dcc4113bffdc184544690a23e3f489d75340f4ff61",
-    ),
-}
+BUNDLE = (
+    "TinyTeX-darwin-v2026.10.tar.xz",
+    "9962e445b56f06feb2c28f73561e523e89d550e98abf910ba60b0ffb3856921f",
+)
 PACKAGE_MANIFEST = Path(__file__).resolve().parents[1] / "_extensions/zufe-thesis/tex-packages.txt"
 
 
@@ -62,8 +51,10 @@ def read_packages(manifest: Path) -> list[str]:
 def main() -> None:
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("This script only runs in a disposable GitHub Actions runner.")
+    if platform.system() != "Darwin":
+        raise SystemExit("This verification bootstrap supports macOS runners only.")
     packages = read_packages(PACKAGE_MANIFEST)
-    filename, expected_digest = BUNDLES[platform.system()]
+    filename, expected_digest = BUNDLE
     destination = Path(os.environ["RUNNER_TEMP"]) / f"zufe-tex-{VERSION}"
     destination.mkdir()
     archive = destination / filename
@@ -74,28 +65,15 @@ def main() -> None:
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     if digest != expected_digest:
         raise RuntimeError(f"TinyTeX checksum mismatch: {digest}")
-    if filename.endswith(".zip"):
-        with zipfile.ZipFile(archive) as package:
-            package.extractall(destination)
-    else:
-        with tarfile.open(archive) as package:
-            package.extractall(destination, filter="data")
-    executable = "tlmgr.bat" if platform.system() == "Windows" else "tlmgr"
+    with tarfile.open(archive) as package:
+        package.extractall(destination, filter="data")
+    executable = "tlmgr"
     candidates = [path for path in destination.rglob(executable) if "bin" in path.parts]
     if len(candidates) != 1:
         raise RuntimeError(f"Could not locate unique TinyTeX binaries: {candidates}")
     bin_dir = candidates[0].parent
     environment = {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]}
     manager = [str(candidates[0])]
-    if platform.system() == "Windows":
-        tex_root = bin_dir.parent.parent
-        perl = tex_root / "tlpkg" / "tlperl" / "bin" / "perl.exe"
-        manager_script = tex_root / "texmf-dist" / "scripts" / "texlive" / "tlmgr.pl"
-        if not perl.is_file() or not manager_script.is_file():
-            raise RuntimeError("Pinned Windows bundle is missing its Perl package manager")
-        # tlmgr.bat may lose the Perl exit status; call the bundled interpreter directly.
-        manager = [str(perl), str(manager_script)]
-        environment["PATH"] = str(perl.parent) + os.pathsep + environment["PATH"]
     for arguments in (
         ["option", "repository", "https://mirrors.mit.edu/CTAN/systems/texlive/tlnet/"],
         ["update", "--self"],

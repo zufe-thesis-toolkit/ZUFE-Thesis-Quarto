@@ -23,7 +23,7 @@
 | --- | --- | --- | --- |
 | `degree` | `bachelor`（默认）/ `master` / `doctor` | 学位；博士为上游占位页面 | 同名 class 选项 |
 | `report-style` | `0`（默认）/ `1` / `2` | 本科论文 / 实践 1 / 实践 2；硕博忽略 | `\reportStyle` |
-| `anonymous` | 布尔，`false` | 匿名输出，规则见下 | `anony`，另有增强清理 |
+| `anonymous` | 布尔，`false` | 匿名输出，规则见下 | `anony` |
 | `provenance` | 布尔，`true` | 模板来源 PDF 元数据；匿名时关闭 | `false` 对应 `noprovenance` |
 | `title-en` | 文本 | 英文题目 | `\thesisTitleEN` |
 | `abstract-title` | 文本，默认 `title` | 摘要页中文题目 | `\thesisTitleAbs` |
@@ -62,8 +62,9 @@ zufe-thesis:
 
 设置 `anonymous: true` 后：
 
-- 替换学校名称与标识，清空封面作者、学号、导师、学院、专业、班级和学校代码。
-- 省略声明、扉页、致谢和封底，移除 PDF 作者与模板来源元数据。
-- 正文、图片、参考文献及 raw LaTeX 不自动改写；源文件和 Git 历史也不会被清理。
+- 直接传入上游 `anony` 选项，由 class 替换学校名称与标识；学校代码显示 `XXXXX`，封面个人字段显示“匿名”（包括硕博学院／专业）。
+- 由上游省略致谢、封底并关闭模板来源元数据；声明／授权页和中英文扉页仍按学位类型输出，本科实践报告不输出声明页。
+- 不再额外清空作者、学号、导师、学院、专业、班级等底层字段，也不清理 PDF Author、Subject、Keywords、Creator、Producer 等属性；例如正常的 PDF 作者设置仍可能保留原作者。
+- 正文、图片、参考文献及 raw LaTeX 不自动改写；源文件和 Git 历史也不会被清理。提交盲审前自行检查最终文件是否符合接收方要求。
 
-这是相对固定基线 v1.2.1 的增强。[上游 v1.2.2](https://github.com/sqsssq/ZUFE-Thesis/releases/tag/v1.2.2) 已修复 [issue #6](https://github.com/sqsssq/ZUFE-Thesis/issues/6)；相关修复已由本扩展的适配层覆盖，本轮不更换上游基线。单独设置 `provenance: false` 只关闭来源标记，不会匿名化论文。
+本次为破坏性简化，匿名行为以 [上游 v1.2.2](https://github.com/sqsssq/ZUFE-Thesis/tree/8a98f05c22fe463c3399badb5cb94dd2ab31317e) 为准，不保留旧版额外保护。匿名封面占位符和页面数量需重新验收，不能沿用旧版像素一致结论。单独设置 `provenance: false` 只关闭来源标记，不会匿名化论文。

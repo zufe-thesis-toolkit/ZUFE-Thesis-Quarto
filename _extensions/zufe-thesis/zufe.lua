@@ -107,14 +107,6 @@ local function configure(meta)
   end
   result["keywords-cn"] = keywords(options["keywords-cn"], "；")
   result["keywords-en"] = keywords(options["keywords-en"], "; ")
-  if anonymous then
-    for _, field in ipairs({"author", "department", "major", "student-id", "supervisor", "class"}) do
-      result[field] = pandoc.MetaInlines({})
-    end
-    meta.author = nil
-    meta.authors = nil
-    meta["author-meta"] = nil
-  end
   meta.zufe = result
   return meta
 end
@@ -138,10 +130,8 @@ local function arrange(doc)
         title = pandoc.MetaString(div.attributes.title or "附录"), content = blocks,
       }))
     elseif kind == "acknowledgements" then
-      if not meta.zufe.anonymous then
-        meta.zufe.acknowledgements = blocks
-        meta.zufe["acknowledgements-title"] = pandoc.MetaString(div.attributes.title or "致谢")
-      end
+      meta.zufe.acknowledgements = blocks
+      meta.zufe["acknowledgements-title"] = pandoc.MetaString(div.attributes.title or "致谢")
     else
       meta.zufe[kind] = blocks
       meta.zufe["has-abstract"] = true

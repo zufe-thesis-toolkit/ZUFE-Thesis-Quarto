@@ -4,21 +4,20 @@
 
 | 现象 | 处理方式 |
 | --- | --- |
-| 找不到 XeLaTeX / Biber | macOS 手动安装 BasicTeX/MacTeX 与 Homebrew Biber，见下文；其他平台在自己的 TeX 环境中准备相应工具。 |
-| 缺少 TeX 宏包 | macOS 运行扩展附带的 `install-tex.sh`，把必要宏包补到用户目录；其他平台用对应包管理器安装。默认渲染不会自动补包。 |
+| 找不到 XeLaTeX / Biber | macOS 手动安装 BasicTeX/MacTeX 与 Homebrew Biber，见下文。 |
+| 缺少 TeX 宏包 | macOS 运行扩展附带的 `install-tex.sh`，把必要宏包补到用户目录。默认渲染不会自动补包。 |
 | `Invalid Date` | 使用 `date: "2026-06-01"` + `date-format: "YYYY年M月"`，或用 `zufe-thesis.date-cn` 填自由文本。 |
 | 文献为空、引用问号 | 检查 `.bib` 路径与文献键，查看 Biber 首个错误；不要另加载 natbib 或重复配置 BibLaTeX。 |
-| Windows 提示 `using Fandol` | 系统中文字体不完整，已自动回退；属于正常提示，规则见下。 |
 | 缺字、跨系统分页不同 | 检查字体安装与日志。系统字体回退会改变字形和分页，需查看实际 PDF。 |
 | 硕博的 `report-style` 无效 | 该选项仅用于本科；实践报告须设 `degree: bachelor`。 |
-| 匿名稿缺少声明、扉页等 | 按匿名规则省略，详见 [参数参考](options.md#匿名输出)。正文仍需自行检查。 |
+| 匿名稿仍有声明、扉页或 PDF 作者 | 与上游 v1.2.2 一致，不再增加清理逻辑；页面按学位类型输出，详见 [参数参考](options.md#匿名输出)。提交前检查最终文件。 |
 | 新章节没有出现 | 把对应 include 加入 `index.qmd`，资源路径按入口组织，再渲染整篇。 |
 
 ## 字体与运行环境
 
 - 扩展附带 `simhei.ttf`、`stkaiti.ttf`、`stsong.ttf`，用于原模板专用命令，无需安装到系统。
 - 西文优先 Times New Roman，缺失时用 TeX Gyre Termes；隶书依次探测 LiSu、隶书、STLiti、华文隶书、Baoli SC，缺失时用捆绑黑体。
-- Windows 未指定 `fontset=` 时检查 SimSun、SimHei、KaiTi、FangSong、Microsoft YaHei、Microsoft YaHei Bold、LiSu、YouYuan，任一缺失则为 ctex 选择 Fandol。完整 Windows 字体环境和其他平台保持原逻辑。
+- 本项目仅支持 macOS。源码中保留的历史兼容分支不构成其他平台的支持或验证承诺。
 - `classoption: [fontset=fandol]` 等显式配置优先，扩展不会覆盖；选择的字体集须在本机可用。Python/R 及分析依赖也由论文项目管理。
 
 ## 升级
@@ -70,6 +69,8 @@ bash _extensions/zufe-thesis/install-tex.sh --dry-run
 
 若扩展安装路径不同，请替换命令中的实际路径；GitHub 仓库简写安装可能多一层 `SeraphinaGlacia/`。旧版脚本的行为不同，升级时应一同更新脚本、清单及扩展配置。
 
-Linux/Windows 的 PDF 格式支持保留，`.sh` 安装器仅支持 macOS。其他平台可参考清单中的包名，用自己的 TeX 包管理器准备依赖；清单不是旧版的一行一个包名格式，不能直接整体传给 `tlmgr install`。WSL 按 Linux 环境管理。
+本项目仅支持 macOS，不维护 Windows、Linux 或 WSL 的安装流程。清单包含包名、用途及资源探针，不能直接整体传给 `tlmgr install`。
+
+macOS CI 的 TinyTeX 是临时 runner 内独立的渲染验证链，不是面向用户的推荐安装方案；安装器 mock 测试也不能代替真实 BasicTeX + Homebrew Biber 的冷启动验证。
 
 环境细节见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)，实际构建与版式检查见 [验证记录](validation.md)。
