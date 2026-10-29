@@ -6,7 +6,10 @@
 
 ## 一、快速开始
 
-本项目仅维护和验证 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。这不代表其他平台无法使用，用户需自行准备 XeLaTeX、TeX 宏包及配套的 BibLaTeX/Biber，并检查最终 PDF。
+本项目仅维护和验证 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。
+
+> [!NOTE]
+> 这不代表其他平台一定无法使用，但用户需自行准备 XeLaTeX、TeX 宏包及配套的 BibLaTeX/Biber，并检查最终 PDF。
 
 以下按推荐 macOS 工作流配置：[Quarto 1.10.18+](https://quarto.org/docs/get-started/) 负责渲染，BasicTeX/MacTeX 提供 TeX 引擎，Homebrew 提供 Biber，额外宏包装入用户目录。
 
@@ -50,7 +53,9 @@ quarto render index.qmd --to zufe-thesis-pdf
 
 用 VS Code 打开整个文件夹：`index.qmd` 填信息，`article/` 写章节，`assets/` 放图片；输出是 `_output/index.pdf`。此格式默认使用 PATH 中的 TeX，关闭渲染时自动补包；采用推荐方案时，遇到缺包可重新运行脚本。
 
-> **其他安装方式**：macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于上述推荐方案，其他方案可自行管理依赖、跳过脚本。
+> [!NOTE]
+>
+> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于上述推荐方案，其他方案可自行管理依赖、跳过脚本。
 >
 > 若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
 >
