@@ -59,7 +59,7 @@ Write the English abstract here.
 
 ## 代码与原生 LaTeX
 
-普通 fenced code block 展示代码；`{python}` / `{r}` 计算单元按 Quarto 规则执行，运行环境由论文项目管理。复杂算法、手工表格与原模板宏可放进 raw LaTeX：
+普通 fenced code block 展示代码；`{python}` / `{r}` 计算单元按 Quarto 规则执行，运行环境由论文项目管理。复杂算法、手工表格与 LaTeX 命令可放进 raw LaTeX：
 
 ````markdown
 ```{=latex}
@@ -73,6 +73,6 @@ Write the English abstract here.
 ```
 ````
 
-原模板的 `listings` 样式 `Python`、`Java`、`C++`，字体命令 `\mystsong`、`\mystkaiti`、`\xihei`、`\lishu`，字号及页面宏均保留。具体写法见 [starter 附录](../article/appendix.qmd)。局部字体命令用 `{...}` 分组，避免影响后文。
+扩展提供 `listings` 样式 `Python`、`Java`、`C++`，以及字体命令 `\mystsong`、`\mystkaiti`、`\xihei`、`\lishu`。具体写法见 [示例附录](../article/appendix.qmd)。局部字体命令用 `{...}` 分组，避免影响后文。
 
 定稿前完整渲染，检查目录、编号、缺字、图表分页和引用；匿名稿额外检查正文、图片与 PDF 属性。

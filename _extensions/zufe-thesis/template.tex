@@ -19,7 +19,7 @@ $if(zufe.check-windows-fonts)$
   \typeout{ZUFE Thesis: Windows Chinese fonts unavailable; using Fandol.}
 \fi
 $endif$
-\documentclass[$zufe.degree$$if(zufe.anonymous)$,anony,noprovenance$else$$if(zufe.provenance)$$else$,noprovenance$endif$$endif$$for(classoption)$,$classoption$$endfor$]{zufe-quarto}
+\documentclass[$zufe.degree$$if(zufe.anonymous)$,anony$endif$$if(zufe.provenance)$$else$,noprovenance$endif$$for(classoption)$,$classoption$$endfor$]{zufe-quarto}
 \let\zufeOriginalContentsName\contentsname
 \usepackage{iftex}
 \setcounter{secnumdepth}{$if(secnumdepth)$$secnumdepth$$else$2$endif$}
@@ -65,18 +65,11 @@ $if(zufe.subtitle-enabled)$\haveSub{}$endif$
 \newcommand{\keywordsEN}{$zufe.keywords-en$}
 
 \hypersetup{hidelinks,pdftitle={$title-meta$},pdfauthor={$zufe.author$}}
-$if(zufe.anonymous)$
-% The class's anony option alone does not cover these fields or PDF metadata.
-\renewcommand{\schoolCode}{}
-\AtBeginDocument{\hypersetup{pdfauthor={},pdfsubject={},pdfkeywords={},pdfcreator={},pdfproducer={}}}
-$endif$
 
 \begin{document}
 \zufeMakeCover
-$if(zufe.anonymous)$$else$
 \zufeMakeStatement
 \zufeMakeTitlePages
-$endif$
 \frontmatter
 $if(zufe.has-abstract)$
 \input{zufe-quarto-assets/misc/abstract}
@@ -115,7 +108,5 @@ $endif$
 $for(include-after)$
 $include-after$
 $endfor$
-$if(zufe.anonymous)$$else$
 \zufeMakeBackCover
-$endif$
 \end{document}
