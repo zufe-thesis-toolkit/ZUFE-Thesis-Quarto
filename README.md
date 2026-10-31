@@ -193,4 +193,16 @@ $$ {#eq-mean}
 - [常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)：环境、日期、字体与参考文献排错。
 - [CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
+### 开发检查
+
+维护扩展时，在本仓库根目录执行以下命令，与 CI 使用同一套完整检查。验收环境为 macOS、Quarto 1.10.18、uv 0.12.5、BasicTeX 和 Homebrew Biber；Python 3.12.13 由 uv 按需准备。
+
+```sh
+bash scripts/check.sh
+```
+
+每次检查会新建临时空白用户宏包目录，运行依赖安装、模拟测试、匿名检查和全部 PDF 回归；不修改原有 TeX 宏包目录。结果保存在 `.work/checks/run.*/artifacts/`，包括 PDF、日志与耗时，临时环境在结束后清理。
+
+开发分支可先在本机测试、提交并推送。普通 push 和草稿 PR 不运行完整 CI；创建正式 PR、草稿转为 Ready 或更新正式 PR 时运行，手动触发仍可用。合并后的 main 更新不重复运行。
+
 新增代码使用 [AGPL-3.0](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE)；上游模板保留 [MIT](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.upstream)。
