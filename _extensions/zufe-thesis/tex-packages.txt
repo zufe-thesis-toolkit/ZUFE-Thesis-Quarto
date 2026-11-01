@@ -1,5 +1,5 @@
 # package                      scope     resources (comma-separated)
-# CI installs every package; the macOS helper probes actual files.
+# The macOS helper probes actual files and installs only missing required packages.
 # system: installed with BasicTeX/Homebrew, never through user-mode tlmgr.
 # optional: only needed by selected font fallbacks or extra Quarto features.
 xetex                          system    -
