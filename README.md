@@ -197,6 +197,8 @@ $$ {#eq-mean}
 
 维护扩展时，在本仓库根目录执行以下命令，与 CI 使用同一套完整检查。验收环境为 macOS、Quarto 1.10.18、uv 0.12.5、BasicTeX 和 Homebrew Biber；Python 3.12.13 由 uv 按需准备。
 
+CI 会先通过 Apple 接口下载 CTeX 所需的可下载系统字体，避免无桌面会话的运行器停在字体下载提示上；这不改变扩展的字体选择规则。
+
 ```sh
 bash scripts/check.sh
 ```

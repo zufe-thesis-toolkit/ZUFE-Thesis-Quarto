@@ -52,6 +52,13 @@ jobs:
           brew install biber
           printf '%s\n' /Library/TeX/texbin "$(brew --prefix biber)/bin" >> "$GITHUB_PATH"
 
+      - name: Prepare macOS document fonts
+        timeout-minutes: 4
+        run: |
+          mkdir -p .work/checks/macos-fonts/artifacts
+          swift scripts/prepare-macos-fonts.swift --download 2>&1 | tee .work/checks/macos-fonts/artifacts/font-preparation.log
+          swift scripts/prepare-macos-fonts.swift --check
+
       - name: Run the shared local and CI checks
         run: bash scripts/check.sh
 
