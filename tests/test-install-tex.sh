@@ -43,6 +43,14 @@ if [ "${1:-}" = --version ]; then
     printf '%s mock version\n' "$name"
     exit 0
 fi
+if [ "${ZUFE_TEST_PROBE_FAULT:-}" = "$name-hang" ]; then
+    printf '%s\n' "$$" > "$ZUFE_TEST_STATE/probe-pids"
+    pwd > "$ZUFE_TEST_STATE/probe-directory"
+    # Both the command and a descendant ignore TERM to exercise group-wide KILL.
+    trap '' TERM
+    /bin/bash -c 'printf "%s\n" "$$" >> "$ZUFE_TEST_STATE/probe-pids"; exec sleep 60' &
+    wait
+fi
 case "$name" in
     uname)
         case "${1:-}" in -m) printf 'arm64\n' ;; *) printf 'Darwin\n' ;; esac ;;
@@ -170,6 +178,7 @@ reset_state() {
     : > "$ZUFE_TEST_STATE/forbidden"
     export ZUFE_TEST_INIT_FAIL=0 ZUFE_TEST_INSTALL_FAIL=0 ZUFE_TEST_INSTALL_NO_EFFECT=0
     export ZUFE_TEST_FORMAT_FAIL=0 ZUFE_TEST_PROBE_FAULT=
+    unset ZUFE_TEX_PROBE_TIMEOUT
     test_path=$base_path
 }
 
@@ -284,6 +293,41 @@ for fault in xelatex-fail empty-pdf empty-bbl wrong-bibkey undefined missing-gly
     no_mutation
 done
 pass 'probe validates artifacts, citation key, and diagnostics in addition to exit codes'
+
+for tool in xelatex biber; do
+    reset_state
+    export ZUFE_TEST_PROBE_FAULT="$tool-hang" ZUFE_TEX_PROBE_TIMEOUT=1
+    timeout_started=$SECONDS
+    expect_status 1 --tex-bin "$tex_bin" --check
+    no_mutation
+    [ "$((SECONDS - timeout_started))" -lt 12 ]
+    grep -q 'Probe exceeded 1s:' "$work/output"
+    grep -q "\[probe\] $tool.*: exit 124" "$work/output"
+    [ "$(grep -c '^xelatex .*probe.tex' "$ZUFE_TEST_STATE/calls")" = 1 ]
+    if [ "$tool" = xelatex ]; then ! grep -q '^biber probe$' "$ZUFE_TEST_STATE/calls"; fi
+    probe_directory=$(cat "$ZUFE_TEST_STATE/probe-directory")
+    [ -s "$probe_directory/check.log" ]
+    grep -q 'Probe exceeded 1s:' "$probe_directory/check.log"
+    while IFS= read -r pid; do
+        if kill -0 "$pid" 2>/dev/null; then
+            # An orphan zombie may await the host reaper, but must not execute.
+            [ "$(ps -o stat= -p "$pid" | tr -d ' ')" = Z ] || {
+                printf 'Timed-out probe left a running process: %s\n' "$pid" >&2
+                exit 1
+            }
+        fi
+    done < "$ZUFE_TEST_STATE/probe-pids"
+done
+pass 'hung XeLaTeX and Biber are bounded, stop their process groups and retain diagnostics'
+
+reset_state
+for timeout_value in 0 -1 1.5 invalid 1000000 ''; do
+    export ZUFE_TEX_PROBE_TIMEOUT=$timeout_value
+    expect_status 2 --tex-bin "$tex_bin" --check
+    no_mutation
+    ! grep -q '^xelatex .*probe.tex' "$ZUFE_TEST_STATE/calls"
+done
+pass 'invalid probe time limits fail before executing tools'
 
 reset_state
 rm "$TEXMFHOME/tex/latex/beta.bbx" "$TEXMFHOME/tlpkg/texlive.tlpdb"

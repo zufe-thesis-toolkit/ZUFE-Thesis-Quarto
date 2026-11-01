@@ -15,6 +15,7 @@ usage() {
 本脚本按 macOS 工作流维护：Quarto + BasicTeX/MacTeX + Homebrew Biber。
 宏包由 tlmgr --usermode 管理，默认目录为 ~/Library/texmf；尊重 TEXMFHOME。
 基础软件需先安装；脚本不使用 sudo、不升级已有软件、不切换镜像。
+试编译每条命令限时 120 秒；可用 ZUFE_TEX_PROBE_TIMEOUT 设置正整数秒数。
 USAGE
 }
 fail() { printf '错误：%s\n' "$*" >&2; exit 1; }
@@ -36,6 +37,8 @@ while [ "$#" -gt 0 ]; do
         *) bad_argument "未知参数：$1" ;;
     esac
 done
+probe_timeout=${ZUFE_TEX_PROBE_TIMEOUT-120}
+[[ $probe_timeout =~ ^[1-9][0-9]*$ ]] && [ "${#probe_timeout}" -le 6 ] || bad_argument 'ZUFE_TEX_PROBE_TIMEOUT 必须是 1 至 999999 的整数秒数。'
 [ "$(uname -s)" = Darwin ] || fail '此安装脚本按 macOS 的 BasicTeX + 用户宏包 + Homebrew Biber 工作流维护。'
 [ -d "$tex_bin" ] || fail '找不到系统 TeX。请先安装 BasicTeX：brew install --cask basictex，然后重新打开终端。'
 tex_bin=$(cd "$tex_bin" && pwd)
@@ -182,11 +185,72 @@ cat > "$probe_dir/probe.tex" <<'TEX'
 \printbibliography
 \end{document}
 TEX
-probe_latex() {
-    "$tex_bin/xelatex" -shell-restricted -no-mktex=fmt -no-mktex=tfm -interaction=nonstopmode -halt-on-error probe.tex
+probe_command() {
+    local stage=$1 status=0
+    shift
+    printf '[probe] %s: start (timeout %ss)\n' "$stage" "$probe_timeout"
+    # Perl is already required by TeX Live. A separate process group also contains
+    # engine helpers, so a timed-out command cannot leave them running in CI.
+    /usr/bin/perl - "$probe_timeout" "$probe_dir/$stage-sample.txt" "$@" <<'PERL' || status=$?
+use strict;
+use warnings;
+use POSIX qw(WNOHANG);
+my ($limit, $sample_path, @command) = @ARGV;
+my $pid = fork();
+defined $pid or die "Cannot start probe: $!\n";
+if ($pid == 0) {
+    setpgrp(0, 0) or die "Cannot isolate probe: $!\n";
+    exec @command or die "Cannot run $command[0]: $!\n";
 }
-if ! (cd "$probe_dir" && probe_latex && "$biber" probe && probe_latex && probe_latex) > "$probe_dir/check.log" 2>&1; then
-    tail -n 30 "$probe_dir/check.log" >&2
+sub stop_probe {
+    kill 'TERM', -$pid;
+    select undef, undef, undef, 0.5;
+    kill 'KILL', -$pid;
+    waitpid($pid, 0);
+}
+$SIG{TERM} = sub { stop_probe(); exit 143; };
+$SIG{INT} = sub { stop_probe(); exit 130; };
+my ($status, $timed_out);
+my $completed = eval {
+    local $SIG{ALRM} = sub { $timed_out = 1; die "Probe exceeded ${limit}s: $command[0] (PID $pid)\n"; };
+    alarm $limit;
+    waitpid($pid, 0) == $pid or die "Cannot wait for probe: $!\n";
+    $status = $?;
+    alarm 0;
+    1;
+};
+alarm 0;
+if (!$completed) {
+    print STDERR $@;
+    # Bound sampling too; a failed diagnostic must not hide the timeout.
+    if (-x '/usr/bin/sample') {
+        my $sampler = fork();
+        if (defined $sampler && $sampler == 0) {
+            setpgrp(0, 0) or exit 1;
+            exec '/usr/bin/sample', $pid, 3, '-file', $sample_path;
+            exit 1;
+        }
+        if (defined $sampler) {
+            my $done = 0;
+            for (1 .. 5) {
+                if (waitpid($sampler, WNOHANG) == $sampler) { $done = 1; last; }
+                sleep 1;
+            }
+            if (!$done) { kill 'KILL', -$sampler; waitpid($sampler, 0); }
+        }
+    }
+    stop_probe();
+    exit($timed_out ? 124 : 1);
+}
+exit(($status & 127) ? 128 + ($status & 127) : $status >> 8);
+PERL
+    printf '[probe] %s: exit %s\n' "$stage" "$status"
+    return "$status"
+}
+probe_latex() {
+    probe_command "$1" "$tex_bin/xelatex" -shell-restricted -no-mktex=fmt -no-mktex=tfm -interaction=nonstopmode -halt-on-error probe.tex
+}
+if ! (cd "$probe_dir" && probe_latex xelatex-1 && probe_command biber "$biber" probe && probe_latex xelatex-2 && probe_latex xelatex-3) 2>&1 | tee "$probe_dir/check.log"; then
     fail '试编译失败；请查看日志中的缺失资源或 BibLaTeX/Biber 兼容性信息。不会自动升级已有软件。'
 fi
 [ -s "$probe_dir/probe.pdf" ] && [ -s "$probe_dir/probe.bbl" ] || fail '试编译未生成完整 PDF 与文献结果。'
