@@ -5,3 +5,7 @@
 # Preserve vendored upstream bytes, including their original whitespace.
 _extensions/zufe-thesis/zufe-quarto.cls -whitespace
 _extensions/zufe-thesis/zufe-quarto-assets/** -whitespace
+
+# Focus repository language stats on the extension, not maintainer tooling or test fixtures.
+scripts/** -linguist-detectable
+tests/** -linguist-detectable
