@@ -2,6 +2,7 @@
 docs/
 tests/
 scripts/
+CONTRIBUTING.md
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf
 /*.tex
