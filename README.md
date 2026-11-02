@@ -135,16 +135,18 @@ zufe-thesis:
 
 ## 三、最佳写作实践
 
-### 3.1 在 `index.qmd` 中构建章节顺序
-
-`index.qmd` 在 YAML 后按顺序引入文件；各章不需要重复写 YAML。
-
-`#`、`##`、`###` 分别是章、节、小节，资源路径则会按根目录组织。
-
-> [!NOTE]
-> `article/` 只是存放正文源文件的示例目录，文件名和拆分方式不受限制。可以按章节、较大的内容单元或协作分工拆成多个 `.qmd` 文件，再在 `index.qmd` 中按需要的阅读顺序引入；普通正文会按该顺序排列。摘要、附录和致谢等特殊内容仍由扩展放在固定位置。
+> [!TIP]
+> `article/` 只是存放正文源文件的示例目录，文件名和拆分方式不受限制，扩展中的样式仅为示例。
+>
+> 用户可以按章节、较大的内容单元或协作分工拆成多个 `.qmd` 文件，再在 `index.qmd` 中按需要的阅读顺序引入；普通正文会按该顺序排列；但摘要、附录和致谢等特殊内容仍由扩展放在固定位置。
 >
 > 文献条目统一维护在 `references.bib`，可以包含多篇文献；在正文中按文献键引用即可，无需在 `index.qmd` 中逐篇引入文献。
+
+### 3.1 在 `index.qmd` 中构建章节顺序
+
+`index.qmd` 在 YAML 后按顺序引入文件，各章不需要重复写 YAML。
+
+`#`、`##`、`###` 分别是章、节、小节，资源路径则会按根目录组织。
 
 ```markdown
 {{< include article/abstract.qmd >}}
@@ -155,7 +157,7 @@ zufe-thesis:
 {{< include article/acknowledgements.qmd >}}
 ```
 
-### 3.2 双语摘要配置
+### 3.2 配置双语摘要
 
 **双语摘要**写在 `article/abstract.qmd`，两个内容块并列，不需要另加摘要标题：
 
@@ -171,7 +173,9 @@ This paper introduces collaborative thesis writing with Quarto.
 
 ### 3.3 图、表、公式与引用
 
-**图、表、公式与引用**可这样写在 `article/method.qmd`。图片和文献键均来自 starter，标签用来自动编号与交叉引用：
+**图、表、公式与引用**可这样写在 `article/method.qmd`；**文献引用**写入 `references.bib`，正文使用 `[@文献键]`，参考文献页会自动生成。
+
+图片和文献键均来自 starter，标签用来自动编号与交叉引用，如：
 
 ```markdown
 # 研究方法 {#sec-method}
@@ -194,8 +198,6 @@ $$ {#eq-mean}
 流程见 @fig-workflow，文件分工见 @tbl-files，均值见 @eq-mean。
 已有文献可这样引用 [@knuth1984]。
 ```
-
-**文献引用**写入 `references.bib`，正文使用 `[@文献键]`；参考文献页会自动生成。
 
 > [!NOTE]
 > 标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号则会自动生成，不需要手动编辑“图 2.1”。
