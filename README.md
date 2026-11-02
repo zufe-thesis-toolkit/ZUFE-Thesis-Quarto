@@ -1,4 +1,7 @@
-# ZUFE-Thesis-Quarto
+# ZUFE-Thesis-Quarto <img src="https://quarto.org/assets/images/quarto.png" align="right" height="72" alt="Quarto logo" />
+
+[![Quarto extension: thesis PDF](https://img.shields.io/badge/Extension-ZUFE%20thesis%20PDF-75aadb?logo=quarto&logoColor=white)](https://quarto.org/docs/extensions/)
+[![Latest release](https://img.shields.io/github/v/release/SeraphinaGlacia/ZUFE-Thesis-Quarto?display_name=tag&label=Latest%20release)](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest)
 
 用 Quarto Markdown 撰写浙江财经大学论文，基于 [ZUFE-Thesis](https://github.com/sqsssq/ZUFE-Thesis) 的 LaTeX 排版渲染 PDF。
 
@@ -132,8 +135,7 @@ zufe-thesis:
 
 博士页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
 
-> [TIP]
-> 全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
+全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 
 ## 三、最佳写作实践
 
