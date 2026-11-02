@@ -1,15 +1,33 @@
 # ZUFE-Thesis-Quarto
 
-用 Quarto Markdown 撰写浙江财经大学论文，基于 [ZUFE-Thesis](https://github.com/sqsssq/ZUFE-Thesis) 的 LaTeX 排版生成 PDF。
+用 Quarto Markdown 撰写浙江财经大学论文，基于 [ZUFE-Thesis](https://github.com/sqsssq/ZUFE-Thesis) 的 LaTeX 排版渲染 PDF。
 
 封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。
 
 ## 一、快速开始
 
-本项目仅维护和验证 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。
+> [!WARNING]
+>
+> 本项目仅维护和验证 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。
+>
+> 这不代表其他平台一定无法使用，但用户需自行准备 XeLaTeX、TeX 宏包及配套的 BibLaTeX/Biber，并检查最终 PDF。
 
 > [!NOTE]
-> 这不代表其他平台一定无法使用，但用户需自行准备 XeLaTeX、TeX 宏包及配套的 BibLaTeX/Biber，并检查最终 PDF。
+>
+> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于上述推荐方案，其他方案可自行管理依赖、跳过脚本。
+>
+> 若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
+>
+> ```yaml
+> format:
+>   zufe-thesis-pdf:
+>     latex-tinytex: true
+>     latex-auto-install: true
+> ```
+>
+> 前者允许使用 TinyTeX，后者允许渲染时联网补装缺失宏包；这两个参数不会自行安装 TinyTeX。使用其他 TeX 发行版时，自行确保 XeLaTeX、宏包与 BibLaTeX/Biber 配套可用。详见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)。
+
+### 1.1 安装依赖工具
 
 以下按推荐 macOS 工作流配置：[Quarto 1.10.18+](https://quarto.org/docs/get-started/) 负责渲染，BasicTeX/MacTeX 提供 TeX 引擎，Homebrew 提供 Biber，额外宏包装入用户目录。
 
@@ -27,6 +45,8 @@ brew install biber
 quarto check
 ```
 
+### 1.2 安装模版扩展
+
 在空目录安装最新 Release 的写作模板：
 
 ```sh
@@ -35,15 +55,31 @@ cd my-thesis
 quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-扩展附带适用于上述 macOS 方案的环境检查与宏包安装脚本。在首次渲染前手动运行：
+或者，对于已有论文项目，可只安装扩展：
+
+```sh
+quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+```
+
+随后设置 `format: zufe-thesis-pdf`。
+
+> [!TIP]
+> 需要固定版本以复现论文时，可以保存该 Release 的 ZIP，并改用本地路径安装。
+
+### 1.3 运行环境检查与宏包安装脚本（仅限 macOS）
+
+扩展附带适用于上述 macOS 方案的环境检查与宏包安装脚本。在首次渲染前可手动运行：
 
 ```sh
 bash _extensions/zufe-thesis/install-tex.sh
 ```
 
-脚本按实际可找到的文件检查宏包，只把缺失的必要宏包补装到用户 `TEXMFHOME`（通常为 `~/Library/texmf`），再试编译中文、公式和参考文献，可重复运行。可选依赖只提示；加 `--check` 可检查并试编译而不安装。
+脚本按实际可找到的文件检查宏包，只把缺失的必要宏包补装到用户 `TEXMFHOME`（通常为 `~/Library/texmf`），再试编译中文、公式和参考文献，可重复运行。
 
-基础软件由上面的命令手动安装，脚本用法见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md#macos-环境检查与宏包补装)。
+> [!TIP]
+> 可选依赖仅做提示；加 `--check` 可检查并试编译而不安装。脚本用法见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md#macos-环境检查与宏包补装)。
+
+### 1.4 渲染 PDF
 
 最后渲染 PDF：
 
@@ -51,32 +87,7 @@ bash _extensions/zufe-thesis/install-tex.sh
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
-用 VS Code 打开整个文件夹：`index.qmd` 填信息，`article/` 写章节，`assets/` 放图片；输出是 `_output/index.pdf`。此格式默认使用 PATH 中的 TeX，关闭渲染时自动补包；采用推荐方案时，遇到缺包可重新运行脚本。
-
-> [!NOTE]
->
-> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于上述推荐方案，其他方案可自行管理依赖、跳过脚本。
->
-> 若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
->
-> ```yaml
-> format:
->   zufe-thesis-pdf:
->     latex-tinytex: true
->     latex-auto-install: true
-> ```
->
-> 前者允许使用 TinyTeX，后者允许渲染时联网补装缺失宏包；这两个参数不会自行安装 TinyTeX。使用其他 TeX 发行版时，自行确保 XeLaTeX、宏包与 BibLaTeX/Biber 配套可用。详见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)。
-
-已有论文项目只安装扩展：
-
-```sh
-quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
-```
-
-随后设置 `format: zufe-thesis-pdf`。需要固定版本以复现论文时，保存该 Release 的 ZIP，并改用本地路径安装。
-
-## 二、参数设置
+## 二、YAML 基本参数设置
 
 修改 `index.qmd` 顶部 YAML。下面保留常用字段；输出格式已由 starter 的 `_quarto.yml` 配置：
 
@@ -113,13 +124,27 @@ zufe-thesis:
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板 | `doctor` | 无需设置 |
 
-没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板来源元数据。`anonymous: true` 会替换封面身份信息、省略致谢和封底、关闭模板来源元数据；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性；正文、图片和自行设置的元数据仍需检查。全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
+没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板来源元数据。
 
-博士页面仍沿用硕士占位资源，仅替换学位称谓。本扩展只适配 PDF，最终格式以所在院系要求为准。
+`anonymous: true` 会替换封面身份信息、省略致谢和封底、关闭模板来源元数据；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性；正文、图片和自行设置的元数据仍需检查。
 
-## 三、最佳实践
+博士页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
 
-`index.qmd` 在 YAML 后按顺序引入文件；各章不重复写 YAML。`#`、`##`、`###` 分别是章、节、小节，资源路径按根目录组织。
+> [TIP]
+> 全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
+
+## 三、最佳写作实践
+
+### 3.1 在 `index.qmd` 中构建章节顺序
+
+`index.qmd` 在 YAML 后按顺序引入文件；各章不需要重复写 YAML。
+
+`#`、`##`、`###` 分别是章、节、小节，资源路径则会按根目录组织。
+
+> [!NOTE]
+> `article/` 只是存放正文源文件的示例目录，文件名和拆分方式不受限制。可以按章节、较大的内容单元或协作分工拆成多个 `.qmd` 文件，再在 `index.qmd` 中按需要的阅读顺序引入；普通正文会按该顺序排列。摘要、附录和致谢等特殊内容仍由扩展放在固定位置。
+>
+> 文献条目统一维护在 `references.bib`，可以包含多篇文献；在正文中按文献键引用即可，无需在 `index.qmd` 中逐篇引入文献。
 
 ```markdown
 {{< include article/abstract.qmd >}}
@@ -130,7 +155,9 @@ zufe-thesis:
 {{< include article/acknowledgements.qmd >}}
 ```
 
-**双语摘要**写在 `article/abstract.qmd`，两个内容块并列，不另加摘要标题：
+### 3.2 双语摘要配置
+
+**双语摘要**写在 `article/abstract.qmd`，两个内容块并列，不需要另加摘要标题：
 
 ```markdown
 ::: {.abstract-cn}
@@ -141,6 +168,8 @@ zufe-thesis:
 This paper introduces collaborative thesis writing with Quarto.
 :::
 ```
+
+### 3.3 图、表、公式与引用
 
 **图、表、公式与引用**可这样写在 `article/method.qmd`。图片和文献键均来自 starter，标签用来自动编号与交叉引用：
 
@@ -166,15 +195,24 @@ $$ {#eq-mean}
 已有文献可这样引用 [@knuth1984]。
 ```
 
-标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号自动生成，不需要手动编辑“图 2.1”；本扩展按原 LaTeX 模板要求，把图注排在图下、表题排在表上。
+**文献引用**写入 `references.bib`，正文使用 `[@文献键]`；参考文献页会自动生成。
 
-新增文献写入 `references.bib`，正文使用 `[@文献键]`；参考文献页自动生成。**附录**写入 `article/appendix.qmd`：
+> [!NOTE]
+> 标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号则会自动生成，不需要手动编辑“图 2.1”。
+>
+> 本扩展按原 LaTeX 模板要求，把图注排在图下、表题排在表上。
+
+### 3.4 附录
+
+**附录**写入 `article/appendix.qmd`：
 
 ```markdown
 ::: {.thesis-appendix title="附录 A 补充材料"}
 这里写补充推导、数据或代码。
 :::
 ```
+
+### 3.5 致谢
 
 **致谢**写入 `article/acknowledgements.qmd`：
 
@@ -184,13 +222,14 @@ $$ {#eq-mean}
 :::
 ```
 
-普通正文按 include 顺序排列；摘要、附录和致谢由扩展放到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
+> [!NOTE]
+> 普通正文按 include 顺序排列；摘要、附录和致谢由扩展放到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
 
 ## 四、相关文档
 
 - [参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)：配置字段、内容块及匿名规则。
 - [写作示例](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/writing.md)：分章、摘要、引用、附录和高级 LaTeX。
-- [常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)：环境、日期、字体与参考文献排错。
+- [常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)：环境、日期、字体与参考文献问题。
 - [开发指南](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/CONTRIBUTING.md)：本地检查、提交与 CI 流程。
 - [CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
