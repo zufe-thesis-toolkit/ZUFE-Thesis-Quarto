@@ -117,6 +117,8 @@ zufe-thesis:
 ---
 ```
 
+详情可见 [`index.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/index.qmd#L1-L24)
+
 | 用途 | `degree` | `report-style` |
 | --- | --- | --- |
 | 本科毕业论文 | `bachelor` | `0`（默认） |
@@ -157,6 +159,8 @@ zufe-thesis:
 {{< include article/acknowledgements.qmd >}}
 ```
 
+详情可见 [`index.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/index.qmd#L26-L36)
+
 ### 3.2 配置双语摘要
 
 **双语摘要**写在 `article/abstract.qmd`，两个内容块并列，不需要另加摘要标题：
@@ -170,6 +174,8 @@ zufe-thesis:
 This paper introduces collaborative thesis writing with Quarto.
 :::
 ```
+
+详情可见 [`article/abstract.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/abstract.qmd#L1-L11)
 
 ### 3.3 图、表、公式与引用
 
@@ -199,6 +205,8 @@ $$ {#eq-mean}
 已有文献可这样引用 [@knuth1984]。
 ```
 
+详情可见 [`article/method.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/method.qmd#L1-L32) 和 [`references.bib`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/references.bib#L1-L15)
+
 > [!NOTE]
 > 标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号则会自动生成，不需要手动编辑“图 2.1”。
 >
@@ -214,6 +222,8 @@ $$ {#eq-mean}
 :::
 ```
 
+详情可见 [`article/appendix.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/appendix.qmd#L1-L61)
+
 ### 3.5 致谢
 
 **致谢**写入 `article/acknowledgements.qmd`：
@@ -223,6 +233,8 @@ $$ {#eq-mean}
 感谢在论文写作中给予帮助的老师和同学。
 :::
 ```
+
+详情可见 [`article/acknowledgements.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/acknowledgements.qmd#L1-L5)
 
 > [!NOTE]
 > 普通正文按 include 顺序排列；摘要、附录和致谢由扩展放到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
