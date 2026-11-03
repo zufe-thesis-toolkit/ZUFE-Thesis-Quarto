@@ -27,7 +27,7 @@
 
 > [!NOTE]
 >
-> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于上述推荐方案，使用其他方案可自行管理依赖、跳过脚本。
+> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于推荐方案，使用其他方案可自行管理依赖、跳过脚本。
 
 <details>
 <summary>想使用 TinyTeX 或其他 TeX 发行版？</summary>
