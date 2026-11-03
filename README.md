@@ -1,4 +1,4 @@
-# ZUFE-Thesis-Quarto <img src="https://quarto.org/assets/images/quarto.png" align="right" height="72" alt="Quarto logo" />
+# ZUFE-Thesis-Quarto <img src="https://quarto.org/assets/images/quarto.png" align="right" height="50" alt="Quarto logo" />
 
 [![Quarto extension: thesis PDF](https://img.shields.io/badge/Extension-ZUFE%20thesis%20PDF-75aadb?logo=quarto&logoColor=white)](https://quarto.org/docs/extensions/)
 [![Latest release](https://img.shields.io/github/v/release/SeraphinaGlacia/ZUFE-Thesis-Quarto?display_name=tag&label=Latest%20release)](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest)
