@@ -65,7 +65,7 @@ quarto check
 
 ### 1.2 安装模版扩展
 
-在空目录安装最新 Release 的写作模板：
+在空目录安装最新版本的写作模板：
 
 ```sh
 mkdir my-thesis
@@ -88,7 +88,7 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 随后设置 `format: zufe-thesis-pdf`。
 
 > [!TIP]
-> 需要固定版本以复现论文时，可以保存该 Release 的 ZIP，并改用本地路径安装。
+> 需要固定扩展版本以复现论文时，可以保存该 Release 的 ZIP，并改用本地路径安装。
 
 ### 1.3 运行环境检查与宏包安装脚本（仅限 macOS）
 
