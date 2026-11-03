@@ -4,7 +4,7 @@
 
 维护扩展时，在本仓库根目录运行与 CI 相同的完整检查：
 
-```sh
+```bash
 bash scripts/check.sh
 ```
 

@@ -84,7 +84,7 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 
 扩展附带适用于上述 macOS 方案的环境检查与宏包安装脚本。在首次渲染前可手动运行：
 
-```sh
+```bash
 bash _extensions/zufe-thesis/install-tex.sh
 ```
 

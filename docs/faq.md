@@ -16,7 +16,7 @@
 
 `install-tex.sh` 面向系统 BasicTeX/MacTeX + 用户宏包目录 + Homebrew Biber。在论文项目根目录运行：
 
-```sh
+```bash
 bash _extensions/zufe-thesis/install-tex.sh           # 补齐必要宏包并试编译
 bash _extensions/zufe-thesis/install-tex.sh --check   # 只检查、试编译，不安装
 bash _extensions/zufe-thesis/install-tex.sh --dry-run # 只列出缺项和拟执行命令
