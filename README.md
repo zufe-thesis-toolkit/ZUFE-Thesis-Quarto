@@ -22,16 +22,16 @@
 <details>
 <summary>想使用 TinyTeX 或其他 TeX 发行版？</summary>
 
-若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
-
-```yaml
-format:
-  zufe-thesis-pdf:
-    latex-tinytex: true
-    latex-auto-install: true
-```
-
-前者允许使用 TinyTeX，后者允许渲染时联网补装缺失宏包；这两个参数不会自行安装 TinyTeX。使用其他 TeX 发行版时，自行确保 XeLaTeX、宏包与 BibLaTeX/Biber 配套可用。详见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)。
+> 若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
+>
+> ```yaml
+> format:
+>   zufe-thesis-pdf:
+>     latex-tinytex: true
+>     latex-auto-install: true
+> ```
+>
+> 前者允许使用 TinyTeX，后者允许渲染时联网补装缺失宏包；这两个参数不会自行安装 TinyTeX。使用其他 TeX 发行版时，自行确保 XeLaTeX、宏包与 BibLaTeX/Biber 配套可用。详见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)。
 
 </details>
 
