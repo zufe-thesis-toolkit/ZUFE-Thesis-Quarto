@@ -17,18 +17,23 @@
 
 > [!NOTE]
 >
-> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于上述推荐方案，其他方案可自行管理依赖、跳过脚本。
->
-> 若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
->
-> ```yaml
-> format:
->   zufe-thesis-pdf:
->     latex-tinytex: true
->     latex-auto-install: true
-> ```
->
-> 前者允许使用 TinyTeX，后者允许渲染时联网补装缺失宏包；这两个参数不会自行安装 TinyTeX。使用其他 TeX 发行版时，自行确保 XeLaTeX、宏包与 BibLaTeX/Biber 配套可用。详见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)。
+> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于上述推荐方案，使用其他方案可自行管理依赖、跳过脚本。
+
+<details>
+<summary>想使用 TinyTeX 或其他 TeX 发行版？</summary>
+
+若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
+
+```yaml
+format:
+  zufe-thesis-pdf:
+    latex-tinytex: true
+    latex-auto-install: true
+```
+
+前者允许使用 TinyTeX，后者允许渲染时联网补装缺失宏包；这两个参数不会自行安装 TinyTeX。使用其他 TeX 发行版时，自行确保 XeLaTeX、宏包与 BibLaTeX/Biber 配套可用。详见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)。
+
+</details>
 
 ### 1.1 安装依赖工具
 
@@ -55,13 +60,19 @@ quarto check
 ```sh
 mkdir my-thesis
 cd my-thesis
+# 从最新 Release 安装（稳定版）
 quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+# 或从 main 分支最新提交安装（开发版）
+quarto use template SeraphinaGlacia/ZUFE-Thesis-Quarto
 ```
 
 或者，对于已有论文项目，可只安装扩展：
 
 ```sh
+# 从最新 Release 安装（稳定版）
 quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+# 或从 main 分支最新提交安装（开发版）
+quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 ```
 
 随后设置 `format: zufe-thesis-pdf`。
