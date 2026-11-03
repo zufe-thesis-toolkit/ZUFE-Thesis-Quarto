@@ -1,6 +1,8 @@
-<p align="center">
-  <img src="https://quarto.org/assets/images/quarto.png" height="50" alt="Quarto logo" />
-</p>
+<div align="center">
+  <img src="_extensions/zufe-thesis/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png" width="20%" alt="浙江财经大学校徽" />
+  <br />
+  <img src="https://quarto.org/assets/images/quarto.png" height="45" alt="Quarto logo" />
+</div>
 
 <h1 align="center">ZUFE-Thesis-Quarto</h1>
 
