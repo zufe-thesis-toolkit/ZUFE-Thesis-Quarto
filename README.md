@@ -1,11 +1,19 @@
-# ZUFE-Thesis-Quarto <img src="https://quarto.org/assets/images/quarto.png" align="right" height="50" alt="Quarto logo" />
+<p align="center">
+  <img src="https://quarto.org/assets/images/quarto.png" height="50" alt="Quarto logo" />
+</p>
 
-[![Quarto extension: thesis PDF](https://img.shields.io/badge/Extension-ZUFE%20thesis%20PDF-75aadb?logo=quarto&logoColor=white)](https://quarto.org/docs/extensions/)
-[![Latest release](https://img.shields.io/github/v/release/SeraphinaGlacia/ZUFE-Thesis-Quarto?display_name=tag&label=Latest%20release)](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest)
+<h1 align="center">ZUFE-Thesis-Quarto</h1>
 
-用 Quarto Markdown 撰写浙江财经大学论文，基于 [ZUFE-Thesis](https://github.com/sqsssq/ZUFE-Thesis) 的 LaTeX 排版渲染 PDF。
+<p align="center">
+  <a href="https://quarto.org/docs/extensions/"><img src="https://img.shields.io/badge/Extension-ZUFE%20thesis%20PDF-75aadb?logo=quarto&logoColor=white" alt="Quarto extension: thesis PDF" /></a>
+  <a href="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest"><img src="https://img.shields.io/github/v/release/SeraphinaGlacia/ZUFE-Thesis-Quarto?display_name=tag&label=Latest%20release" alt="Latest release" /></a>
+  <a href="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE"><img src="https://img.shields.io/github/license/SeraphinaGlacia/ZUFE-Thesis-Quarto?label=License" alt="License" /></a>
+  <a href="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto"><img src="https://img.shields.io/github/stars/SeraphinaGlacia/ZUFE-Thesis-Quarto?style=social" alt="GitHub stars" /></a>
+</p>
 
-封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。
+<p align="center">用 Quarto Markdown 撰写浙江财经大学论文，基于 <a href="https://github.com/sqsssq/ZUFE-Thesis">ZUFE-Thesis</a> 的 LaTeX 排版渲染 PDF。</p>
+
+<p align="center">封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。</p>
 
 ## 一、快速开始
 
@@ -261,3 +269,9 @@ $$ {#eq-mean}
 - [CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
 新增代码使用 [AGPL-3.0](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE)；上游模板保留 [MIT](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.upstream)。
+
+---
+
+<div align="center">
+  <p>Made with ❤️ by SeraphinaGlacia / Xinlei Zhou</p>
+</div>
