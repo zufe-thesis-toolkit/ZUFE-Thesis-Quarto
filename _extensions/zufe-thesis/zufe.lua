@@ -126,8 +126,13 @@ local function arrange(doc)
     seen[kind] = true
     local blocks = pandoc.MetaBlocks(div.content)
     if kind == "thesis-appendix" then
+      -- 旧示例把“附录 A”写进 title；编号现在由 class 按输出顺序生成。
+      local title = div.attributes.title or ""
+      title = title:gsub("^附录%s*[A-Z]%s+", "")
+                   :gsub("^附录%s*[A-Z]$", "")
+                   :gsub("^附录%s*", "")
       meta.zufe.appendices:insert(pandoc.MetaMap({
-        title = pandoc.MetaString(div.attributes.title or "附录"), content = blocks,
+        title = pandoc.MetaString(title), content = blocks,
       }))
     elseif kind == "acknowledgements" then
       meta.zufe.acknowledgements = blocks

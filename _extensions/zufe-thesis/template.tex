@@ -98,7 +98,9 @@ $if(bibliography)$
 \input{zufe-quarto-assets/misc/reference}
 $endif$
 $for(zufe.appendices)$
-\unnumchapter{$it.title$}
+\zufeAppendix{$it.title$}
+% Pandoc longtables need distinct link targets when appendix counters restart.
+\renewcommand{\theHtable}{appendix.\thechapter.\arabic{table}}
 $it.content$
 $endfor$
 $if(zufe.acknowledgements)$

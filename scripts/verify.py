@@ -103,6 +103,17 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
+def roman_number(number: int) -> str:
+    """Return the uppercase page label expected in the frontmatter."""
+    result = ""
+    for value, numeral in ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
+                           (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+                           (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
+        count, number = divmod(number, value)
+        result += numeral * count
+    return result
+
+
 def source_archive(repository: Path, destination: Path) -> Path:
     """Package extension and starter sources as a real Quarto archive."""
     # Match a source release, including developer files; .quartoignore itself must
@@ -172,7 +183,7 @@ def case_metadata(case: RenderCase) -> dict:
     }
 
 
-def prepare_fixture(project: Path, metadata: dict, *, omit_appendices: bool = False, include_abstracts: bool = True) -> tuple[Path, dict[Path, str]]:
+def prepare_fixture(project: Path, metadata: dict, *, omit_appendices: bool = False, include_abstracts: bool = True, long_abstract: bool = False) -> tuple[Path, dict[Path, str]]:
     paper_dir = project / "papers"
     paper_dir.mkdir()
     project.joinpath("_quarto.yml").write_text(
@@ -182,6 +193,11 @@ def prepare_fixture(project: Path, metadata: dict, *, omit_appendices: bool = Fa
     for name in ("references.bib", "external.py"):
         shutil.copy2(fixture / name, paper_dir / name)
     body = (fixture / "content.qmd").read_text(encoding="utf-8")
+    if long_abstract:
+        body = body.replace("第二段用于检查多段摘要。", "\n\n".join(
+            "连续页码测试：" + "中文摘要跨页后应保持罗马页码连续，英文摘要另页开始。" * 8
+            for _ in range(8)
+        ) + "\n\n第二段用于检查多段摘要。")
     table = "| 行号 | 测量值 |\n|---:|---:|\n" + "".join(
         f"| {index} | {'LONGTABLEFIRST' if index == 1 else 'LONGTABLELAST' if index == 48 else index * 3} |\n"
         for index in range(1, 49)
@@ -225,6 +241,7 @@ def embedded_font_names(reader: PdfReader) -> set[str]:
 
 
 def assert_aux_number(aux: str, label: str, number: str) -> None:
+    aux = re.sub(r"\\hspace\s*\{[^}]*\}", "", aux)
     expression = rf"\\newlabel\{{{re.escape(label)}\}}\{{\{{{re.escape(number)}\}}"
     require(re.search(expression, aux) is not None, f"{label} must be numbered {number}")
 
@@ -253,6 +270,9 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     body_size = re.search(r"ZUFE-BODY-FONTSIZE=([\d.]+)", final_log)
     require(body_size is not None and abs(float(body_size.group(1)) - 12.045) < 0.001,
             "Body must use 小四 (12 bp / 12.045 TeX pt), regardless of optional frontmatter")
+    body_indent = re.search(r"ZUFE-BODY-PARINDENT=([\d.]+)pt", final_log)
+    require(body_indent is not None and abs(float(body_indent.group(1)) - 24.09) < 0.01,
+            "Body first-line indent must remain two Chinese characters after graduate title pages")
     require((r"\tableofcontents" in tex) == case.toc, "Table of contents option was ignored")
     citation = re.search(r"本章验证引用(.+?)、中文生僻字", text)
     require(citation is not None and "[" in citation.group(1) and "]" in citation.group(1),
@@ -266,6 +286,20 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         for token in ("摘要独立标题验证", "Completethesisrenderingverification", "排版", "reproducibility"):
             require(token in text, f"Missing configured abstract metadata: {token}")
         require(text.count("这是用于验证完整排版链的中文摘要") == 1, "Chinese abstract was duplicated")
+        cn_page = next(i for i, page in enumerate(pages) if "这是用于验证完整排版链的中文摘要" in normalize(page))
+        en_page = next(i for i, page in enumerate(pages) if "Thisabstractchecks" in normalize(page))
+        body_page = next(i for i, page in enumerate(pages) if "本章验证引用" in normalize(page))
+        # PDF 页标签和实际印刷页脚都需连续；仅检查标签会漏掉错误的页脚重置。
+        roman_pages = reader.page_labels[cn_page:body_page]
+        require(roman_pages == [roman_number(i + 1) for i in range(len(roman_pages))],
+                "Frontmatter Roman page labels reset or skip")
+        for page, label in zip(pages[cn_page:body_page], roman_pages):
+            require(page.rstrip().splitlines()[-1].strip() == label,
+                    "Printed frontmatter page number differs from its PDF label")
+        require(en_page > cn_page if case.degree != "bachelor" else en_page == cn_page,
+                "English abstract must start on a new page only for graduate fixtures")
+        if "连续页码测试" in text:
+            require(en_page >= cn_page + 2, "Long Chinese abstract did not exercise a page break")
     else:
         require("摘要独立标题验证" not in text and "这是用于验证完整排版链的中文摘要" not in text,
                 "Missing abstract Divs produced an abstract page")
@@ -278,13 +312,31 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require("APPENDIXALPHA" in text and "APPENDIXBETA" in text, "An appendix was lost")
         require(text.rfind("TheTeXbook") < text.rfind("APPENDIXALPHA") < text.rfind("APPENDIXBETA"),
                 "Bibliography and appendices are out of order")
+        for letter in ("A", "B"):
+            for kind in ("fig", "tbl", "eq"):
+                assert_aux_number(aux, f"{kind}-appendix-{letter.lower()}", f"{letter}1")
+            assert_aux_number(aux, f"sec-appendix-{letter.lower()}", f"{letter}.1")
+            target = f"table.appendix.{letter}.1"
+            destination = reader.named_destinations.get(target)
+            require(destination is not None, f"Missing appendix table link target: {target}")
+            target_page = reader.get_destination_page_number(destination)
+            marker = "APPENDIXALPHA" if letter == "A" else "APPENDIXBETA"
+            require(marker in normalize(pages[target_page]),
+                    f"{target} jumps to a different appendix or body table")
+            links = [annotation.get_object().get("/A", {}).get("/D")
+                     for annotation in reader.pages[target_page].get("/Annots", [])]
+            require(target in links, f"Appendix {letter} reference does not link to its own table")
+        for token in ("附录A补充材料", "附录B复现说明", "图A1", "表A1", "式A1", "图B1", "表B1", "式B1"):
+            require(token in text, f"Appendix heading or rendered cross-reference is wrong: {token}")
+        require("附录A附录" not in text and "附录B附录" not in text,
+                "Legacy appendix title prefix was duplicated")
     for first, last in (("LONGTABLEFIRST", "LONGTABLELAST"), ("ALGORITHMFIRST", "ALGORITHMLAST")):
         first_pages = [index for index, page in enumerate(pages) if first in normalize(page)]
         last_pages = [index for index, page in enumerate(pages) if last in normalize(page)]
         require(bool(first_pages) and bool(last_pages) and first_pages[0] < last_pages[-1],
                 f"Expected {first} through {last} to survive across page boundaries")
-    for label, number in (("fig-first", "1.1"), ("tbl-first", "1.1"), ("eq-first", "1-1"),
-                          ("fig-second", "2.1"), ("tbl-second", "2.1"), ("eq-second", "2-1")):
+    for label, number in (("fig-first", "1.1"), ("tbl-first", "1.1"), ("eq-first", "1.1"),
+                          ("fig-second", "2.1"), ("tbl-second", "2.1"), ("eq-second", "2.1")):
         assert_aux_number(aux, label, number)
     require(paper.with_suffix(".bbl").is_file(), "Biber did not produce a bibliography")
     for pattern in (r"Missing character:", r"Citation .+ undefined", r"Reference .+ undefined",
@@ -354,6 +406,13 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(bool(chinese_title_pages) and bool(english_title_pages)
                 and chinese_title_pages[0] < english_title_pages[0],
                 "Graduate Chinese/English title pages are missing or out of order")
+        require(normalize(expected_date) in page_texts[0], "Graduate cover overflowed: date left its first page")
+        require(normalize(expected_date) in page_texts[chinese_title_pages[0]],
+                "Chinese title page overflowed: date left the title page")
+        if metadata["zufe-thesis"]["subtitle-enabled"]:
+            for page_index in (0, chinese_title_pages[0], english_title_pages[0]):
+                require("SUBTITLEMARK" in page_texts[page_index],
+                        f"Graduate subtitle missing from page {page_index + 1}")
     if not metadata["zufe-thesis"]["subtitle-enabled"]:
         require("SUBTITLEMARK" not in text, "Disabled subtitle still appears")
     if "  \n" in metadata["title"]:
@@ -371,7 +430,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
 
-def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict | None = None, alternate_layout: bool = False) -> dict:
+def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict | None = None, alternate_layout: bool = False, long_frontmatter: bool = False) -> dict:
     project = work_dir / case.name / "project with spaces"
     logs = work_dir / case.name / "logs"
     install(source, project, logs)
@@ -385,8 +444,11 @@ def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict 
     if alternate_layout:
         metadata["title"] = "排版验证 & 百分比 %  \n下划线 _ 井号 #"
         metadata["classoption"] = ["fontset=fandol"]
+    if long_frontmatter:
+        metadata["title"] = "数字经济环境下企业创新能力研究  \n实证分析 & 百分比 % 下划线 _ 井号 #"
+        metadata["zufe-thesis"]["title-en"] = "Complete thesis rendering verification  \nA longitudinal study of innovation and economic development"
     paper, source_hashes = prepare_fixture(project, metadata, omit_appendices=alternate_layout,
-                                          include_abstracts=case.include_abstracts)
+                                          include_abstracts=case.include_abstracts, long_abstract=long_frontmatter)
     run(["quarto", "inspect", "papers/paper.qmd"], project, logs / "inspect.log")
     run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project, logs / "render.log")
     for path, digest in source_hashes.items():
@@ -417,7 +479,7 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     run(["quarto", "use", "template", source, "--no-prompt"], starter, logs / "template.log")
     require((starter / "index.qmd").is_file(), "Starter installation did not provide index.qmd")
     require(any((starter / "article").glob("*.qmd")), "Starter has no modular chapter sources")
-    for development_path in ("scripts", "tests", ".github", ".work"):
+    for development_path in ("scripts", "tests", "docs", "CONTRIBUTING.md", ".github", ".work"):
         require(not (starter / development_path).exists(), f"Starter leaked development files: {development_path}")
     run(["quarto", "render", "index.qmd", "--to", FORMAT], starter, logs / "starter-render.log")
     require((starter / "_output" / "index.pdf").is_file(), "Installed starter did not render")
@@ -511,6 +573,10 @@ def main() -> int:
                 no_abstract = RenderCase(f"bachelor-no-abstract{'-no-toc' if not toc else ''}", "bachelor",
                                          include_abstracts=False, toc=toc)
                 summary["cases"].append(render_case(no_abstract, source, work_dir))
+            for subtitle in (True, False):
+                graduate = RenderCase(f"master-long-{'subtitle' if subtitle else 'no-subtitle'}", "master")
+                summary["cases"].append(render_case(graduate, source, work_dir,
+                    options={"subtitle-enabled": subtitle}, long_frontmatter=True))
             negative_checks(source, work_dir)
         if not args.skip_lifecycle:
             lifecycle_checks(source, work_dir)

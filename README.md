@@ -237,10 +237,10 @@ $$ {#eq-mean}
 
 ### 3.4 附录
 
-**附录**写入 `article/appendix.qmd`：
+**附录**写入 `article/appendix.qmd`，`title` 只写名称，扩展按顺序生成附录 A、B……及各附录内的图表公式编号：
 
 ```markdown
-::: {.thesis-appendix title="附录 A 补充材料"}
+::: {.thesis-appendix title="补充材料"}
 这里写补充推导、数据或代码。
 :::
 ```
