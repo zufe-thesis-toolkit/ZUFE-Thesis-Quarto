@@ -2,7 +2,7 @@
 % This is file "zufe.cls".
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
-% 排版基线；字体分发与选择规则保留本扩展的既有实现。
+% 排版基线见 upstream.json；字体机制单独保留上游 v1.2.4 的实现。
 \newcommand{\zufeTemplateVersion}{2.0.2}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
