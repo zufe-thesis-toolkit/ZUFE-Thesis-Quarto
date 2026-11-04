@@ -65,7 +65,17 @@ Write the English abstract here.
 
 ## 代码与原生 LaTeX
 
-普通 fenced code block 展示代码；`{python}` / `{r}` 计算单元按 Quarto 规则执行，运行环境由论文项目管理。复杂算法、手工表格与 LaTeX 命令可放进 raw LaTeX：
+普通代码围栏只标注 `python`、`java`、`cpp` 或 `c++`，不附加标识、属性或其他类时，会自动使用模板已有的 `Python`、`Java`、`C++` listings 样式：
+
+````markdown
+```python
+values = [2, 3, 4]
+mean = sum(values) / len(values)
+print(mean)
+```
+````
+
+其他语言、带标题或引用等额外设置的代码块保持 Quarto 原有行为。`{python}` / `{r}` 计算单元仍按 Quarto 规则执行，运行环境由论文项目管理。复杂算法、手工表格与 LaTeX 命令可放进 raw LaTeX：
 
 ````markdown
 ```{=latex}

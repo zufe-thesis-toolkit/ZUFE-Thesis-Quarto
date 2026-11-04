@@ -1,0 +1,88 @@
+# Ordinary code styles
+
+```python
+def mapped_python(value):
+    # PYTHONMARK: braces {} percent % hash # ampersand & dollar $
+    literal = r"\path\to\file_{x}%#&$~^"
+    message = "LONGSTART 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 LONGEND"
+    return value + 1
+```
+
+```java
+public class JavaExample {
+    // JAVAMARK
+    public static void main(String[] args) {
+        System.out.println("Java");
+    }
+}
+```
+
+```cpp
+#include <iostream>
+int main() {
+    // CPPMARK
+    std::cout << "C++" << '\n';
+    return 0;
+}
+```
+
+```c++
+int CPPALIAS = 42;
+```
+
+```Python
+UPPERCASECODE = 42
+```
+
+# Unchanged code paths
+
+```
+UNMARKEDCODE {x} % # & $ \path
+```
+
+```zufe-unknown-language
+UNKNOWNCODE {x} % # & $ \path
+```
+
+```{.python #named-code}
+IDENTIFIEDCODE = 42
+```
+
+```{.python caption="Author code caption"}
+CAPTIONEDCODE = 42
+```
+
+```python
+# TERMINATORCODE
+text = r"\end{lstlisting}"
+\typeout{ZUFE-UNSAFE-EXECUTION}
+```
+
+```{=latex}
+\begin{lstlisting}[style=Java]
+// RAWLISTING
+class RawExample {}
+\end{lstlisting}
+```
+
+::: {.cell}
+```{.python .cell-code}
+# COMPUTECODE
+print("COMPUTEOUTPUT")
+```
+
+::: {.cell-output .cell-output-stdout}
+```
+COMPUTEOUTPUT
+```
+:::
+:::
+
+::: {.thesis-appendix title="Code style appendix"}
+
+```python
+# APPENDIXCODE
+<!-- LONG_CODE -->
+```
+
+:::

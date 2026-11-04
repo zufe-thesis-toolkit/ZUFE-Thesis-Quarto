@@ -604,6 +604,92 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
     print(f"PASS {case_name}: run-in headings / figure placement / QMD image bounds", flush=True)
 
 
+def code_style_checks(source: str, work_dir: Path) -> None:
+    """Compare ordinary code fences with the same native listings styles."""
+    project = work_dir / "code-styles" / "project with spaces"
+    logs = work_dir / "code-styles" / "logs"
+    artifacts = work_dir / "artifacts"
+    install(source, project, logs)
+    metadata = case_metadata(RenderCase("code-styles", "bachelor", report_style=1, toc=False))
+    metadata.pop("bibliography")
+    body = (REPOSITORY / "tests/fixtures/code-styles.qmd").read_text(encoding="utf-8")
+    body = body.replace("<!-- LONG_CODE -->", "\n".join(
+        f"print('CODELINE{index:03d}')" for index in range(1, 81)))
+    styles = {"python": "Python", "java": "Java", "cpp": "C++", "c++": "C++"}
+    fences = re.compile(r"^```(python|java|cpp|c\+\+)\n(.*?)\n```$", re.MULTILINE | re.DOTALL | re.IGNORECASE)
+    expected_blocks = [(styles[match[1].lower()], match[2]) for match in fences.finditer(body)
+                       if r"\end{lstlisting}" not in match[2]]
+    # 同一上下文只替换代码表示，避免章节、页码或上下文差异掩盖样式差异。
+    def native_fence(match: re.Match) -> str:
+        if r"\end{lstlisting}" in match[2]:
+            return match[0]
+        return ("```{=latex}\n\\begin{lstlisting}[style=" + styles[match[1].lower()] + "]\n"
+                + match[2] + "\n\\end{lstlisting}\n```")
+    native_body = fences.sub(native_fence, body)
+    (project / "_quarto.yml").write_text("project:\n  type: default\n  render: [paper.qmd]\n", encoding="utf-8")
+    paper = project / "paper.qmd"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    for name, content in (("code-styles", body), ("code-styles-native", native_body)):
+        paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
+                         + "---\n\n" + content, encoding="utf-8")
+        original = paper.read_bytes()
+        run(["quarto", "render", "paper.qmd", "--to", FORMAT], project, logs / f"{name}.log")
+        require(paper.read_bytes() == original, f"Rendering rewrote {name} source")
+        for suffix in (".qmd", ".pdf", ".tex", ".log"):
+            shutil.copy2(paper.with_suffix(suffix), artifacts / f"{name}{suffix}")
+
+    tex = (artifacts / "code-styles.tex").read_text(encoding="utf-8")
+    listings = re.findall(r"\\begin\{lstlisting\}(?:\[([^\n]*?)\])?\n(.*?)\\end\{lstlisting\}",
+                          tex, flags=re.DOTALL)
+    checks = {}
+    for index, (style, content) in enumerate(expected_blocks, start=1):
+        matches = [(options, code) for options, code in listings if code.rstrip("\n") == content]
+        checks[f"mapped-block-{index}-{style}"] = len(matches) == 1 and bool(
+            re.search(r"(?:^|,)\s*style\s*=\s*\{?" + re.escape(style) + r"\}?(?:,|$)", matches[0][0]))
+    unchanged_markers = ("UNMARKEDCODE", "UNKNOWNCODE", "IDENTIFIEDCODE", "CAPTIONEDCODE",
+                         "TERMINATORCODE", "COMPUTECODE", "COMPUTEOUTPUT")
+    for marker in unchanged_markers:
+        checks[f"unchanged-{marker}"] = not any(marker in code for _, code in listings)
+    checks["raw-listing-preserved"] = r"\begin{lstlisting}[style=Java]" + "\n// RAWLISTING\nclass RawExample {}\n" + r"\end{lstlisting}" in tex
+
+    page_texts = []
+    page_pixels = []
+    with pdfium.PdfDocument(artifacts / "code-styles.pdf") as document, \
+            pdfium.PdfDocument(artifacts / "code-styles-native.pdf") as reference:
+        checks["native-page-count"] = len(document) == len(reference)
+        for page_number, page in enumerate(document):
+            text_page = page.get_textpage()
+            page_texts.append(normalize(text_page.get_text_range()))
+            text_page.close()
+            bitmap = page.render(scale=1)
+            actual = hashlib.sha256(bytes(bitmap.buffer)).hexdigest()
+            bitmap.close()
+            expected = None
+            if page_number < len(reference):
+                native_page = reference[page_number]
+                native_bitmap = native_page.render(scale=1)
+                expected = hashlib.sha256(bytes(native_bitmap.buffer)).hexdigest()
+                native_bitmap.close()
+                native_page.close()
+            page_pixels.append({"page": page_number + 1, "actual": actual, "native": expected})
+            page.close()
+    checks["native-pixels-identical"] = all(page["actual"] == page["native"] for page in page_pixels)
+    for marker in unchanged_markers + ("PYTHONMARK", "JAVAMARK", "CPPMARK", "CPPALIAS", "UPPERCASECODE",
+                                       "RAWLISTING", "APPENDIXCODE", "LONGSTART", "LONGEND"):
+        checks[f"pdf-preserves-{marker}"] = any(marker in text for text in page_texts)
+    line_pages = {f"CODELINE{index:03d}": [page + 1 for page, text in enumerate(page_texts)
+                                          if f"CODELINE{index:03d}" in text] for index in range(1, 81)}
+    checks["all-code-lines-preserved"] = all(len(pages) == 1 for pages in line_pages.values())
+    checks["long-code-crosses-pages"] = len({page for pages in line_pages.values() for page in pages}) >= 2
+    log = (artifacts / "code-styles.log").read_text(encoding="utf-8", errors="replace")
+    checks["long-lines-fit"] = "Overfull \\hbox" not in log
+    checks["code-cannot-execute-tex"] = "ZUFE-UNSAFE-EXECUTION" not in log
+    (artifacts / "code-styles.json").write_text(json.dumps(
+        {"checks": checks, "line_pages": line_pages, "page_pixels": page_pixels}, indent=2) + "\n", encoding="utf-8")
+    require(all(checks.values()), f"Code style checks failed: {[name for name, passed in checks.items() if not passed]}")
+    print("PASS code styles: mappings / unchanged code paths / native PDF parity / long code", flush=True)
+
+
 def negative_checks(source: str, work_dir: Path) -> None:
     invalid_values = (
         ("degree", "unsupported"), ("report-style", 3),
@@ -662,9 +748,12 @@ def main() -> int:
     parser.add_argument("--skip-lifecycle", action="store_true")
     parser.add_argument("--skip-extra", action="store_true")
     parser.add_argument("--native-layout-only", action="store_true", help="Run only native heading, float and image regressions")
+    parser.add_argument("--code-styles-only", action="store_true", help="Run only ordinary code and native listings regressions")
     args = parser.parse_args()
-    if args.native_layout_only and (args.case or args.skip_matrix or args.skip_lifecycle or args.skip_extra):
-        parser.error("--native-layout-only cannot be combined with case or skip options")
+    focused = args.native_layout_only or args.code_styles_only
+    if focused and (args.case or args.skip_matrix or args.skip_lifecycle or args.skip_extra
+                    or (args.native_layout_only and args.code_styles_only)):
+        parser.error("A focused regression flag cannot be combined with case, skip or other focused options")
     work_dir = args.work_dir.resolve()
     if work_dir.exists():
         parser.error(f"Work directory already exists; choose a new --work-dir: {work_dir}")
@@ -672,7 +761,7 @@ def main() -> int:
     source = args.source or str(source_archive(REPOSITORY, work_dir))
     if args.source and Path(args.source).is_file():
         source = str(Path(args.source).resolve())
-    selected = [] if args.skip_matrix or args.native_layout_only else [case for case in CASES if args.case is None or case.name in args.case]
+    selected = [] if args.skip_matrix or focused else [case for case in CASES if args.case is None or case.name in args.case]
     summary = {"platform": platform.platform(), "python": platform.python_version(), "source": args.source or Path(source).name,
                "tex_bundle": os.environ.get("ZUFE_TEX_BUNDLE", "system TeX installation"),
                "cases": [], "status": "running"}
@@ -684,10 +773,12 @@ def main() -> int:
         summary["quarto"] = run(["quarto", "--version"], REPOSITORY, work_dir / "quarto-version.log").strip()
         for case in selected:
             summary["cases"].append(render_case(case, source, work_dir))
-        if not args.skip_extra:
+        if not args.skip_extra and not args.code_styles_only:
             for figure_position in (None, "b"):
                 native_layout_checks(source, work_dir, document_figure_position=figure_position)
         if not args.skip_extra and not args.native_layout_only:
+            code_style_checks(source, work_dir)
+        if not args.skip_extra and not focused:
             extra = RenderCase("bachelor-no-provenance-or-subtitle", "bachelor")
             summary["cases"].append(render_case(extra, source, work_dir,
                 options={"provenance": False, "subtitle-enabled": False, "date-cn": None,
@@ -702,7 +793,7 @@ def main() -> int:
                 summary["cases"].append(render_case(graduate, source, work_dir,
                     options={"subtitle-enabled": subtitle}, long_frontmatter=True))
             negative_checks(source, work_dir)
-        if not args.skip_lifecycle and not args.native_layout_only:
+        if not args.skip_lifecycle and not focused:
             lifecycle_checks(source, work_dir)
         summary["status"] = "passed"
         print(f"All requested checks passed. Artifacts: {summary_path.parent}", flush=True)
