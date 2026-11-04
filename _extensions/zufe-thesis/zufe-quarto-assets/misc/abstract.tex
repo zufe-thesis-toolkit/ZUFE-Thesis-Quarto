@@ -27,13 +27,13 @@
 \setstretch{1.53}
 \setlength{\parskip}{0em}
 
-\textbf{\xihei\xiaosi{摘要：}}
+\textbf{\xihei\xiaosi{摘要：}}%
 % 中文摘要正文从这里开始-----------------------------------------------------------------
-{\mystkaiti{\abstractCN}}
+{\mystkaiti{\expandafter\ignorespaces\abstractCN}}
 
 \vspace{1em}
-\textbf{\xihei\xiaosi{关键词：}}
-{\mystkaiti{\keywordsCN}}
+\textbf{\xihei\xiaosi{关键词：}}%
+{\mystkaiti{\expandafter\ignorespaces\keywordsCN}}
 
 % 英文摘要章节
 % 硕士/博士：英文摘要另起一页，页首留出与中文摘要页一致的上边距；
@@ -65,10 +65,11 @@
 \setstretch{1.53}
 \setlength{\parskip}{0em}
 
-\textbf{\xihei\xiaosi{Abstract: }}
-\abstractEN
+% 消除标签行末及宏展开后的多余空白；英文标签保留一个显式词间空格。
+\textbf{\xihei\xiaosi{Abstract:}}\space
+\expandafter\ignorespaces\abstractEN
 
 
-\textbf{\xiaosi{Key words:}}
-\keywordsEN
+\textbf{\xiaosi{Key words:}}\space
+\expandafter\ignorespaces\keywordsEN
 \newpage
