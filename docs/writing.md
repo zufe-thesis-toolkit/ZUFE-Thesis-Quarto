@@ -33,6 +33,8 @@ $$ {#eq-model}
 变量和模型见 @tbl-variables、@eq-model；文献使用 [@knuth1984]。
 ```
 
+普通 QMD 插图默认使用 `fig-pos: htbp`：先尝试正文插入位置，版面不允许时可调整到页顶、页底或独立图页。单张图显式填写的 `fig-pos` 优先，例如 `{#fig-workflow fig-pos="b"}` 指定页底，`fig-pos="H"` 要求就地排版（当前页空间不足时仍可能换页）。
+
 `bibliography` 指向 `.bib`。扩展使用 BibLaTeX/Biber、GB/T 7714—2015，在正文后生成参考文献；不要再写参考文献标题或重复调用 `\printbibliography`。`nocite: '@*'` 可列出全部条目。
 
 ## 摘要、附录与致谢
@@ -63,7 +65,17 @@ Write the English abstract here.
 
 ## 代码与原生 LaTeX
 
-普通 fenced code block 展示代码；`{python}` / `{r}` 计算单元按 Quarto 规则执行，运行环境由论文项目管理。复杂算法、手工表格与 LaTeX 命令可放进 raw LaTeX：
+普通代码围栏只标注 `python`、`java`、`cpp` 或 `c++`，不附加标识、属性或其他类时，会自动使用模板已有的 `Python`、`Java`、`C++` listings 样式：
+
+````markdown
+```python
+values = [2, 3, 4]
+mean = sum(values) / len(values)
+print(mean)
+```
+````
+
+其他语言、带标题或引用等额外设置的代码块保持 Quarto 原有行为。`{python}` / `{r}` 计算单元仍按 Quarto 规则执行，运行环境由论文项目管理。复杂算法、手工表格与 LaTeX 命令可放进 raw LaTeX：
 
 ````markdown
 ```{=latex}

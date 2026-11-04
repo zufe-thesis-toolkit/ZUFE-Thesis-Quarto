@@ -17,6 +17,7 @@ check, or omit --case for the complete platform matrix and lifecycle checks.
 from __future__ import annotations
 
 import argparse
+from ctypes import c_double
 import hashlib
 import json
 import os
@@ -142,14 +143,13 @@ def install(source: str, project: Path, logs: Path) -> Path:
     return manifests[0].parent
 
 
-def write_figure(path: Path) -> None:
+def write_figure(path: Path, *, width: int = 180, height: int = 70) -> None:
     """Create a deterministic PNG without adding an imaging dependency."""
-    width, height = 180, 70
     rows = bytearray()
     for row in range(height):
         rows.append(0)
         for column in range(width):
-            rows.extend((36, 92, 134) if 8 < row < 62 and 8 < column < 172 else (242, 246, 250))
+            rows.extend((36, 92, 134) if 8 < row < height - 8 and 8 < column < width - 8 else (242, 246, 250))
     def chunk(kind: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     path.write_bytes(
@@ -486,6 +486,210 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     print("PASS install / update / remove / starter", flush=True)
 
 
+def native_layout_checks(source: str, work_dir: Path, *, document_figure_position: str | None = None) -> None:
+    """Measure installed-format heading, float and image behavior in the PDF."""
+    case_name = "native-layout" if document_figure_position is None else f"native-layout-figure-{document_figure_position}"
+    project = work_dir / case_name / "project with spaces"
+    logs = work_dir / case_name / "logs"
+    artifacts = work_dir / "artifacts"
+    install(source, project, logs)
+    metadata = case_metadata(RenderCase(case_name, "bachelor", report_style=1, toc=False))
+    metadata.pop("bibliography")
+    if document_figure_position is not None:
+        metadata["format"][FORMAT]["fig-pos"] = document_figure_position
+    body = (REPOSITORY / "tests/fixtures/native-layout.qmd").read_text(encoding="utf-8")
+    paper = project / "paper.qmd"
+    paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
+                     + "---\n\n" + body, encoding="utf-8")
+    (project / "_quarto.yml").write_text("project:\n  type: default\n  render: [paper.qmd]\n", encoding="utf-8")
+    write_figure(project / "figure.png")
+    write_figure(project / "wide.png", width=1800)
+    write_figure(project / "tall.png", width=70, height=1800)
+    run(["quarto", "render", "paper.qmd", "--to", FORMAT], project, logs / "render.log")
+    artifacts.mkdir(parents=True, exist_ok=True)
+    for suffix in (".qmd", ".pdf", ".tex", ".log"):
+        shutil.copy2(paper.with_suffix(suffix), artifacts / f"{case_name}{suffix}")
+
+    figure_positions = {"DEFAULT": "tbp", "QMDDEFAULT": document_figure_position or "htbp",
+                        "EXPLICIT": "htbp", "BOTTOM": "b", "HERE": "H"}
+    markers = ("LEVELFIVE", "BODYFIVE", "LEVELSIX", "BODYSIX") + tuple(
+        prefix + part for prefix in figure_positions for part in ("BEFORE", "CAPTION", "AFTER"))
+    positions: dict[str, tuple[int, float, float, float]] = {}
+    with pdfium.PdfDocument(paper.with_suffix(".pdf")) as document:
+        for page_number, page in enumerate(document, start=1):
+            text_page = page.get_textpage()
+            try:
+                for marker in markers:
+                    searcher = text_page.search(marker, match_case=True, match_whole_word=True)
+                    try:
+                        match = searcher.get_next()
+                        if match is None:
+                            continue
+                        require(marker not in positions and searcher.get_next() is None,
+                                f"Native layout marker is not unique: {marker}")
+                        x, baseline = c_double(), c_double()
+                        # 粗体字形边界会变；字符原点才能准确比较标题和正文是否同一基线。
+                        require(bool(pdfium.raw.FPDFText_GetCharOrigin(text_page, match[0], x, baseline)),
+                                f"Cannot read the baseline of {marker}")
+                        positions[marker] = (page_number, x.value, baseline.value, page.get_height())
+                    finally:
+                        searcher.close()
+            finally:
+                text_page.close()
+                page.close()
+    require(set(positions) == set(markers), f"Missing native layout markers: {set(markers) - positions.keys()}")
+    images: dict[str, list[tuple[float, float]]] = {"wide": [], "tall": []}
+    for page in PdfReader(paper.with_suffix(".pdf")).pages:
+        resources = page["/Resources"].get("/XObject")
+        if resources is None:
+            continue
+        xobjects = resources.get_object()
+        def record_image_size(operator: bytes, operands: list, matrix: list, text_matrix: list) -> None:
+            if operator != b"Do":
+                return
+            item = xobjects[operands[0]].get_object()
+            if item.get("/Subtype") != "/Image":
+                return
+            pixels = (item["/Width"], item["/Height"])
+            name = "wide" if pixels == (1800, 70) else "tall" if pixels == (70, 1800) else None
+            if name:
+                # 像素数只用于识别样本；绘制矩阵给出最终 PDF 中的实际尺寸。
+                images[name].append(((matrix[0] ** 2 + matrix[1] ** 2) ** 0.5,
+                                     (matrix[2] ** 2 + matrix[3] ** 2) ** 0.5))
+        page.extract_text(visitor_operand_before=record_image_size)
+    log = paper.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
+    limits = dict(re.findall(r"ZUFE-NATIVE-(LINEWIDTH|TEXTHEIGHT)=([\d.]+)pt", log))
+    require(set(limits) == {"LINEWIDTH", "TEXTHEIGHT"}, "Missing image-size diagnostics")
+    # PDF 坐标使用 bp，TeX 的 \the 长度使用 pt。
+    width_limit, height_limit = (float(limits[key]) * 72 / 72.27 for key in ("LINEWIDTH", "TEXTHEIGHT"))
+    placement = re.search(r"ZUFE-NATIVE-FIGURE=([^\s]+)", log)
+    checks = {"raw-figure-default-tbp": placement is not None and placement.group(1) == "tbp"}
+    tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
+    figure_options = {}
+    for options, content in re.findall(r"\\begin\{figure\}(?:\[([^\]]*)\])?(.*?)\\end\{figure\}", tex, re.DOTALL):
+        for label in re.findall(r"\\label\{(fig-[^}]+)\}", content):
+            require(label not in figure_options, f"Duplicate figure label: {label}")
+            figure_options[label] = options
+    expected_options = {"fig-raw-default": "", "fig-qmd-default": figure_positions["QMDDEFAULT"],
+                        "fig-explicit": "htbp", "fig-bottom": "b", "fig-here": "H"}
+    for label, expected in expected_options.items():
+        checks[f"{label}-tex-position"] = figure_options.get(label) == expected
+    for heading, paragraph in (("LEVELFIVE", "BODYFIVE"), ("LEVELSIX", "BODYSIX")):
+        title, text = positions[heading], positions[paragraph]
+        checks[f"{heading}-run-in"] = title[0] == text[0] and abs(title[2] - text[2]) < 0.1 and title[1] < text[1]
+    for prefix, expected in figure_positions.items():
+        before, caption, after = (positions[prefix + part] for part in ("BEFORE", "CAPTION", "AFTER"))
+        same_page = before[0] == caption[0] == after[0]
+        if expected in ("tbp", "b"):
+            checks[f"{prefix}-figure-position"] = same_page and caption[2] < 0.2 * caption[3] and caption[2] < after[2] < before[2]
+        else:
+            checks[f"{prefix}-figure-position"] = same_page and after[2] < caption[2] < before[2]
+    for name, sizes in images.items():
+        if len(sizes) != 1:
+            checks[f"{name}-image-bounded"] = False
+            continue
+        width, height = sizes[0]
+        expected_ratio = 1800 / 70 if name == "wide" else 70 / 1800
+        checks[f"{name}-image-bounded"] = (
+            0 < width <= width_limit + 1 and 0 < height <= height_limit + 1
+            and abs((width if name == "wide" else height) - (width_limit if name == "wide" else height_limit)) < 1
+            and abs((width / height) / expected_ratio - 1) < 0.001)
+    report = {"checks": checks, "document_figure_position": document_figure_position,
+              "figure_options": figure_options, "positions_page_x_baseline_height_bp": positions,
+              "figure_default": placement.group(1) if placement else None,
+              "image_sizes_bp": images, "image_limits_bp": [width_limit, height_limit]}
+    # 先记录所有测量值，旧实现即使同时破坏标题和浮动位置也能留下完整反证。
+    (artifacts / f"{case_name}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    require(all(checks.values()), f"Native layout checks failed: {[name for name, passed in checks.items() if not passed]}")
+    print(f"PASS {case_name}: run-in headings / figure placement / QMD image bounds", flush=True)
+
+
+def code_style_checks(source: str, work_dir: Path) -> None:
+    """Compare ordinary code fences with the same native listings styles."""
+    project = work_dir / "code-styles" / "project with spaces"
+    logs = work_dir / "code-styles" / "logs"
+    artifacts = work_dir / "artifacts"
+    install(source, project, logs)
+    metadata = case_metadata(RenderCase("code-styles", "bachelor", report_style=1, toc=False))
+    metadata.pop("bibliography")
+    body = (REPOSITORY / "tests/fixtures/code-styles.qmd").read_text(encoding="utf-8")
+    body = body.replace("<!-- LONG_CODE -->", "\n".join(
+        f"print('CODELINE{index:03d}')" for index in range(1, 81)))
+    styles = {"python": "Python", "java": "Java", "cpp": "C++", "c++": "C++"}
+    fences = re.compile(r"^```(python|java|cpp|c\+\+)\n(.*?)\n```$", re.MULTILINE | re.DOTALL | re.IGNORECASE)
+    expected_blocks = [(styles[match[1].lower()], match[2]) for match in fences.finditer(body)
+                       if r"\end{lstlisting}" not in match[2]]
+    # 同一上下文只替换代码表示，避免章节、页码或上下文差异掩盖样式差异。
+    def native_fence(match: re.Match) -> str:
+        if r"\end{lstlisting}" in match[2]:
+            return match[0]
+        return ("```{=latex}\n\\begin{lstlisting}[style=" + styles[match[1].lower()] + "]\n"
+                + match[2] + "\n\\end{lstlisting}\n```")
+    native_body = fences.sub(native_fence, body)
+    (project / "_quarto.yml").write_text("project:\n  type: default\n  render: [paper.qmd]\n", encoding="utf-8")
+    paper = project / "paper.qmd"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    for name, content in (("code-styles", body), ("code-styles-native", native_body)):
+        paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
+                         + "---\n\n" + content, encoding="utf-8")
+        original = paper.read_bytes()
+        run(["quarto", "render", "paper.qmd", "--to", FORMAT], project, logs / f"{name}.log")
+        require(paper.read_bytes() == original, f"Rendering rewrote {name} source")
+        for suffix in (".qmd", ".pdf", ".tex", ".log"):
+            shutil.copy2(paper.with_suffix(suffix), artifacts / f"{name}{suffix}")
+
+    tex = (artifacts / "code-styles.tex").read_text(encoding="utf-8")
+    listings = re.findall(r"\\begin\{lstlisting\}(?:\[([^\n]*?)\])?\n(.*?)\\end\{lstlisting\}",
+                          tex, flags=re.DOTALL)
+    checks = {}
+    for index, (style, content) in enumerate(expected_blocks, start=1):
+        matches = [(options, code) for options, code in listings if code.rstrip("\n") == content]
+        checks[f"mapped-block-{index}-{style}"] = len(matches) == 1 and bool(
+            re.search(r"(?:^|,)\s*style\s*=\s*\{?" + re.escape(style) + r"\}?(?:,|$)", matches[0][0]))
+    unchanged_markers = ("UNMARKEDCODE", "UNKNOWNCODE", "IDENTIFIEDCODE", "CAPTIONEDCODE",
+                         "TERMINATORCODE", "COMPUTECODE", "COMPUTEOUTPUT")
+    for marker in unchanged_markers:
+        checks[f"unchanged-{marker}"] = not any(marker in code for _, code in listings)
+    checks["raw-listing-preserved"] = r"\begin{lstlisting}[style=Java]" + "\n// RAWLISTING\nclass RawExample {}\n" + r"\end{lstlisting}" in tex
+
+    page_texts = []
+    page_pixels = []
+    with pdfium.PdfDocument(artifacts / "code-styles.pdf") as document, \
+            pdfium.PdfDocument(artifacts / "code-styles-native.pdf") as reference:
+        checks["native-page-count"] = len(document) == len(reference)
+        for page_number, page in enumerate(document):
+            text_page = page.get_textpage()
+            page_texts.append(normalize(text_page.get_text_range()))
+            text_page.close()
+            bitmap = page.render(scale=1)
+            actual = hashlib.sha256(bytes(bitmap.buffer)).hexdigest()
+            bitmap.close()
+            expected = None
+            if page_number < len(reference):
+                native_page = reference[page_number]
+                native_bitmap = native_page.render(scale=1)
+                expected = hashlib.sha256(bytes(native_bitmap.buffer)).hexdigest()
+                native_bitmap.close()
+                native_page.close()
+            page_pixels.append({"page": page_number + 1, "actual": actual, "native": expected})
+            page.close()
+    checks["native-pixels-identical"] = all(page["actual"] == page["native"] for page in page_pixels)
+    for marker in unchanged_markers + ("PYTHONMARK", "JAVAMARK", "CPPMARK", "CPPALIAS", "UPPERCASECODE",
+                                       "RAWLISTING", "APPENDIXCODE", "LONGSTART", "LONGEND"):
+        checks[f"pdf-preserves-{marker}"] = any(marker in text for text in page_texts)
+    line_pages = {f"CODELINE{index:03d}": [page + 1 for page, text in enumerate(page_texts)
+                                          if f"CODELINE{index:03d}" in text] for index in range(1, 81)}
+    checks["all-code-lines-preserved"] = all(len(pages) == 1 for pages in line_pages.values())
+    checks["long-code-crosses-pages"] = len({page for pages in line_pages.values() for page in pages}) >= 2
+    log = (artifacts / "code-styles.log").read_text(encoding="utf-8", errors="replace")
+    checks["long-lines-fit"] = "Overfull \\hbox" not in log
+    checks["code-cannot-execute-tex"] = "ZUFE-UNSAFE-EXECUTION" not in log
+    (artifacts / "code-styles.json").write_text(json.dumps(
+        {"checks": checks, "line_pages": line_pages, "page_pixels": page_pixels}, indent=2) + "\n", encoding="utf-8")
+    require(all(checks.values()), f"Code style checks failed: {[name for name, passed in checks.items() if not passed]}")
+    print("PASS code styles: mappings / unchanged code paths / native PDF parity / long code", flush=True)
+
+
 def negative_checks(source: str, work_dir: Path) -> None:
     invalid_values = (
         ("degree", "unsupported"), ("report-style", 3),
@@ -543,7 +747,13 @@ def main() -> int:
     parser.add_argument("--skip-matrix", action="store_true", help="Run only the extra and lifecycle checks")
     parser.add_argument("--skip-lifecycle", action="store_true")
     parser.add_argument("--skip-extra", action="store_true")
+    parser.add_argument("--native-layout-only", action="store_true", help="Run only native heading, float and image regressions")
+    parser.add_argument("--code-styles-only", action="store_true", help="Run only ordinary code and native listings regressions")
     args = parser.parse_args()
+    focused = args.native_layout_only or args.code_styles_only
+    if focused and (args.case or args.skip_matrix or args.skip_lifecycle or args.skip_extra
+                    or (args.native_layout_only and args.code_styles_only)):
+        parser.error("A focused regression flag cannot be combined with case, skip or other focused options")
     work_dir = args.work_dir.resolve()
     if work_dir.exists():
         parser.error(f"Work directory already exists; choose a new --work-dir: {work_dir}")
@@ -551,7 +761,7 @@ def main() -> int:
     source = args.source or str(source_archive(REPOSITORY, work_dir))
     if args.source and Path(args.source).is_file():
         source = str(Path(args.source).resolve())
-    selected = [] if args.skip_matrix else [case for case in CASES if args.case is None or case.name in args.case]
+    selected = [] if args.skip_matrix or focused else [case for case in CASES if args.case is None or case.name in args.case]
     summary = {"platform": platform.platform(), "python": platform.python_version(), "source": args.source or Path(source).name,
                "tex_bundle": os.environ.get("ZUFE_TEX_BUNDLE", "system TeX installation"),
                "cases": [], "status": "running"}
@@ -563,7 +773,12 @@ def main() -> int:
         summary["quarto"] = run(["quarto", "--version"], REPOSITORY, work_dir / "quarto-version.log").strip()
         for case in selected:
             summary["cases"].append(render_case(case, source, work_dir))
-        if not args.skip_extra:
+        if not args.skip_extra and not args.code_styles_only:
+            for figure_position in (None, "b"):
+                native_layout_checks(source, work_dir, document_figure_position=figure_position)
+        if not args.skip_extra and not args.native_layout_only:
+            code_style_checks(source, work_dir)
+        if not args.skip_extra and not focused:
             extra = RenderCase("bachelor-no-provenance-or-subtitle", "bachelor")
             summary["cases"].append(render_case(extra, source, work_dir,
                 options={"provenance": False, "subtitle-enabled": False, "date-cn": None,
@@ -578,7 +793,7 @@ def main() -> int:
                 summary["cases"].append(render_case(graduate, source, work_dir,
                     options={"subtitle-enabled": subtitle}, long_frontmatter=True))
             negative_checks(source, work_dir)
-        if not args.skip_lifecycle:
+        if not args.skip_lifecycle and not focused:
             lifecycle_checks(source, work_dir)
         summary["status"] = "passed"
         print(f"All requested checks passed. Artifacts: {summary_path.parent}", flush=True)

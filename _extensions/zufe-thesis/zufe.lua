@@ -156,4 +156,22 @@ local function style_table(tab)
   }
 end
 
-return {{Meta = configure}, {Pandoc = arrange}, {Table = style_table}}
+local code_styles = {python = "Python", java = "Java", cpp = "C++", ["c++"] = "C++"}
+
+local function style_code(block)
+  -- Only plain language fences: retain Quarto's handling of executable cells,
+  -- captions, annotations and explicit author options.
+  if FORMAT ~= "latex" or #block.classes ~= 1 or block.identifier ~= "" then return nil end
+  for _ in pairs(block.attributes) do return nil end
+  local style = code_styles[block.classes[1]:lower()]
+  if not style then return nil end
+  -- A literal listings terminator must remain displayed code, not become TeX.
+  if block.text:find("\\end{lstlisting}", 1, true) then return nil end
+  block.classes = {}
+  block.attributes.style = style
+  return pandoc.RawBlock("latex", pandoc.write(pandoc.Pandoc({block}), "latex", {
+    highlight_method = "idiomatic",
+  }))
+end
+
+return {{Meta = configure}, {Pandoc = arrange}, {Table = style_table, CodeBlock = style_code}}

@@ -16,6 +16,7 @@ contributes:
       template: template.tex
       template-partials:
         - babel-lang.tex
+        - graphics.tex
       filters:
         - quarto
         - zufe.lua
@@ -24,6 +25,8 @@ contributes:
         - zufe-quarto-assets
       top-level-division: chapter
       number-sections: true
+      block-headings: false
+      fig-pos: htbp
       toc: true
       toc-depth: 3
       indent: true

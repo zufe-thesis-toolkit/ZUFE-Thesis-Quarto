@@ -49,6 +49,14 @@ int main() {
 \end{lstlisting}
 ```
 
+**普通 QMD 代码。** 标注语言的普通代码围栏也会使用对应的 listings 样式，无需手写 LaTeX：
+
+```python
+values = [2, 3, 4]
+mean = sum(values) / len(values)
+print(mean)
+```
+
 **字体命令。** 生僻字可以局部使用模板提供的字体，避免影响后续正文。
 
 ```{=latex}
