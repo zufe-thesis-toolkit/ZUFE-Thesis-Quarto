@@ -1,0 +1,8 @@
+{
+  "repository": "sqsssq/ZUFE-Thesis",
+  "tag": "v2.0.2",
+  "commit": "02095c182db4d356538eb7ac5dad36e133b4ce89",
+  "deviations": [
+    "保留现有随扩展分发的字体及字体选择规则；未同步上游的字体移除。"
+  ]
+}

@@ -132,6 +132,7 @@ check_tools() {
 run_step prerequisites check_tools
 run_step installer-mocks bash tests/test-install-tex.sh
 run_step check-mocks bash tests/test-check.sh
+run_step upstream-mocks uv run --no-project --python "$UV_PYTHON" tests/test-check-upstream.py
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
 export TEXMFHOME="$scratch/texmf" TEXMFVAR="$scratch/var" TEXMFCONFIG="$scratch/config"

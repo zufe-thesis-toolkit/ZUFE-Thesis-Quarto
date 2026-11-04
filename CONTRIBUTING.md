@@ -23,3 +23,13 @@ PDF、日志和耗时保存在 `.work/checks/run.*/artifacts/`，临时环境在
 - 合并后的 `main` 更新不重复运行 CI。合并前确认最新提交的检查通过，并检查 PDF 产物。
 
 CI 会先通过 Apple 接口下载 CTeX 所需的可下载系统字体，避免无桌面会话的运行器停在字体下载提示上；这不改变扩展的字体选择规则。
+
+## 三、上游版本检查
+
+扩展内的 [`upstream.json`](_extensions/zufe-thesis/upstream.json) 记录已适配的上游正式版本、对应提交和保留的差异。更新它之前，先对照源码并完成 PDF 回归，不能只修改版本号。
+
+```bash
+python3 scripts/check-upstream.py
+```
+
+`Check upstream release` 每周一北京时间 09:17（GitHub 调度可能延迟）检查一次，也可在 Actions 手动运行。它只查询最新正式 Release，不安装 TeX、不渲染、不自动更新。发现不同版本时检查失败并在运行摘要提示；返回码 `0` 表示版本一致，`1` 表示需要评估新版本，`2` 表示配置或网络检查失败。此检查独立于 PR 的 PDF 验收。
