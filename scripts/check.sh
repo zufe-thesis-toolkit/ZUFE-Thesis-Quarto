@@ -132,6 +132,7 @@ check_tools() {
 run_step prerequisites check_tools
 run_step installer-mocks bash tests/test-install-tex.sh
 run_step check-mocks bash tests/test-check.sh
+run_step upstream-mocks uv run --no-project --python "$UV_PYTHON" tests/test-check-upstream.py
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
 export TEXMFHOME="$scratch/texmf" TEXMFVAR="$scratch/var" TEXMFCONFIG="$scratch/config"
@@ -142,6 +143,7 @@ export TMPDIR="$scratch/tmp"
 run_step install-tex bash _extensions/zufe-thesis/install-tex.sh
 run_step check-tex bash _extensions/zufe-thesis/install-tex.sh --check
 run_step anonymity uv run --no-project --python "$UV_PYTHON" tests/test-upstream-anonymity.py --require-tex
+run_step abstract-spacing uv run --no-project --python "$UV_PYTHON" tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
 run_step script-lock uv lock --check --script scripts/verify.py
 run_step default uv run --locked --script scripts/verify.py --skip-extra --work-dir "$scratch/default"
 run_step optional-font tlmgr --usermode --usertree "$TEXMFHOME" install fandol

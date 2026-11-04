@@ -45,7 +45,8 @@ class UpstreamAnonymity(unittest.TestCase):
     require_tex = False
     def test_class_options(self):
         self.assertIn(r'\DeclareOption{anony}{\anonytrue\zufe@provenancefalse}', CLS)
-        self.assertIn(r'\newcommand{\zufeTemplateVersion}{1.2.2}', CLS)
+        version = json.loads((EXT / 'upstream.json').read_text())['tag'].removeprefix('v')
+        self.assertIn(r'\newcommand{\zufeTemplateVersion}{' + version + '}', CLS)
         self.assertIn(r'\renewcommand{\schoolCode}{XXXXX}', CLS)
         self.assertNotIn(r'\renewcommand{\schoolCode}{}', TEMPLATE)
 

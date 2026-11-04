@@ -19,6 +19,8 @@ for test in test-install-tex.sh test-check.sh; do
     printf '#!/bin/bash\nprintf "mock source checks passed\\n"\n' > "$fixture/tests/$test"
 done
 : > "$fixture/tests/test-upstream-anonymity.py"
+: > "$fixture/tests/test-abstract-spacing.py"
+: > "$fixture/tests/test-check-upstream.py"
 : > "$fixture/scripts/verify.py"
 
 cat > "$fixture/_extensions/zufe-thesis/install-tex.sh" <<'INSTALLER'
@@ -89,6 +91,8 @@ case "$name" in
         case "$*" in
             'lock --check --script scripts/verify.py') exit 0 ;;
             *test-upstream-anonymity.py*) printf 'mock anonymity passed\n'; exit 0 ;;
+            *test-abstract-spacing.py*) printf 'mock abstract spacing passed\n'; exit 0 ;;
+            *test-check-upstream.py*) printf 'mock upstream checks passed\n'; exit 0 ;;
             *'python --version') printf 'Python 3.12.13\n'; exit 0 ;;
             *scripts/verify.py*)
                 render_dir=

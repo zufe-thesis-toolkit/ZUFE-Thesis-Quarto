@@ -2,8 +2,11 @@
 % This is file "zufe.cls".
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
+% 排版基线；字体分发与选择规则保留本扩展的既有实现。
+\newcommand{\zufeTemplateVersion}{2.0.2}
+\newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
-    [2020/02/07 v1.0 ZUFE Thesis Proposal class]
+    [2026/11/03 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
 
 % 学位类型（本科 / 硕士 / 博士），三者互斥，默认为本科
 \newif\ifzufeBachelor
@@ -81,8 +84,6 @@
   hypertexnames=false,
 }
 
-\newcommand{\zufeTemplateName}{ZUFE-Thesis}
-\newcommand{\zufeTemplateVersion}{1.2.2}
 \newcommand{\zufeTemplateSignature}{ZUFE-Thesis LaTeX Template v\zufeTemplateVersion}
 
 \AtBeginDocument{%
@@ -236,6 +237,60 @@
   \underline{\parbox[b]{84mm}{\centering\mystkaiti\zihao{3}#2}}%
 }
 
+% 论文题目一栏：封面题目统一走多行版本，
+% 使题目自动换行与用 \\ 手动断行走同一个行距，便于按版面手动选择断点。
+\newcommand{\zufeCoverTitleField}[2]{%
+  \zufeCoverMultiField{#1}{#2}%
+}
+
+% 封面题目的行距：原为 3 号字行距 25.05pt，这里压到近一半的 14pt。
+% 主标题无论自动换行还是用 \\ 手动断行，走的都是这个行距，二者一致，
+% 便于按版面手动选断点；再小（如 12.5pt）则末行深度不足，下划线会切到字脚。
+\newlength{\zufe@titlebaseline}
+\setlength{\zufe@titlebaseline}{14pt}
+
+% 多行封面字段：取值可换行，标签相对整个取值块垂直居中，下划线贴末行文字。
+% 下划线交给 \underline 处理——它与 \zufeCoverField 用的是同一条规则，
+% 于是两类字段的下划线到文字距离一致（实测单行 0.63mm、多行 0.76mm）。
+% 早期版本自己用 \rule 画线，并为多行补了 2pt 余量，结果题目栏的下划线比其它字段
+% 低 2.29mm，单行题目时尤其明显；改用 \underline 后该差异消失。
+\newbox\zufe@coverfieldbox
+\newbox\zufe@coverlabelbox
+
+% 标签基线的附加偏移。\underline 会在取值块下方额外占一条线的高度，
+% 使取值块整体视觉重心偏下；若只按两盒子中心差抬高标签，题目栏的
+% 「标签相对取值」会比普通字段低约 1.7mm（普通字段实测 -0.30mm，题目栏 -1.99mm）。
+% 这里再从抬高量中减去 4.5pt，把两者的相对位置拉平（实测 -0.25mm）。
+\newlength{\zufe@coverlabelshift}
+\setlength{\zufe@coverlabelshift}{4.5pt}
+
+\newcommand{\zufeCoverMultiField}[2]{%
+  % 先量取值块尺寸，用于计算标签的抬高量
+  \setbox\zufe@coverfieldbox=\hbox{\parbox[b]{84mm}{\centering
+    \mystkaiti\fontsize{16.06pt}{\zufe@titlebaseline}\selectfont#2}}%
+  \setbox\zufe@coverlabelbox=\hbox{\xihei\bfseries\zihao{3}#1}%
+  % 抬高量按两盒子的垂直中心差计算，再减去 \zufe@coverlabelshift；
+  % [0pt][0pt] 让标签不参与行高，字段行高始终由取值块决定
+  \makebox[26mm][l]{\raisebox{\dimexpr 0.5\dimexpr\ht\zufe@coverfieldbox
+    -\dp\zufe@coverfieldbox-\ht\zufe@coverlabelbox+\dp\zufe@coverlabelbox\relax
+    -\zufe@coverlabelshift\relax}[0pt][0pt]%
+    {\box\zufe@coverlabelbox}}%
+  \underline{\parbox[b]{84mm}{\centering
+    \mystkaiti\fontsize{16.06pt}{\zufe@titlebaseline}\selectfont#2}}%
+}
+
+% 封面字段内的副标题行：楷体小四，破折号前缀。
+% 五个连字符经 TeX 连字展开为「——」，与本科封面、摘要页的副标题前缀一致。
+% 副标题与末行主标题的基线距离取 \zufe@titlebaseline，与主标题自身换行的行距一致：
+% 先排副标题，再按「目标基线距 - 末行主标题深度 - 副标题行高」补足竖向间距。
+\newbox\zufe@subtitlebox
+\newcommand{\zufeCoverSubField}[1]{%
+  \par
+  \setbox\zufe@subtitlebox\hbox{\mystkaiti\zihao{-4}-----#1}%
+  \vspace{\dimexpr\zufe@titlebaseline-\prevdepth-\ht\zufe@subtitlebox\relax}%
+  \centerline{\box\zufe@subtitlebox}%
+}
+
 \fancypagestyle{ZUFEThesis}{
   % 页眉高度
   \setlength{\headheight}{20pt}
@@ -336,13 +391,41 @@
 \hyphenpenalty=10000
 \hbadness=10000
 
-\renewcommand{\theequation}{\arabic{chapter}-\arabic{equation}}
+\renewcommand{\theequation}{\arabic{chapter}.\arabic{equation}}
 
 \newcommand{\unnumchapter}[1]{
   \chapter*{\vskip 10bp\textmd{#1} \vskip -6bp}
   \phantomsection
   \addcontentsline{toc}{chapter}{#1}
   \setcounter{section}{0}
+}
+
+% 附录入口：让附录中的图、表、公式改用字母编号，与正文分开另行编号。
+% \unnumchapter 用 \chapter*，不推进 chapter 也不复位计数器；若拿它当附录入口，
+% 图、表、公式会继续沿用正文的编号（issue #8）。因此附录需要专用入口，
+% 参考文献、致谢、结论等仍用 \unnumchapter。附录序号用独立计数器，与正文的
+% chapter 计数无关：无论正文有几章，第一个附录都是 A。
+% 编号规则（依据本科指导手册「正文中的编号」1.7 节）：
+%   附录标题：附录A、附录B……
+%   图、表：  A1、B2……（字母与数字之间不分隔）
+%   公式：    A1、B2……（与图、表一致，与正文的 "章.序号" 不同）
+\newcounter{zufe@appendix}
+\newcommand{\zufeAppendix}[1]{%
+  \stepcounter{zufe@appendix}%            附录序号 A、B、C……
+  \renewcommand{\thechapter}{\Alph{zufe@appendix}}%
+  \renewcommand{\thefigure}{\thechapter\arabic{figure}}%
+  \renewcommand{\thetable}{\thechapter\arabic{table}}%
+  \renewcommand{\theequation}{\thechapter\arabic{equation}}%
+  % 结论、致谢用 \ctexset{section/number = \arabic{section}} 改写的是全局格式，
+  % 若不在附录入口恢复，附录小节会显示为 1、2，与其子节的 A.1.1 不一致。
+  \ctexset{section={number={\thechapter.\hspace{4bp}\arabic{section}}}}%
+  \setcounter{section}{0}%
+  \setcounter{figure}{0}%
+  \setcounter{table}{0}%
+  \setcounter{equation}{0}%
+  \chapter*{\vskip 10bp\textmd{附录\thechapter~~~~#1} \vskip -6bp}%
+  \phantomsection
+  \addcontentsline{toc}{chapter}{附录\thechapter~~~~#1}%
 }
 
 % 学位相关的页面编排入口（供 main.tex 调用，使 main.tex 与学位类型无关）---------
@@ -360,8 +443,10 @@
 % 中英文扉页：仅硕士/博士
 \newcommand{\zufeMakeTitlePages}{%
   \ifzufeBachelor\else
-    \input{zufe-quarto-assets/misc/\zufeDegreeDir/titlepage_cn}%
-    \input{zufe-quarto-assets/misc/\zufeDegreeDir/titlepage_en}%
+    \begingroup
+      \input{zufe-quarto-assets/misc/\zufeDegreeDir/titlepage_cn}%
+      \input{zufe-quarto-assets/misc/\zufeDegreeDir/titlepage_en}%
+    \endgroup
   \fi}
 
 % 封底：仅硕士/博士，且匿名（盲审）版本不输出

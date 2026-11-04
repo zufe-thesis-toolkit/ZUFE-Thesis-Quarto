@@ -13,6 +13,8 @@
 
 `#` / `##` / `###` 对应章 / 节 / 小节。用 `{#sec-method}` 标记章节、`@sec-method` 引用；`.unnumbered` 不编号，`.unlisted` 不进入目录。图片等资源路径按入口文档组织。
 
+硕博长标题可显式断行，但扉页留白仍为固定版式；标题过长时，完成日期可能被挤到下一页。定稿时检查封面及双语扉页，必要时缩短标题或调整断行。
+
 ```markdown
 ![研究框架](assets/workflow.pdf){#fig-workflow width=80%}
 
@@ -46,7 +48,7 @@ $$ {#eq-model}
 Write the English abstract here.
 :::
 
-::: {.thesis-appendix title="附录 A 补充推导"}
+::: {.thesis-appendix title="补充推导"}
 这里写附录内容；下一级标题使用 ##。
 :::
 
@@ -55,7 +57,9 @@ Write the English abstract here.
 :::
 ```
 
-附录可有多个，按出现顺序放在参考文献后；摘要和致谢各只允许一个同类块。无需手写 `\appendix` 或页码命令。
+附录可有多个，按出现顺序放在参考文献后，自动编号为 A、B……；`title` 只写名称，旧写法 `title="附录 A 补充推导"` 也兼容。附录内的图、表、公式分别从 A1、B1……重新编号，仍用 `@fig-…`、`@tbl-…`、`@eq-…` 引用。正文图、表、公式采用章内编号（如 1.1、2.1）。
+
+摘要和致谢各只允许一个同类块。无需手写 `\appendix` 或页码命令。
 
 ## 代码与原生 LaTeX
 

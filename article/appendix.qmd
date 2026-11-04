@@ -1,4 +1,4 @@
-::: {.thesis-appendix title="附录 A 原生 LaTeX 算法与代码"}
+::: {.thesis-appendix title="原生 LaTeX 算法与代码"}
 
 以下内容演示原模板的 LaTeX 能力。原生代码块会直接交给 LaTeX，不会执行其中的程序。
 

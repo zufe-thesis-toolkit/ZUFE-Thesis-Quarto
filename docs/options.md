@@ -53,7 +53,7 @@ zufe-thesis:
 | QMD 内容块 | 用途 |
 | --- | --- |
 | `.abstract-cn` / `.abstract-en` | 中 / 英文摘要，各一个 |
-| `.thesis-appendix` | 可多个，`title` 默认“附录” |
+| `.thesis-appendix` | 可多个，自动编号为附录 A、B……；`title` 只写名称，可省略 |
 | `.acknowledgements` | 一个，`title` 默认“致谢” |
 
 写法见 [写作示例](writing.md)。页序为封面 → 声明 → 硕博扉页 → 双语摘要 → 目录 → 正文 → 参考文献 → 附录 → 致谢 → 硕博封底。本科实践省略声明和致谢；未提供的附录、致谢不输出。
