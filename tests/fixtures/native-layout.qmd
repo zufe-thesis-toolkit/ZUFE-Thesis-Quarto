@@ -1,0 +1,61 @@
+# Deep headings
+
+## Level two
+
+### Level three
+
+#### Level four
+
+Ordinary paragraph.
+
+##### LEVELFIVE
+
+BODYFIVE follows its heading.
+
+###### LEVELSIX
+
+BODYSIX follows its heading.
+
+```{=latex}
+\makeatletter
+\typeout{ZUFE-NATIVE-FIGURE=\fps@figure}
+\typeout{ZUFE-NATIVE-LINEWIDTH=\the\linewidth}
+\typeout{ZUFE-NATIVE-TEXTHEIGHT=\the\textheight}
+\makeatother
+```
+
+# Default raw figure
+
+DEFAULTBEFORE precedes the figure.
+
+```{=latex}
+\begin{figure}
+\centering
+\rule{0.45\linewidth}{20mm}
+\caption{DEFAULTCAPTION}
+\end{figure}
+```
+
+DEFAULTAFTER follows the figure source.
+
+## Following section
+
+The default figure belongs at the bottom of this page.
+
+# Explicit QMD figure
+
+EXPLICITBEFORE precedes the figure.
+
+![EXPLICITCAPTION](figure.png){#fig-explicit fig-pos="htbp" width=35mm}
+
+EXPLICITAFTER follows the figure source.
+
+# QMD image bounds
+
+![](wide.png)
+
+```{=latex}
+\clearpage
+```
+
+![](tall.png)
