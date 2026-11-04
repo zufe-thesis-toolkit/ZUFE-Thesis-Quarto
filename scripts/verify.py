@@ -486,14 +486,17 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     print("PASS install / update / remove / starter", flush=True)
 
 
-def native_layout_checks(source: str, work_dir: Path) -> None:
+def native_layout_checks(source: str, work_dir: Path, *, document_figure_position: str | None = None) -> None:
     """Measure installed-format heading, float and image behavior in the PDF."""
-    project = work_dir / "native-layout" / "project with spaces"
-    logs = work_dir / "native-layout" / "logs"
+    case_name = "native-layout" if document_figure_position is None else f"native-layout-figure-{document_figure_position}"
+    project = work_dir / case_name / "project with spaces"
+    logs = work_dir / case_name / "logs"
     artifacts = work_dir / "artifacts"
     install(source, project, logs)
-    metadata = case_metadata(RenderCase("native-layout", "bachelor", report_style=1, toc=False))
+    metadata = case_metadata(RenderCase(case_name, "bachelor", report_style=1, toc=False))
     metadata.pop("bibliography")
+    if document_figure_position is not None:
+        metadata["format"][FORMAT]["fig-pos"] = document_figure_position
     body = (REPOSITORY / "tests/fixtures/native-layout.qmd").read_text(encoding="utf-8")
     paper = project / "paper.qmd"
     paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
@@ -505,11 +508,12 @@ def native_layout_checks(source: str, work_dir: Path) -> None:
     run(["quarto", "render", "paper.qmd", "--to", FORMAT], project, logs / "render.log")
     artifacts.mkdir(parents=True, exist_ok=True)
     for suffix in (".qmd", ".pdf", ".tex", ".log"):
-        shutil.copy2(paper.with_suffix(suffix), artifacts / f"native-layout{suffix}")
+        shutil.copy2(paper.with_suffix(suffix), artifacts / f"{case_name}{suffix}")
 
-    markers = ("LEVELFIVE", "BODYFIVE", "LEVELSIX", "BODYSIX",
-               "DEFAULTBEFORE", "DEFAULTCAPTION", "DEFAULTAFTER",
-               "EXPLICITBEFORE", "EXPLICITCAPTION", "EXPLICITAFTER")
+    figure_positions = {"DEFAULT": "tbp", "QMDDEFAULT": document_figure_position or "htbp",
+                        "EXPLICIT": "htbp", "BOTTOM": "b", "HERE": "H"}
+    markers = ("LEVELFIVE", "BODYFIVE", "LEVELSIX", "BODYSIX") + tuple(
+        prefix + part for prefix in figure_positions for part in ("BEFORE", "CAPTION", "AFTER"))
     positions: dict[str, tuple[int, float, float, float]] = {}
     with pdfium.PdfDocument(paper.with_suffix(".pdf")) as document:
         for page_number, page in enumerate(document, start=1):
@@ -560,13 +564,23 @@ def native_layout_checks(source: str, work_dir: Path) -> None:
     width_limit, height_limit = (float(limits[key]) * 72 / 72.27 for key in ("LINEWIDTH", "TEXTHEIGHT"))
     placement = re.search(r"ZUFE-NATIVE-FIGURE=([^\s]+)", log)
     checks = {"raw-figure-default-tbp": placement is not None and placement.group(1) == "tbp"}
+    tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
+    figure_options = {}
+    for options, content in re.findall(r"\\begin\{figure\}(?:\[([^\]]*)\])?(.*?)\\end\{figure\}", tex, re.DOTALL):
+        for label in re.findall(r"\\label\{(fig-[^}]+)\}", content):
+            require(label not in figure_options, f"Duplicate figure label: {label}")
+            figure_options[label] = options
+    expected_options = {"fig-raw-default": "", "fig-qmd-default": figure_positions["QMDDEFAULT"],
+                        "fig-explicit": "htbp", "fig-bottom": "b", "fig-here": "H"}
+    for label, expected in expected_options.items():
+        checks[f"{label}-tex-position"] = figure_options.get(label) == expected
     for heading, paragraph in (("LEVELFIVE", "BODYFIVE"), ("LEVELSIX", "BODYSIX")):
         title, text = positions[heading], positions[paragraph]
         checks[f"{heading}-run-in"] = title[0] == text[0] and abs(title[2] - text[2]) < 0.1 and title[1] < text[1]
-    for prefix in ("DEFAULT", "EXPLICIT"):
+    for prefix, expected in figure_positions.items():
         before, caption, after = (positions[prefix + part] for part in ("BEFORE", "CAPTION", "AFTER"))
         same_page = before[0] == caption[0] == after[0]
-        if prefix == "DEFAULT":
+        if expected in ("tbp", "b"):
             checks[f"{prefix}-figure-position"] = same_page and caption[2] < 0.2 * caption[3] and caption[2] < after[2] < before[2]
         else:
             checks[f"{prefix}-figure-position"] = same_page and after[2] < caption[2] < before[2]
@@ -580,13 +594,14 @@ def native_layout_checks(source: str, work_dir: Path) -> None:
             0 < width <= width_limit + 1 and 0 < height <= height_limit + 1
             and abs((width if name == "wide" else height) - (width_limit if name == "wide" else height_limit)) < 1
             and abs((width / height) / expected_ratio - 1) < 0.001)
-    report = {"checks": checks, "positions_page_x_baseline_height_bp": positions,
+    report = {"checks": checks, "document_figure_position": document_figure_position,
+              "figure_options": figure_options, "positions_page_x_baseline_height_bp": positions,
               "figure_default": placement.group(1) if placement else None,
               "image_sizes_bp": images, "image_limits_bp": [width_limit, height_limit]}
     # 先记录所有测量值，旧实现即使同时破坏标题和浮动位置也能留下完整反证。
-    (artifacts / "native-layout.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (artifacts / f"{case_name}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     require(all(checks.values()), f"Native layout checks failed: {[name for name, passed in checks.items() if not passed]}")
-    print("PASS native run-in headings / figure placement / QMD image bounds", flush=True)
+    print(f"PASS {case_name}: run-in headings / figure placement / QMD image bounds", flush=True)
 
 
 def negative_checks(source: str, work_dir: Path) -> None:
@@ -670,7 +685,8 @@ def main() -> int:
         for case in selected:
             summary["cases"].append(render_case(case, source, work_dir))
         if not args.skip_extra:
-            native_layout_checks(source, work_dir)
+            for figure_position in (None, "b"):
+                native_layout_checks(source, work_dir, document_figure_position=figure_position)
         if not args.skip_extra and not args.native_layout_only:
             extra = RenderCase("bachelor-no-provenance-or-subtitle", "bachelor")
             summary["cases"].append(render_case(extra, source, work_dir,

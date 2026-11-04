@@ -26,6 +26,7 @@ contributes:
       top-level-division: chapter
       number-sections: true
       block-headings: false
+      fig-pos: htbp
       toc: true
       toc-depth: 3
       indent: true
