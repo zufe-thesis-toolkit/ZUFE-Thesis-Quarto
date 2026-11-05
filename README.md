@@ -90,10 +90,12 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 
 随后设置 `format: zufe-thesis-pdf`。
 
-> [!NOTE]
-> `use template` 会附带 `.gitignore`，默认忽略预览缓存、输出 PDF、生成的 TeX 和复制的排版资源，写作源文件仍可正常提交。入口改名或移动时，按[写作说明](docs/writing.md#入口改名移动与-git)修正路径。`add` 命令不会改动已有项目的 `.gitignore`。
+<details>
+<summary>模板附带的 Git 忽略规则</summary>
 
-以下脚本路径按 Release ZIP 安装编写。使用 GitHub 简写命令安装时，扩展位于 `_extensions/SeraphinaGlacia/zufe-thesis/`，脚本和字体目录都需使用这个路径。
+> `use template` 会附带 `.gitignore`，默认忽略预览缓存、输出 PDF、生成的 TeX 和复制的排版资源，写作源文件仍可正常提交。注意：入口改名或移动时，按[写作说明](docs/writing.md#入口改名移动与-git)修正路径。`add` 命令不会改动已有项目的 `.gitignore`。
+
+</details>
 
 > [!TIP]
 > 需要固定扩展版本以复现论文时，可以保存该 Release 的 ZIP，并改用本地路径安装。
@@ -190,7 +192,10 @@ zufe-thesis:
 
 详情可见 [`index.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/index.qmd#L26-L36)
 
-### 3.2 配置双语摘要
+### 3.2 双语摘要
+
+> [!WARNING]
+> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
 
 **双语摘要**写在 `article/abstract.qmd`，两个内容块并列，不需要另加摘要标题：
 
@@ -243,6 +248,9 @@ $$ {#eq-mean}
 
 ### 3.4 结论
 
+> [!WARNING]
+> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
+
 **结论**写入 `article/conclusion.qmd`。扩展会将其置于普通正文之后、参考文献之前，单独起页、不加章号，并进入目录：
 
 ```markdown
@@ -254,6 +262,9 @@ $$ {#eq-mean}
 只允许一个结论块，不需要另写 `# 结论`。
 
 ### 3.5 附录
+
+> [!WARNING]
+> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
 
 **附录**写入 `article/appendix.qmd`，`title` 只写名称，扩展按顺序生成附录 A、B……及各附录内的图表公式编号：
 
@@ -267,6 +278,9 @@ $$ {#eq-mean}
 
 ### 3.6 致谢
 
+> [!WARNING]
+> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
+
 **致谢**写入 `article/acknowledgements.qmd`：
 
 ```markdown
@@ -278,7 +292,7 @@ $$ {#eq-mean}
 详情可见 [`article/acknowledgements.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/acknowledgements.qmd#L1-L5)
 
 > [!NOTE]
-> 普通正文按 include 顺序排列；摘要、结论、附录和致谢由扩展放到固定位置。结论位于正文之后、文献之前；附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
+> 正如上文所述，在渲染时，普通正文按 `index.qmd` 中的 include 顺序排列，但摘要、结论、附录和致谢由扩展放置到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
 
 ## 四、相关文档
 
