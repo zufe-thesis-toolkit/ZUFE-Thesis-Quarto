@@ -19,12 +19,7 @@
 
 <div align="center">
 
-<details>
-<summary>点击观看：54 秒体验从写作到 PDF</summary>
-
 ![从安装模板、编写 QMD 到预览论文 PDF 的 54 秒演示](docs/media/writing-demo.gif)
-
-</details>
 
 </div>
 
