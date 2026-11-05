@@ -90,6 +90,8 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 
 随后设置 `format: zufe-thesis-pdf`。
 
+`use template` 会附带 `.gitignore`，默认忽略预览缓存、输出 PDF、生成的 TeX 和复制的排版资源；写作源文件仍可正常提交。`add` 不会改动已有项目的 `.gitignore`。
+
 以下脚本路径按 Release ZIP 安装编写。使用 GitHub 简写命令安装时，扩展位于 `_extensions/SeraphinaGlacia/zufe-thesis/`，脚本和字体目录都需使用这个路径。
 
 > [!TIP]

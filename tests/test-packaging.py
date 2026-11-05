@@ -1,7 +1,7 @@
 """Check real Quarto installation and Git protection without TeX or private fonts.
 
-Requires Git and Quarto. Optional --render also verifies a real child-directory
-PDF using this checkout's private fonts (or ZUFE_FONT_DIR) and existing TeX.
+Requires Git and Quarto. Optional --render also verifies real child-directory
+PDFs and starter preview using private fonts (or ZUFE_FONT_DIR) and existing TeX.
 All Git indexes, installations and render outputs belong to temporary projects.
 """
 
@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -24,6 +26,7 @@ FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
 FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
 RENDER = "--render" in sys.argv
+HIDDEN_SENTINELS = (".env", ".gitignore.local", ".gitignore-private/secret", ".private/secret")
 if RENDER:
     sys.argv.remove("--render")
 
@@ -62,6 +65,9 @@ class PackagingTests(unittest.TestCase):
                     if path.suffix.lower() in FONT_SUFFIXES:
                         raise AssertionError(f"Private font entered source selection: {relative}")
                     archive.write(path, relative)
+            # 防止放行 .gitignore 时，把未知隐藏配置或同前缀文件一起带给作者。
+            for name in HIDDEN_SENTINELS:
+                archive.writestr(name, "private configuration sentinel\n")
         cls.projects = {}
         for mode in ("template", "add"):
             project = cls.workspace / mode
@@ -96,7 +102,7 @@ class PackagingTests(unittest.TestCase):
                         [FONT_PLACEHOLDER.as_posix()],
                     )
                     self.assertFalse([name for name in staged if Path(name).suffix.lower() in FONT_SUFFIXES])
-                    self.assertFalse((project / ".gitignore").exists(), "Installation modified the user's Git configuration")
+                    self.assertEqual((project / ".gitignore").exists(), mode == "template")
                     replacement = self.workspace / f"USB fonts {mode}"
                     replacement.mkdir()
                     (replacement / "replacement.ttf").write_bytes(b"replacement font sentinel")
@@ -114,12 +120,44 @@ class PackagingTests(unittest.TestCase):
     def test_installation_excludes_maintenance_files(self):
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):
-                for name in ("scripts", "tests", "docs", ".github", ".work", "CONTRIBUTING.md"):
+                for name in (
+                    "scripts", "tests", "docs", ".github", ".work", "CONTRIBUTING.md",
+                    ".gitattributes", ".quartoignore", *HIDDEN_SENTINELS,
+                ):
                     self.assertFalse((project / name).exists(), name)
                 self.assertEqual((project / "index.qmd").is_file(), mode == "template")
+        self.assertEqual(
+            (self.projects["template"] / ".gitignore").read_bytes(),
+            (ROOT / ".gitignore").read_bytes(),
+        )
         with zipfile.ZipFile(self.archive) as archive:
             self.assertIn(FONT_GUARD.as_posix(), archive.namelist())
             self.assertEqual(archive.read(FONT_PLACEHOLDER.as_posix()), b"")
+
+    def test_add_preserves_existing_gitignore(self):
+        project = self.workspace / "existing thesis"
+        project.mkdir()
+        guard = project / ".gitignore"
+        original = b"# Author's rules\r\n/private-notes/\r\n"
+        guard.write_bytes(original)
+        git("init", "--quiet", directory=project)
+        run(["quarto", "add", str(self.archive), "--no-prompt"], project)
+        self.assertEqual(guard.read_bytes(), original)
+
+    def test_starter_ignores_generated_files_but_keeps_sources(self):
+        project = self.projects["template"]
+        generated = (
+            ".quarto/fonts.used.json", "_output/index.pdf", "_output/assets/workflow.pdf",
+            "index.tex", "index.pdf", "index_files/figure.pdf", "index.aux", "index.log",
+            "zufe-quarto.cls", "zufe-quarto-assets/misc/cover.tex",
+        )
+        # 即使尚未 preview、甚至尚未创建输出，Git 也应能识别这些路径。
+        ignored = git("check-ignore", "--no-index", *generated, directory=project).splitlines()
+        self.assertEqual(set(ignored), set(generated))
+        git("add", "-A", directory=project)
+        staged = git("ls-files", "-z", directory=project).split("\0")
+        for name in (".gitignore", "index.qmd", "_quarto.yml", "assets/workflow.tex", "assets/workflow.pdf"):
+            self.assertIn(name, staged)
 
     def test_git_archive_excludes_even_force_added_fonts(self):
         repository = self.workspace / "forced fonts"
@@ -150,6 +188,60 @@ class PackagingTests(unittest.TestCase):
         with zipfile.ZipFile(archive_path) as archive:
             files = {name for name in archive.namelist() if not name.endswith("/")}
         self.assertEqual(files, {".gitattributes", FONT_GUARD.as_posix(), FONT_PLACEHOLDER.as_posix()})
+
+    @unittest.skipUnless(RENDER and os.name == "posix", "Pass --render on POSIX for local preview verification")
+    def test_preview_adds_no_generated_files_to_git(self):
+        project = self.workspace / "preview thesis"
+        project.mkdir()
+        run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        git("init", "--quiet", directory=project)
+        git("add", "-A", directory=project)
+        baseline = git("ls-files", "-z", directory=project)
+        source = Path(os.environ.get("ZUFE_FONT_DIR", ROOT / FONT_DIRECTORY)).resolve()
+        self.assertTrue(source.is_dir(), f"Private fonts are required: {source}")
+        shutil.copytree(source, project / FONT_DIRECTORY, dirs_exist_ok=True)
+        env = {key: value for key, value in os.environ.items() if not key.startswith("ZUFE_FONT_")}
+        env.update(ZUFE_FONT_NO_SYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        log_path = self.workspace / "preview.log"
+        with log_path.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(
+                ["quarto", "preview", "index.qmd", "--no-browser", "--no-watch-inputs"],
+                cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+            try:
+                deadline = time.monotonic() + 180
+                while True:
+                    output = log_path.read_text(encoding="utf-8", errors="replace")
+                    if "Listening on http://" in output:
+                        break
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        self.fail(f"Preview did not become ready:\n{output}")
+                    time.sleep(0.2)
+                for name in ("_output/index.pdf", "index.tex", "zufe-quarto.cls", "zufe-quarto-assets/misc"):
+                    self.assertTrue((project / name).exists(), name)
+                git("add", "-A", directory=project)
+                self.assertEqual(git("ls-files", "-z", directory=project), baseline)
+                self.assertEqual(
+                    (project / ".gitignore").read_bytes(), (ROOT / ".gitignore").read_bytes(),
+                    "Preview unexpectedly changed the supplied Git rules",
+                )
+            finally:
+                # preview 是常驻服务；测试无论成功或失败都要结束整个进程组。
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                    # 保留父进程至整组清理完毕，给子进程退出和回收留出时间。
+                    time.sleep(0.2)
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                except PermissionError:
+                    # macOS 对仅剩僵尸进程的组可能返回 EPERM；仍有活成员则不能忽略。
+                    states = run(["ps", "-axo", "pgid=,stat="], project).splitlines()
+                    for row in states:
+                        group, state = row.split()
+                        if group == str(process.pid) and not state.startswith("Z"):
+                            raise
+                process.wait(timeout=5)
 
     @unittest.skipUnless(RENDER, "Pass --render for local PDF and generated-resource verification")
     def test_rendered_child_directory_keeps_font_copies_private(self):

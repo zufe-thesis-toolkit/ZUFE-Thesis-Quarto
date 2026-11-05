@@ -169,6 +169,7 @@ run_check() {
 
 run_check '' 0
 grep -q '^extra-render$' "$state/calls" || fail 'extra regression did not run'
+grep -q 'tests/test-packaging.py --render$' "$state/calls" || fail 'local packaging PDF and preview checks did not run'
 run_check '' 0
 set -- "$fixture/.work/checks"/run.*/artifacts
 [ "$#" = 2 ] || fail 'repeated runs did not use independent result directories'
@@ -202,6 +203,7 @@ printf 'PASS shared check: inventory failure cannot report a successful run\n'
 
 run_check '' 0 --contracts
 ! grep -q '^default-render$\|^extra-render$' "$state/calls" || fail 'contract checks rendered a PDF'
+! grep -q 'tests/test-packaging.py --render$' "$state/calls" || fail 'contract checks started PDF or preview tests'
 grep -q 'Contract checks complete' "$state/output" || fail 'contract-only scope was not reported'
 printf 'PASS shared check: hosted contract mode does not install TeX or render PDFs\n'
 
