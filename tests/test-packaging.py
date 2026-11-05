@@ -233,6 +233,8 @@ class PackagingTests(unittest.TestCase):
         with zipfile.ZipFile(cls.archive, "w", zipfile.ZIP_DEFLATED) as archive:
             for relative in sorted(set(sources.split("\0"))):
                 path = ROOT / relative
+                if Path(relative).parts[:2] == ("docs", "media"):
+                    continue
                 if relative and path.is_file():
                     if path.suffix.lower() in FONT_SUFFIXES:
                         raise AssertionError(f"Private font entered source selection: {relative}")
@@ -312,6 +314,7 @@ class PackagingTests(unittest.TestCase):
             (ROOT / ".gitignore").read_bytes(),
         )
         with zipfile.ZipFile(self.archive) as archive:
+            self.assertFalse(any(name.startswith("docs/media/") for name in archive.namelist()))
             self.assertIn(FONT_GUARD.as_posix(), archive.namelist())
             self.assertEqual(archive.read(FONT_PLACEHOLDER.as_posix()), b"")
 
@@ -353,7 +356,7 @@ class PackagingTests(unittest.TestCase):
         ):
             self.assertIn(name, staged)
 
-    def test_git_archive_excludes_even_force_added_fonts(self):
+    def test_git_archive_excludes_fonts_and_readme_media(self):
         repository = self.workspace / "forced fonts"
         repository.mkdir()
         shutil.copy2(ROOT / ".gitattributes", repository / ".gitattributes")
@@ -370,6 +373,11 @@ class PackagingTests(unittest.TestCase):
         elsewhere.mkdir()
         for suffix in FONT_SUFFIXES:
             (elsewhere / f"private{suffix.upper()}").write_bytes(b"private data")
+        media = repository / "docs/media"
+        (media / "nested").mkdir(parents=True)
+        for name in ("demo.mp4", "demo.gif", "nested/poster.png"):
+            (media / name).write_bytes(b"README media sentinel")
+        (repository / "docs/options.md").write_text("Keep parameter documentation", encoding="utf-8")
         git("init", "--quiet", directory=repository)
         git("add", "--force", ".", directory=repository)
         git(
@@ -381,7 +389,9 @@ class PackagingTests(unittest.TestCase):
         git("archive", "--format=zip", "--output", str(archive_path), "HEAD", directory=repository)
         with zipfile.ZipFile(archive_path) as archive:
             files = {name for name in archive.namelist() if not name.endswith("/")}
-        self.assertEqual(files, {".gitattributes", FONT_GUARD.as_posix(), FONT_PLACEHOLDER.as_posix()})
+        self.assertEqual(files, {
+            ".gitattributes", "docs/options.md", FONT_GUARD.as_posix(), FONT_PLACEHOLDER.as_posix(),
+        })
 
     @unittest.skipUnless(RENDER and os.name == "posix", "Pass --render on POSIX for local preview verification")
     def test_preview_adds_no_generated_files_to_git(self):

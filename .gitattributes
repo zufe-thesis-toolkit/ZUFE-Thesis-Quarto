@@ -10,6 +10,10 @@ _extensions/zufe-thesis/zufe-quarto-assets/** -whitespace
 scripts/** -linguist-detectable
 tests/** -linguist-detectable
 
+# README media stays in Git, but not in source or installation archives.
+docs/media export-ignore
+docs/media/** export-ignore
+
 # Private fonts and their source records never belong in source releases.
 **/zufe-quarto-assets/fonts/** export-ignore
 **/zufe-quarto-assets/fonts/.gitkeep -export-ignore

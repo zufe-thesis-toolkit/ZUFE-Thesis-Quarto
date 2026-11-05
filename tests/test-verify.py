@@ -130,10 +130,12 @@ class RunnerTests(unittest.TestCase):
                 except ProcessLookupError:
                     pass
 
-    def test_archive_rejects_force_tracked_private_fonts_and_caches(self):
+    def test_installation_archive_keeps_only_starter_and_extension_files(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         keep = {
-            "index.qmd", "assets/workflow.pdf", "assets/workflow.tex", "scripts/check.sh",
+            ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
+            "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.tex",
+            "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/LICENSE.upstream",
             "_extensions/zufe-thesis/_extension.yml",
             "_extensions/zufe-thesis/zufe-quarto-assets/.gitignore",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/.gitkeep",
@@ -148,13 +150,16 @@ class RunnerTests(unittest.TestCase):
             "assets/renamed.TtF", "assets/alternate.WOFF2", "assets/old.dfont",
             ".work/private.otf", "papers/.quarto/font-cache.txt", "_output/thesis.pdf",
             "papers/zufe-quarto-assets/misc/cover.tex", "papers/zufe-quarto.cls",
+            "docs/media/demo.mp4", "docs/media/demo.gif", "docs/media/nested/poster.png",
+            "README.md", "CONTRIBUTING.md", "SECURITY.md", ".gitattributes", ".github/workflows/check.yml",
+            "scripts/check.sh", "docs/options.md", "tests/fixture.qmd", "notes/experiment.qmd",
         }
         for relative in keep | discard:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("" if relative in keep and path.name == ".gitkeep" else "fixture")
         subprocess.run(["git", "add", "-f", "."], cwd=self.root, check=True)
-        archive = runner.source_archive(self.root, self.root)
+        archive = runner.installation_archive(self.root, self.root)
         with zipfile.ZipFile(archive) as package:
             self.assertEqual(set(package.namelist()), keep)
 

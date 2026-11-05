@@ -12,6 +12,7 @@
 The runner creates disposable projects beneath --work-dir. It never renders or
 rewrites the author's source project. Run with --case master for a quick smoke
 check, or omit --case for the complete platform matrix and lifecycle checks.
+Use --package-only to build the same installable ZIP without running checks.
 """
 
 from __future__ import annotations
@@ -201,15 +202,15 @@ def roman_number(number: int) -> str:
     return result
 
 
-def source_archive(repository: Path, destination: Path) -> Path:
-    """Package source files, excluding private fonts and generated work even if tracked."""
-    # Match a source release, including developer files; .quartoignore itself must
-    # prove that template installation filters them out.
+def installation_archive(repository: Path, destination: Path) -> Path:
+    """Package the thesis starter and extension, without development or private files."""
     source_list = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=repository, stdout=subprocess.PIPE, check=True,
     ).stdout.decode("utf-8").split("\0")
-    archive = destination / "ZUFE-Thesis-Quarto-test.zip"
+    archive = destination / "zufe-thesis.zip"
+    starter_files = {".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib"}
+    starter_directories = {"_extensions", "article", "assets"}
     cache_names = {".git", ".work", ".quarto", ".venv", "__pycache__", "_output", "output"}
     font_suffixes = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
@@ -218,6 +219,9 @@ def source_archive(repository: Path, destination: Path) -> Path:
                 continue
             source = repository / relative_name
             relative = Path(relative_name)
+            # 发行包按用途收录，新增开发目录不会因此自动进入作者项目。
+            if relative_name not in starter_files and relative.parts[0] not in starter_directories:
+                continue
             private_directory = "fonts" in relative.parts and "zufe-quarto-assets" in relative.parts
             font_placeholder = (
                 relative.parts[0] == "_extensions"
@@ -1050,6 +1054,7 @@ def negative_checks(source: str, work_dir: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true", help="Test runner safety without TeX or private fonts")
+    parser.add_argument("--package-only", action="store_true", help="Build zufe-thesis.zip without running checks")
     parser.add_argument("--case", action="append", choices=[case.name for case in CASES])
     parser.add_argument("--work-dir", type=Path, default=REPOSITORY / ".work" / "verification")
     parser.add_argument("--source", help="Install this Quarto archive or remote tag instead of packaging the checkout")
@@ -1060,6 +1065,10 @@ def main() -> int:
     parser.add_argument("--code-styles-only", action="store_true", help="Run only ordinary code and native listings regressions")
     parser.add_argument("--font-integration-only", action="store_true", help="Run installed owner paths and concurrent font renders")
     args = parser.parse_args()
+    if args.package_only and (args.self_test or args.case or args.source or args.skip_matrix
+                             or args.skip_lifecycle or args.skip_extra or args.native_layout_only
+                             or args.code_styles_only or args.font_integration_only):
+        parser.error("--package-only accepts only --work-dir")
     if args.self_test:
         spec = importlib.util.spec_from_file_location("verify_contracts", REPOSITORY / "tests/test-verify.py")
         contracts = importlib.util.module_from_spec(spec)
@@ -1081,7 +1090,10 @@ def main() -> int:
     if work_dir.exists():
         parser.error(f"Work directory already exists; choose a new --work-dir: {work_dir}")
     work_dir.mkdir(parents=True)
-    source = args.source or str(source_archive(REPOSITORY, work_dir))
+    source = args.source or str(installation_archive(REPOSITORY, work_dir))
+    if args.package_only:
+        print(f"Created installation archive (not validated): {source}", flush=True)
+        return 0
     if args.source and Path(args.source).is_file():
         source = str(Path(args.source).resolve())
     selected = [] if args.skip_matrix or focused else [case for case in CASES if args.case is None or case.name in args.case]
