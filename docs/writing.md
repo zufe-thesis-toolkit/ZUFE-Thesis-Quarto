@@ -1,6 +1,6 @@
 # 写作示例
 
-标题、图表、公式、引用、include 和代码单元使用标准 Quarto 语法。`zufe-thesis-pdf` 格式、`zufe-thesis:` 参数及下文的摘要／附录／致谢内容块由本扩展提供。
+标题、图表、公式、引用、include 和代码单元使用标准 Quarto 语法。`zufe-thesis-pdf` 格式、`zufe-thesis:` 参数及下文的摘要／结论／附录／致谢内容块由本扩展提供。
 
 ## 分章与引用
 

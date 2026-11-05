@@ -4,7 +4,7 @@
 
 渲染自动读取扩展内的 `fonts.lock.json`，无需另外开启。默认字体目录为 `_extensions/zufe-thesis/zufe-quarto-assets/fonts/`，下文简称 `fonts/`。使用 GitHub 简写安装时，扩展目录为 `_extensions/SeraphinaGlacia/zufe-thesis/`，本页命令和目录应相应增加用户名这一层。
 
-1. 先查扩展资源目录 `fonts/` 内的 TTF、OTF、TTC 文件（含子目录）。
+1. 先查扩展资源目录 `fonts/` 内的静态 TTF、OTF、TTC 文件（含子目录）；不支持可变字体。
 2. 对目录中缺少的字体，查询系统字体、Office 的本地字体文件与 TeX 字体树。
 3. 只接受清单指定的字族与字形，仍缺失就报错。不会改用华文字体、Fandol 或其他近似字体。
 
@@ -57,13 +57,13 @@ quarto render index.qmd --to zufe-thesis-pdf
 
 生成目录自带 Git 忽略规则，扩展资源目录也忽略其下 `fonts/`；请保留这些规则，不要强制提交私有字体。
 
-只检查字体可执行：
+只准备和检查字体、不运行 TeX，可执行：
 
 ```sh
 python3 _extensions/zufe-thesis/font_lock.py check
 ```
 
-此处通过仅表示字体已准备好。渲染完成后，可用 Poppler 的 `pdffonts` 检查实际 PDF：
+此处通过仅表示字体已准备好。渲染完成后，可用 Poppler 的 `pdffonts` 检查实际 PDF（macOS 缺少时运行 `brew install poppler`）：
 
 ```sh
 python3 _extensions/zufe-thesis/font_lock.py audit --pdf _output/index.pdf
@@ -73,7 +73,7 @@ python3 _extensions/zufe-thesis/font_lock.py audit --pdf _output/index.pdf
 
 同一项目内的 Quarto 渲染应依次执行；其项目数据库不支持并行启动多个 `quarto render`。生成多篇文档后，使用各自生成 TeX 中 `\zufeLockedFonts` 所指目录里的报告，通过 `--report 路径/fonts.used.json` 审计；默认报告只对应最后一次准备。自定义报告须为 `.json`，不能覆盖其他工具的文件。
 
-报告核对整份 PDF 的字体名称与嵌入状态，不证明每个段落的字体角色正确。报告分别列出清单字体、TeX 数学字体与额外字体；额外字体需要人工确认，不会被当作已匹配。PDF 未嵌入字体时检查失败。
+报告核对整份 PDF 的字体名称与嵌入状态，分别列出清单字体、TeX 数学字体与额外字体；额外字体标记为 `review_required`，命令返回非零，需要人工确认。PDF 未嵌入字体时检查失败。
 
 若需自定义目录或清单，可在入口 QMD 的 YAML 中填写：
 
@@ -83,7 +83,7 @@ zufe-thesis:
   # font-lock: my-fonts.lock.json
 ```
 
-显式相对路径按入口 QMD 所在目录解析，也可使用绝对路径。批量测试可通过 `ZUFE_FONT_DIR` 指定统一目录，通过 `ZUFE_FONT_PYTHON` 指定 Python。它们优先于 YAML 设置。
+渲染时，显式相对路径按入口 QMD 所在目录解析，也可使用绝对路径。`ZUFE_FONT_DIR`／`ZUFE_FONT_LOCK` 分别覆盖 YAML 中的目录／清单；`ZUFE_FONT_PYTHON` 指定执行加载器的 Python。
 
 清单仅保留三类字段：`schema_version: 2`、`fonts`（内部字形名与文件提示）和 `roles`（中文角色、英文各字形及必要字号分段）。字体 ID 不能仅大小写不同，也不能使用 Windows 保留文件名。
 

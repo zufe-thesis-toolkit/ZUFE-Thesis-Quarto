@@ -17,6 +17,8 @@
 
 <p align="center">封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。</p>
 
+![从安装模板、编写 QMD 到预览论文 PDF 的 54 秒演示](docs/media/writing-demo.gif)
+
 ## 一、快速开始
 
 > [!WARNING]
