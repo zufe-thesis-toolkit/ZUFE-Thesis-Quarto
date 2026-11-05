@@ -166,7 +166,9 @@ local function arrange(doc)
       }))
     elseif kind == "acknowledgements" then
       meta.zufe.acknowledgements = blocks
-      meta.zufe["acknowledgements-title"] = pandoc.MetaString(div.attributes.title or "致谢")
+      -- 默认标题保留原示例“致~~~~谢”的四个不换行空格；自定义标题按原文输出。
+      local title = div.attributes.title or ("致" .. string.rep(utf8.char(160), 4) .. "谢")
+      meta.zufe["acknowledgements-title"] = pandoc.MetaString(title)
     else
       meta.zufe[kind] = blocks
       meta.zufe["has-abstract"] = true

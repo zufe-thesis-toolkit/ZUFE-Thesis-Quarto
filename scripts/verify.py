@@ -658,6 +658,9 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
         require(not (starter / development_path).exists(), f"Starter leaked development files: {development_path}")
     run(["quarto", "render", "index.qmd", "--to", FORMAT], starter, logs / "starter-render.log")
     require((starter / "_output" / "index.pdf").is_file(), "Installed starter did not render")
+    starter_tex = (starter / "index.tex").read_text(encoding="utf-8")
+    require(r"\chapter{引~~~~言}" in starter_tex, "Starter introduction lost its four nonbreaking spaces")
+    require(r"\unnumchapter{致~~~~谢}" in starter_tex, "Default acknowledgement lost its four nonbreaking spaces")
     print("PASS install / update / remove / starter", flush=True)
 
 
