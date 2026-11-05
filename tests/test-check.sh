@@ -18,7 +18,7 @@ printf 'keep original user packages\n' > "$work/original user tree/sentinel"
 for test in test-install-tex.sh test-check.sh; do
     printf '#!/bin/bash\nprintf "mock source checks passed\\n"\n' > "$fixture/tests/$test"
 done
-: > "$fixture/tests/test-upstream-anonymity.py"
+: > "$fixture/tests/test-anonymity.py"
 : > "$fixture/tests/test-abstract-spacing.py"
 : > "$fixture/tests/test-font-lock.py"
 : > "$fixture/tests/test-packaging.py"
@@ -91,7 +91,7 @@ case "$name" in
         printf '%s\n' "${ZUFE_FONT_DIR:-}" "${ZUFE_FONT_LOCK:-}" "${ZUFE_FONT_PYTHON:-}" > "$ZUFE_CHECK_TEST_STATE/font-environment"
         case "$*" in
             'lock --check --script scripts/verify.py') exit 0 ;;
-            *test-upstream-anonymity.py*) printf 'mock anonymity passed\n'; exit 0 ;;
+            *test-anonymity.py*) printf 'mock anonymity passed\n'; exit 0 ;;
             *test-abstract-spacing.py*) printf 'mock abstract spacing passed\n'; exit 0 ;;
             *test-font-lock.py*) printf 'mock font lock checks passed\n'; exit 0 ;;
             *test-packaging.py*) printf 'mock packaging checks passed\n'; exit 0 ;;
@@ -181,7 +181,7 @@ printf 'PASS shared check: isolated success and repeat runs\n'
 
 run_check install 41
 grep -q 'intentional installer failure' "$state/output" || fail 'installer error was hidden by tee'
-! grep -q 'test-upstream-anonymity.py' "$state/calls" || fail 'continued after installer failure'
+! grep -q 'test-anonymity.py' "$state/calls" || fail 'continued after installer failure'
 grep -r -q 'intentional installer failure' "$fixture/.work/checks" || fail 'installer failure log missing'
 grep -r -q 'failed TeX probe detail' "$fixture/.work/checks" || fail 'TeX probe log was lost during cleanup'
 grep -r -q 'failed Biber probe detail' "$fixture/.work/checks" || fail 'Biber probe log was lost during cleanup'

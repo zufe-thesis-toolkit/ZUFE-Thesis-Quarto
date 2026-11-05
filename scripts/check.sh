@@ -167,7 +167,7 @@ mkdir "$scratch/tmp"
 export TMPDIR="$scratch/tmp"
 run_step install-tex bash _extensions/zufe-thesis/install-tex.sh
 run_step check-tex bash _extensions/zufe-thesis/install-tex.sh --check
-run_step anonymity uv run --no-project --python "$UV_PYTHON" tests/test-upstream-anonymity.py --require-tex
+run_step anonymity uv run --no-project --python "$UV_PYTHON" tests/test-anonymity.py --require-tex
 run_step abstract-spacing uv run --no-project --python "$UV_PYTHON" tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
 run_step default uv run --locked --script scripts/verify.py --skip-extra --work-dir "$scratch/default"
 run_step extra uv run --locked --script scripts/verify.py --skip-matrix --skip-lifecycle --work-dir "$scratch/extra"

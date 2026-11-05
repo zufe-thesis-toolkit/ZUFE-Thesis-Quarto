@@ -103,10 +103,7 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 bash _extensions/zufe-thesis/install-tex.sh
 ```
 
-脚本按实际可找到的文件检查宏包，只把缺失的必要宏包补装到用户 `TEXMFHOME`（通常为 `~/Library/texmf`），再按扩展的字体清单试编译中文、公式和参考文献，可重复运行。缺少字体会明确报错；脚本不下载字体。
-
-> [!TIP]
-> 可选依赖仅做提示；加 `--check` 可检查并试编译而不安装。脚本用法见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md#macos-环境检查与宏包补装)。
+脚本在用户目录补装缺失宏包，并按扩展的字体配置试编译。检查参数、安装位置与故障处理见[常见问题](docs/faq.md#macos-环境检查与宏包补装)。
 
 ### 1.4 渲染 PDF
 

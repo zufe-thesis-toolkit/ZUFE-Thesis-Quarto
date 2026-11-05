@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DEV-36 source contracts and isolated TeX control-flow tests, NOT PDF layout tests."""
+"""Local anonymity contracts and isolated TeX control-flow tests, NOT PDF layout tests."""
 from pathlib import Path
 import argparse
 import json
@@ -41,7 +41,7 @@ class TexAvailability(unittest.TestCase):
                 run.assert_not_called()
 
 
-class UpstreamAnonymity(unittest.TestCase):
+class Anonymity(unittest.TestCase):
     require_tex = False
     def test_class_options(self):
         self.assertIn(r'\DeclareOption{anony}{\anonytrue\zufe@provenancefalse}', CLS)
@@ -152,7 +152,7 @@ AcknowledgementSentinel
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-tex", action="store_true",
-                        help="Fail instead of skipping when XeLaTeX or its format is unavailable (required in CI).")
+                        help="Fail instead of skipping when XeLaTeX or its format is unavailable (required by full local checks).")
     args, remaining = parser.parse_known_args()
-    UpstreamAnonymity.require_tex = args.require_tex
+    Anonymity.require_tex = args.require_tex
     unittest.main(argv=[__file__, *remaining], verbosity=2)
