@@ -20,7 +20,6 @@ for test in test-install-tex.sh test-check.sh; do
 done
 : > "$fixture/tests/test-upstream-anonymity.py"
 : > "$fixture/tests/test-abstract-spacing.py"
-: > "$fixture/tests/test-check-upstream.py"
 : > "$fixture/tests/test-font-lock.py"
 : > "$fixture/scripts/verify.py"
 
@@ -92,7 +91,6 @@ case "$name" in
             'lock --check --script scripts/verify.py') exit 0 ;;
             *test-upstream-anonymity.py*) printf 'mock anonymity passed\n'; exit 0 ;;
             *test-abstract-spacing.py*) printf 'mock abstract spacing passed\n'; exit 0 ;;
-            *test-check-upstream.py*) printf 'mock upstream checks passed\n'; exit 0 ;;
             *test-font-lock.py*) printf 'mock font lock checks passed\n'; exit 0 ;;
             *'python --version') printf 'Python 3.12.13\n'; exit 0 ;;
             *scripts/verify.py*)
