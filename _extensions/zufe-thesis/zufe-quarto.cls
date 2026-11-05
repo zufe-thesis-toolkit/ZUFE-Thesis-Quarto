@@ -2,7 +2,7 @@
 % This is file "zufe.cls".
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
-% 排版基线见 upstream.json；字体机制单独保留上游 v1.2.4 的实现。
+% 排版基线见 upstream.json；字体由 fonts.lock.json 按字族绑定。
 \newcommand{\zufeTemplateVersion}{2.0.2}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
@@ -119,49 +119,12 @@
 % \addbibresource{./Reference.bib}
 
 
-\IfFontExistsTF{Times New Roman}
-  {\setmainfont{Times New Roman}}
-  {\setmainfont{TeX Gyre Termes}}
-% \setCJKfamilyfont{xihei}[AutoFakeBold,AutoFakeSlant]{[simhei.TTF]} % 若希望使用本机字体，也可以用 {STXihei} 来调用
-\setCJKfamilyfont{xihei}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{simhei}
-\newcommand{\xihei}{\CJKfamily{xihei}}
-
-%因不支持生僻字，使用mystkaiti代替
-%\setCJKfamilyfont{kaitigb}[AutoFakeBold,AutoFakeSlant]{[kaiti_GB2312.TTF]}
-%\newcommand{\kaitigb}{\CJKfamily{kaitigb}}
-
-\setCJKfamilyfont{mystsong}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{stsong}
-\newcommand{\mystsong}{\CJKfamily{mystsong}}
-\setCJKfamilyfont{mystkaiti}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{stkaiti}
-\newcommand{\mystkaiti}{\CJKfamily{mystkaiti}}
-
-% 隶书：按平台依次探测候选字体，全部不可用时回退为模板自带黑体。
-% 候选顺序 Windows(LiSu) -> 通用中文名(隶书) -> 华文隶书(STLiti/华文隶书)
-% -> macOS(Baoli SC，ctex 的 macnew 字体集使用的隶书)。
-% 注：ctex 在部分字体集（如 windows、macnew）下已定义 \lishu，其字体族名为 zhli，
-% 与本模板使用的族名 lishu 不冲突；此处用 \providecommand + \renewcommand 覆盖命令本身，
-% 目的是为其补上 AutoFakeBold（否则 \lishu\bfseries 会被静默忽略）。
-\def\zufe@lishufont{}
-\IfFontExistsTF{LiSu}{\def\zufe@lishufont{LiSu}}{}
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{隶书}{\def\zufe@lishufont{隶书}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{STLiti}{\def\zufe@lishufont{STLiti}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{华文隶书}{\def\zufe@lishufont{华文隶书}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{Baoli SC}{\def\zufe@lishufont{Baoli SC}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \setCJKfamilyfont{lishu}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{simhei}
+% 外部字体锁只接管字体初始化；页面、字号和内容命令仍由本 class 定义。
+\ifdefined\zufeLockedFonts
+  \input{\zufeLockedFonts}
 \else
-  \setCJKfamilyfont{lishu}[AutoFakeBold,AutoFakeSlant]{\zufe@lishufont}
+  \ClassError{zufe-quarto}{Font bindings missing}{Render through Quarto or prepare fonts with font_lock.py first.}
 \fi
-\providecommand{\lishu}{}
-\renewcommand{\lishu}{\CJKfamily{lishu}}
 
 \pdfstringdefDisableCommands{%
   \def\textcolor#1#2{#2}%

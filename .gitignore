@@ -25,3 +25,6 @@ _output/
 **/*.quarto_ipynb
 
 /.luarc.json
+
+# Private source fonts for local rendering only.
+/_extensions/**/zufe-quarto-assets/fonts/

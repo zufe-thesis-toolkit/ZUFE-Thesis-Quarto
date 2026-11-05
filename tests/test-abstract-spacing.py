@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from pathlib import Path
 import re
 import shutil
@@ -103,6 +105,14 @@ def check_spacing(template: Path, report_dir: Path) -> dict:
         project = Path(temporary)
         shutil.copy2(EXTENSION / "zufe-quarto.cls", project)
         shutil.copytree(EXTENSION / "zufe-quarto-assets", project / "zufe-quarto-assets")
+        prepared = subprocess.run(
+            [sys.executable, str(EXTENSION / "font_lock.py"), "prepare", "--font-dir",
+             os.environ.get("ZUFE_FONT_DIR", str(EXTENSION / "zufe-quarto-assets/fonts"))],
+            cwd=project, capture_output=True, text=True, check=True,
+        )
+        bindings = json.loads(prepared.stdout)["tex"]
+        source = (r"\PassOptionsToClass{fontset=none}{ctexbook}" + "\n"
+                  + r"\def\zufeLockedFonts{" + bindings + "}\n" + source)
         (project / "spacing.tex").write_text(source, encoding="utf-8")
         result = subprocess.run(
             ["xelatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "spacing.tex"],

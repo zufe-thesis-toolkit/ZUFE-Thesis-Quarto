@@ -344,17 +344,12 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(re.search(pattern, final_log) is None, f"Unresolved final LaTeX diagnostic: {pattern}")
     fonts = embedded_font_names(reader)
     require(len(fonts) >= 3, "Expected embedded Chinese and Latin fonts")
-    explicit_fontset = any("fontset=" in str(option).replace(" ", "")
-                           for option in metadata.get("classoption", []))
-    windows_default = platform.system() == "Windows" and not explicit_fontset
-    probe_present = r"\IfFontExistsTF{SimHei}" in tex
-    require(probe_present == windows_default,
-            "Automatic Windows font checks must run only on Windows without an explicit fontset")
-    fallback_selected = normalize("Windows Chinese fonts unavailable; using Fandol.") in normalize(final_log)
-    if fallback_selected:
-        require(windows_default and any("Fandol" in font for font in fonts),
-                "Windows fallback notice must correspond to embedded Fandol fonts")
-    font_selection = "windows-auto-fandol" if fallback_selected else "explicit-fontset" if explicit_fontset else "platform-default"
+    require(r"\def\zufeLockedFonts" in tex, "Missing exact-family font bindings")
+    require(not any(name in font for font in fonts for name in ("Fandol", "STXihei", "STSongti", "STKaiti")),
+            "PDF silently substituted a different Chinese font family")
+    require(any("SimSun" in font for font in fonts) and any("SimHei" in font for font in fonts),
+            "Expected SimSun body and SimHei headings")
+    font_selection = "folder-first-same-family"
     acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)
     require(("ACKIDENTITYX" in text) == acknowledgement_expected, "Acknowledgement inclusion is incorrect")
     if acknowledgement_expected:
@@ -443,7 +438,7 @@ def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict 
                 metadata["zufe-thesis"][key] = value
     if alternate_layout:
         metadata["title"] = "排版验证 & 百分比 %  \n下划线 _ 井号 #"
-        metadata["classoption"] = ["fontset=fandol"]
+        metadata["classoption"] = ["oneside"]
     if long_frontmatter:
         metadata["title"] = "数字经济环境下企业创新能力研究  \n实证分析 & 百分比 % 下划线 _ 井号 #"
         metadata["zufe-thesis"]["title-en"] = "Complete thesis rendering verification  \nA longitudinal study of innovation and economic development"
@@ -724,19 +719,19 @@ def negative_checks(source: str, work_dir: Path) -> None:
     output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
                  logs / "expected-error.log", expect_failure=True)
     require("date" in output.lower(), "Invalid date did not produce an actionable error")
-    project = work_dir / "missing-font"
+    project = work_dir / "missing-font-lock"
     logs = project / "logs"
     extension = install(source, project, logs)
-    fonts = list(extension.rglob("simhei.ttf"))
-    require(len(fonts) == 1, "Bundled simhei.ttf is missing before the corruption test")
-    fonts[0].unlink()
+    require(not any(path.suffix.lower() in {".ttf", ".otf", ".ttc"}
+                    for path in extension.rglob("*")), "Extension still distributes font files")
     metadata = case_metadata(CASES[0])
     metadata["format"][FORMAT]["latex-auto-install"] = False
+    metadata["zufe-thesis"]["font-lock"] = "missing-fonts.lock.json"
     prepare_fixture(project, metadata)
     output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
                  logs / "expected-error.log", expect_failure=True)
-    require("simhei" in output, "Missing font did not identify the missing resource")
-    print("PASS invalid metadata / date / missing font", flush=True)
+    require("missing-fonts.lock.json" in output, "Missing lock did not identify the missing resource")
+    print("PASS invalid metadata / date / missing font lock", flush=True)
 
 
 def main() -> int:
@@ -750,6 +745,8 @@ def main() -> int:
     parser.add_argument("--native-layout-only", action="store_true", help="Run only native heading, float and image regressions")
     parser.add_argument("--code-styles-only", action="store_true", help="Run only ordinary code and native listings regressions")
     args = parser.parse_args()
+    # Installed fixtures receive private fonts explicitly; the archive never carries them.
+    os.environ.setdefault("ZUFE_FONT_DIR", str(REPOSITORY / "_extensions/zufe-thesis/zufe-quarto-assets/fonts"))
     focused = args.native_layout_only or args.code_styles_only
     if focused and (args.case or args.skip_matrix or args.skip_lifecycle or args.skip_extra
                     or (args.native_layout_only and args.code_styles_only)):

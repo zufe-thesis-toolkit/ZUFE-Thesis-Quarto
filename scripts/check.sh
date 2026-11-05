@@ -22,6 +22,7 @@ printf 'step\texit_code\tseconds\n' > "$artifacts/steps.tsv"
 started=$SECONDS
 scratch=
 export UV_PYTHON_PREFERENCE=only-managed UV_PYTHON=3.12.13 PYTHONIOENCODING=utf-8
+export ZUFE_FONT_DIR="${ZUFE_FONT_DIR:-$PWD/_extensions/zufe-thesis/zufe-quarto-assets/fonts}"
 export ZUFE_TEX_BUNDLE='BasicTeX + Homebrew Biber + isolated user TEXMF'
 
 run_step() {
@@ -133,6 +134,7 @@ run_step prerequisites check_tools
 run_step installer-mocks bash tests/test-install-tex.sh
 run_step check-mocks bash tests/test-check.sh
 run_step upstream-mocks uv run --no-project --python "$UV_PYTHON" tests/test-check-upstream.py
+run_step font-lock uv run --no-project --python "$UV_PYTHON" tests/test-font-lock.py
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
 export TEXMFHOME="$scratch/texmf" TEXMFVAR="$scratch/var" TEXMFCONFIG="$scratch/config"
@@ -146,5 +148,4 @@ run_step anonymity uv run --no-project --python "$UV_PYTHON" tests/test-upstream
 run_step abstract-spacing uv run --no-project --python "$UV_PYTHON" tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
 run_step script-lock uv lock --check --script scripts/verify.py
 run_step default uv run --locked --script scripts/verify.py --skip-extra --work-dir "$scratch/default"
-run_step optional-font tlmgr --usermode --usertree "$TEXMFHOME" install fandol
 run_step extra uv run --locked --script scripts/verify.py --skip-matrix --skip-lifecycle --work-dir "$scratch/extra"

@@ -7,7 +7,7 @@
 | 找不到 XeLaTeX / Biber，或缺少宏包 | 按 [快速开始](../README.md#一快速开始) 准备环境；推荐 macOS 方案可使用下方脚本，其他方案自行管理依赖。 |
 | `Invalid Date` | 使用 `date: "2026-06-01"` + `date-format: "YYYY年M月"`，自由文本填 `zufe-thesis.date-cn`。 |
 | 文献为空、引用问号 | 检查 `.bib` 路径与文献键，查看 Biber 首个错误，确认 BibLaTeX/Biber 版本兼容；不要重复加载 natbib 或 BibLaTeX。 |
-| 缺字、分页不同 | 检查所用字体与日志，换字体后重新检查 PDF。显式选择 `classoption: [fontset=fandol]` 时，本机也须有该字体集。 |
+| 缺字、分页不同 | 查看 `.quarto/fonts.used.json` 的实际字族和来源。缺少字体时补入 `fonts/` 或安装同字族；不使用其他字族回退。不同版本仍可能有字形、换行差异。 |
 | 硕博的 `report-style` 无效 | 该选项仅用于本科；实践报告须设 `degree: bachelor`。 |
 | 匿名稿仍有声明、扉页 | 这些页面按文档类型保留，详见 [匿名输出](options.md#匿名输出)；作者字段和 PDF 作者属性的处理也见该说明。 |
 | 新章节没有出现 | 在 `index.qmd` 加入对应 include，资源路径按入口组织，再渲染整篇。 |

@@ -21,6 +21,7 @@ done
 : > "$fixture/tests/test-upstream-anonymity.py"
 : > "$fixture/tests/test-abstract-spacing.py"
 : > "$fixture/tests/test-check-upstream.py"
+: > "$fixture/tests/test-font-lock.py"
 : > "$fixture/scripts/verify.py"
 
 cat > "$fixture/_extensions/zufe-thesis/install-tex.sh" <<'INSTALLER'
@@ -79,7 +80,6 @@ case "$name" in
             shift 3
         fi
         case "$*" in
-            'install fandol') printf 'font-install\n' >> "$ZUFE_CHECK_TEST_STATE/calls" ;;
             'info --only-installed')
                 case "${ZUFE_CHECK_TEST_FAILURE:-}" in install|inventory) exit 72 ;; esac
                 printf 'mock installed package\n'
@@ -93,6 +93,7 @@ case "$name" in
             *test-upstream-anonymity.py*) printf 'mock anonymity passed\n'; exit 0 ;;
             *test-abstract-spacing.py*) printf 'mock abstract spacing passed\n'; exit 0 ;;
             *test-check-upstream.py*) printf 'mock upstream checks passed\n'; exit 0 ;;
+            *test-font-lock.py*) printf 'mock font lock checks passed\n'; exit 0 ;;
             *'python --version') printf 'Python 3.12.13\n'; exit 0 ;;
             *scripts/verify.py*)
                 render_dir=
@@ -180,7 +181,7 @@ printf 'PASS shared check: installer failure and diagnostic errors preserve exit
 
 run_check render 42
 grep -q 'intentional render failure' "$state/output" || fail 'render error was hidden by tee'
-! grep -q '^font-install$' "$state/calls" || fail 'continued after rendering failure'
+! grep -q '^extra-render$' "$state/calls" || fail 'continued after rendering failure'
 grep -r -q 'intentional render failure' "$fixture/.work/checks" || fail 'render failure log missing'
 grep -r -q 'failed PDF for inspection' "$fixture/.work/checks" || fail 'failed PDF was lost during cleanup'
 grep -r -q 'failed TeX for inspection' "$fixture/.work/checks" || fail 'failed TeX was lost during cleanup'

@@ -1,23 +1,8 @@
 % ZUFE-Thesis Quarto adapter. Upstream page layout remains in zufe-quarto.cls.
 $passoptions.latex()$
-$if(zufe.check-windows-fonts)$
-% English Windows installations may lack the Chinese supplemental fonts.
-% Preserve ctex's normal Windows fontset whenever its complete set is present.
-\RequirePackage{fontspec}
-\newif\ifzufeWindowsFonts
-\zufeWindowsFontstrue
-\IfFontExistsTF{SimSun}{}{\zufeWindowsFontsfalse}
-\IfFontExistsTF{SimHei}{}{\zufeWindowsFontsfalse}
-\IfFontExistsTF{KaiTi}{}{\zufeWindowsFontsfalse}
-\IfFontExistsTF{FangSong}{}{\zufeWindowsFontsfalse}
-\IfFontExistsTF{Microsoft YaHei}{}{\zufeWindowsFontsfalse}
-\IfFontExistsTF{Microsoft YaHei Bold}{}{\zufeWindowsFontsfalse}
-\IfFontExistsTF{LiSu}{}{\zufeWindowsFontsfalse}
-\IfFontExistsTF{YouYuan}{}{\zufeWindowsFontsfalse}
-\ifzufeWindowsFonts\else
-  \PassOptionsToClass{fontset=fandol}{ctexbook}
-  \typeout{ZUFE Thesis: Windows Chinese fonts unavailable; using Fandol.}
-\fi
+$if(zufe.locked-fonts)$
+\PassOptionsToClass{fontset=none}{ctexbook}
+\def\zufeLockedFonts{$zufe.locked-fonts$}
 $endif$
 \documentclass[$zufe.degree$$if(zufe.anonymous)$,anony$endif$$if(zufe.provenance)$$else$,noprovenance$endif$$for(classoption)$,$classoption$$endfor$]{zufe-quarto}
 \let\zufeOriginalContentsName\contentsname

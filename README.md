@@ -47,6 +47,9 @@
 
 ### 1.1 安装依赖工具
 
+> [!CAUTION]
+> 扩展不在线分发字体文件。首次使用请确认字体准备完毕。可参考[字体设置](docs/font.md)准备字体。注意：更新扩展前需要备份离线字体，更新后放回。
+
 以下按推荐 macOS 工作流配置：[Quarto 1.10.18+](https://quarto.org/docs/get-started/) 负责渲染，BasicTeX/MacTeX 提供 TeX 引擎，Homebrew 提供 Biber，额外宏包装入用户目录。
 
 先安装 [Homebrew](https://brew.sh/)，再安装缺少的基础软件；已有可用的 TeX Live 或 MacTeX，无论通过何种方式安装，都无需重复安装 BasicTeX：
@@ -54,7 +57,7 @@
 ```sh
 brew install --cask quarto
 brew install --cask basictex
-brew install biber
+brew install biber python
 ```
 
 首次安装 BasicTeX 后重新打开终端，确认环境可用：

@@ -17,3 +17,7 @@ CONTRIBUTING.md
 /zufe-quarto.cls
 /zufe-quarto-assets/
 _output/
+
+# Private fonts and user lock profiles are not starter content.
+/_extensions/**/zufe-quarto-assets/fonts/
+/fonts.lock.json

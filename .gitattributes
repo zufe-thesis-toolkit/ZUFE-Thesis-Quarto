@@ -9,3 +9,6 @@ _extensions/zufe-thesis/zufe-quarto-assets/** -whitespace
 # Focus repository language stats on the extension, not maintainer tooling or test fixtures.
 scripts/** -linguist-detectable
 tests/** -linguist-detectable
+
+# Local font copies never belong in a source release.
+_extensions/**/zufe-quarto-assets/fonts export-ignore

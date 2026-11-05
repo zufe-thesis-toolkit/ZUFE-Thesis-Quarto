@@ -1,0 +1,75 @@
+# 字体设置
+
+## 一、选择规则
+
+渲染自动读取扩展内的 `fonts.lock.json`，无需另外开启。默认字体目录为 `_extensions/zufe-thesis/zufe-quarto-assets/fonts/`，下文简称 `fonts/`。
+
+1. 先查扩展资源目录 `fonts/` 内的 TTF、OTF、TTC 文件（含子目录）。
+2. 对目录中缺少的字体，查询系统字体与 TeX 字体树；macOS 也检查已安装 Office 的字体目录。
+3. 只接受清单指定的字族与字形，仍缺失就报错。不会改用华文字体、Fandol 或其他近似字体。
+
+识别依据是字体文件内部的 PostScript 字形名称，例如 `SimHei`，不是“黑体”这种宽泛分类，也不是文件名。TTC 中的目标字形会自动定位。同字族不同版本均可使用，**不读取、记录或校验版本和哈希**。
+
+系统查询使用 macOS CoreText、Windows 系统／用户字体注册表、Linux Fontconfig（`fc-list`），并通过 `kpsewhich` 查询 TeX 字体。没有系统查询工具时仍可直接使用 `fonts/`。
+
+清单的 `file` 是优先文件名，也是系统查询提示；文件改名后仍可通过内部名称识别。若约定文件名实际装了其他字族，会明确报错。同名候选有多个时，先选约定文件名，再按完整路径排序。
+
+## 二、准备字体
+
+在 `_extensions/zufe-thesis/zufe-quarto-assets/` 下建立 `fonts/`，放入自己有权使用的完整字体文件，或在系统中安装相同字族。
+
+| 模板角色 | 指定字族／字形 | 常见文件名 |
+| --- | --- | --- |
+| 中文正文、宋体命令、封面信息、目录条目 | SimSun | `simsun.ttc` |
+| 论文题目、声明标题、摘要标题、章节标题、黑体命令 | SimHei | `simhei.ttf` |
+| 副标题、中文摘要内容、楷体命令 | KaiTi | `kaiti.ttf` |
+| 仿宋命令、中文等宽字体 | FangSong | `fangsong.ttf` |
+| 隶书命令 | LiSu | `simli.ttf` |
+| 英文与数字 | Times New Roman 的常规、粗体、斜体、粗斜体 | `times.ttf`、`timesbd.ttf`、`timesi.ttf`、`timesbi.ttf` |
+| 无衬线与代码中的西文字体 | Latin Modern Sans / Mono | 清单列出的 `lmsans*.otf`、`lmmono*.otf`，通常由 TeX Live 提供 |
+
+中文合成粗体、斜体沿用模板的 `AutoFakeBold`、`AutoFakeSlant`；Latin Modern 的字号分段和字形沿用 LaTeX 默认定义，不额外合成西文粗体。
+
+数学字体仍由模板原有的 TeX 数学配置提供，用户插入的 PDF、图片也可能自带字体。
+
+> [!CAUTION]
+> **更新或移除扩展前，先备份 `fonts/`。** 实测 Quarto 的扩展更新会替换扩展目录并删除自行放入的字体，更新完成后需将备份放回。字体原件应另存一份。
+
+## 三、使用与报告
+
+正常渲染命令不变：
+
+```sh
+quarto render index.qmd --to zufe-thesis-pdf
+```
+
+需要 Python 3.10+，没有额外 Python 包依赖。生成的 `.quarto/fonts.used.json` 记录每个字体的实际名称、源文件、TTC 字形序号和目录／系统来源；`.quarto/zufe-fonts/` 是加载器的临时构建副本。Quarto 还会按原有资源复制机制生成 `zufe-quarto-assets/`；这两处都可清理。子目录入口的报告位于该入口旁的 `.quarto/`，字体目录始终相对于扩展自身定位，不受入口 QMD 位置影响。
+
+只检查字体可执行：
+
+```sh
+python3 _extensions/zufe-thesis/font_lock.py check
+```
+
+此处通过仅表示字体已准备好。渲染完成后，可用 Poppler 的 `pdffonts` 检查实际 PDF：
+
+```sh
+python3 _extensions/zufe-thesis/font_lock.py audit --pdf _output/index.pdf
+```
+
+报告分别列出清单字体、TeX 数学字体与额外字体；额外字体需要人工确认，不会被当作已匹配。PDF 未嵌入字体时检查失败。
+
+若需自定义目录或清单，可在入口 QMD 的 YAML 中填写：
+
+```yaml
+zufe-thesis:
+  font-dir: /path/to/private-fonts
+  # font-lock: my-fonts.lock.json
+```
+
+显式相对路径按入口 QMD 所在目录解析，也可使用绝对路径。批量测试可通过 `ZUFE_FONT_DIR` 指定统一目录，通过 `ZUFE_FONT_PYTHON` 指定 Python。它们优先于 YAML 设置。
+
+清单仅保留三类字段：`schema_version: 2`、`fonts`（内部字形名与文件提示）和 `roles`（中文角色、英文各字形及必要字号分段）。
+
+> [!WARNING]
+> 保证范围：指定字族一致，不承诺不同字体版本、TeX 环境下逐像素一致。字体名核验通过后仍需检查封面、声明、摘要、目录、章节和正文的实际表现。

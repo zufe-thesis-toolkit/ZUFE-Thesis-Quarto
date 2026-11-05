@@ -3,6 +3,8 @@
 local stringify = pandoc.utils.stringify
 local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class", "date-en"}
 local allowed_options = {}
+allowed_options["font-lock"] = true
+allowed_options["font-dir"] = true
 for _, key in ipairs(text_fields) do allowed_options[key] = true end
 for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "subtitle-enabled", "date-cn", "keywords-cn", "keywords-en"}) do
   allowed_options[key] = true
@@ -63,6 +65,31 @@ local function configure(meta)
   for key in pairs(options) do
     if not allowed_options[key] then fail("unknown zufe-thesis option: " .. key) end
   end
+  local script_dir = pandoc.path.directory(PANDOC_SCRIPT_FILE)
+  local font_lock = os.getenv("ZUFE_FONT_LOCK") or (options["font-lock"] and stringify(options["font-lock"]))
+    or pandoc.path.join({script_dir, "fonts.lock.json"})
+  for _, key in ipairs({"mainfont", "sansfont", "monofont", "CJKmainfont", "CJKsansfont", "CJKmonofont", "fontfamily"}) do
+    if meta[key] then fail(key .. " conflicts with font-lock; edit the lock explicitly") end
+  end
+  local executable = os.getenv("ZUFE_FONT_PYTHON")
+  if not executable then
+    local candidates = pandoc.system.os == "mingw32" and {"py", "python", "python3"} or {"python3", "python"}
+    for _, candidate in ipairs(candidates) do
+      local ok, version = pcall(pandoc.pipe, candidate, {"-c", "import sys; assert sys.version_info >= (3,10); print('ok')"}, "")
+      if ok and version:match("ok") then executable = candidate; break end
+    end
+  end
+  if not executable then fail("font-lock requires Python 3.10+ (or ZUFE_FONT_PYTHON)") end
+  local args = {pandoc.path.join({script_dir, "font_lock.py"}), "prepare", "--lock", font_lock,
+    "--report", os.getenv("ZUFE_FONT_REPORT") or ".quarto/fonts.used.json"}
+  local font_dir = os.getenv("ZUFE_FONT_DIR") or (options["font-dir"] and stringify(options["font-dir"]))
+  -- 默认目录由 Python 按扩展自身位置解析，不受 QMD 入口所在目录影响。
+  if font_dir then table.insert(args, "--font-dir"); table.insert(args, font_dir) end
+  if os.getenv("ZUFE_FONT_NO_SYSTEM") == "1" then table.insert(args, "--no-system") end
+  local ok, output = pcall(pandoc.pipe, executable, args, "")
+  if not ok then fail("font-lock failed: " .. tostring(output)) end
+  local font_report = pandoc.json.decode(output)
+  local font_tex = font_report.tex
   local degree = stringify(options.degree or "bachelor")
   if degree ~= "bachelor" and degree ~= "master" and degree ~= "doctor" then
     fail("zufe-thesis.degree must be bachelor, master, or doctor")
@@ -77,14 +104,13 @@ local function configure(meta)
     fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording")
   end
   -- Keep ctex class options, but prevent a second degree/anonymity source.
-  local explicit_fontset = false
   if meta.classoption then
     local classoptions = meta.classoption
     if pandoc.utils.type(classoptions) ~= "List" then classoptions = {classoptions} end
     for _, option in ipairs(classoptions) do
       for name in stringify(option):gmatch("[^,]+") do
         name = name:match("^%s*(.-)%s*$")
-        if name:match("^fontset%s*=") then explicit_fontset = true end
+        if name:match("^fontset%s*=") then fail("classoption fontset conflicts with font-lock") end
         if name == "bachelor" or name == "master" or name == "doctor" or name == "anony" or name == "noprovenance" then
           fail("set degree, anonymous and provenance through zufe-thesis, not classoption")
         end
@@ -96,12 +122,12 @@ local function configure(meta)
     ["report-style"] = pandoc.MetaString(report),
     anonymous = anonymous,
     provenance = provenance,
-    ["check-windows-fonts"] = pandoc.system.os == "mingw32" and not explicit_fontset,
     ["subtitle-enabled"] = boolean(options, "subtitle-enabled", false),
     author = author_name(meta),
     date = options["date-cn"] or meta.date or pandoc.MetaInlines({}),
     appendices = pandoc.MetaList({}),
   })
+  if font_tex then result["locked-fonts"] = pandoc.MetaString(font_tex) end
   for _, field in ipairs(text_fields) do
     result[field] = options[field] or pandoc.MetaInlines({})
   end

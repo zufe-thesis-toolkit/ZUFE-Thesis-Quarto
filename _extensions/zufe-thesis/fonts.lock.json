@@ -1,0 +1,201 @@
+{
+  "schema_version": 2,
+  "fonts": {
+    "song": {
+      "postscript_name": "SimSun",
+      "file": "simsun.ttc"
+    },
+    "hei": {
+      "postscript_name": "SimHei",
+      "file": "simhei.ttf"
+    },
+    "kai": {
+      "postscript_name": "KaiTi",
+      "file": "kaiti.ttf"
+    },
+    "fs": {
+      "postscript_name": "FangSong",
+      "file": "fangsong.ttf"
+    },
+    "li": {
+      "postscript_name": "LiSu",
+      "file": "simli.ttf"
+    },
+    "times": {
+      "postscript_name": "TimesNewRomanPSMT",
+      "file": "times.ttf"
+    },
+    "times-bold": {
+      "postscript_name": "TimesNewRomanPS-BoldMT",
+      "file": "timesbd.ttf"
+    },
+    "times-italic": {
+      "postscript_name": "TimesNewRomanPS-ItalicMT",
+      "file": "timesi.ttf"
+    },
+    "times-bi": {
+      "postscript_name": "TimesNewRomanPS-BoldItalicMT",
+      "file": "timesbi.ttf"
+    },
+    "lmsans8-regular": {
+      "postscript_name": "LMSans8-Regular",
+      "file": "lmsans8-regular.otf"
+    },
+    "lmsans9-regular": {
+      "postscript_name": "LMSans9-Regular",
+      "file": "lmsans9-regular.otf"
+    },
+    "lmsans10-regular": {
+      "postscript_name": "LMSans10-Regular",
+      "file": "lmsans10-regular.otf"
+    },
+    "lmsans12-regular": {
+      "postscript_name": "LMSans12-Regular",
+      "file": "lmsans12-regular.otf"
+    },
+    "lmsans17-regular": {
+      "postscript_name": "LMSans17-Regular",
+      "file": "lmsans17-regular.otf"
+    },
+    "lmsans10-bold": {
+      "postscript_name": "LMSans10-Bold",
+      "file": "lmsans10-bold.otf"
+    },
+    "lmsans8-oblique": {
+      "postscript_name": "LMSans8-Oblique",
+      "file": "lmsans8-oblique.otf"
+    },
+    "lmsans9-oblique": {
+      "postscript_name": "LMSans9-Oblique",
+      "file": "lmsans9-oblique.otf"
+    },
+    "lmsans10-oblique": {
+      "postscript_name": "LMSans10-Oblique",
+      "file": "lmsans10-oblique.otf"
+    },
+    "lmsans12-oblique": {
+      "postscript_name": "LMSans12-Oblique",
+      "file": "lmsans12-oblique.otf"
+    },
+    "lmsans17-oblique": {
+      "postscript_name": "LMSans17-Oblique",
+      "file": "lmsans17-oblique.otf"
+    },
+    "lmsans10-boldoblique": {
+      "postscript_name": "LMSans10-BoldOblique",
+      "file": "lmsans10-boldoblique.otf"
+    },
+    "lmmono8-regular": {
+      "postscript_name": "LMMono8-Regular",
+      "file": "lmmono8-regular.otf"
+    },
+    "lmmono9-regular": {
+      "postscript_name": "LMMono9-Regular",
+      "file": "lmmono9-regular.otf"
+    },
+    "lmmono10-regular": {
+      "postscript_name": "LMMono10-Regular",
+      "file": "lmmono10-regular.otf"
+    },
+    "lmmono12-regular": {
+      "postscript_name": "LMMono12-Regular",
+      "file": "lmmono12-regular.otf"
+    },
+    "lmmonolt10-bold": {
+      "postscript_name": "LMMonoLt10-Bold",
+      "file": "lmmonolt10-bold.otf"
+    },
+    "lmmono10-italic": {
+      "postscript_name": "LMMono10-Italic",
+      "file": "lmmono10-italic.otf"
+    },
+    "lmmonolt10-boldoblique": {
+      "postscript_name": "LMMonoLt10-BoldOblique",
+      "file": "lmmonolt10-boldoblique.otf"
+    }
+  },
+  "roles": {
+    "songti": "song",
+    "heiti": "hei",
+    "kaishu": "kai",
+    "fangsong": "fs",
+    "lishu": "li",
+    "latin-main": {
+      "regular": "times",
+      "bold": "times-bold",
+      "italic": "times-italic",
+      "bold_italic": "times-bi"
+    },
+    "latin-sans": {
+      "regular": [
+        {
+          "range": "-8.5",
+          "font": "lmsans8-regular"
+        },
+        {
+          "range": "8.5-9.5",
+          "font": "lmsans9-regular"
+        },
+        {
+          "range": "9.5-11",
+          "font": "lmsans10-regular"
+        },
+        {
+          "range": "11-15.5",
+          "font": "lmsans12-regular"
+        },
+        {
+          "range": "15.5-",
+          "font": "lmsans17-regular"
+        }
+      ],
+      "bold": "lmsans10-bold",
+      "italic": [
+        {
+          "range": "-8.5",
+          "font": "lmsans8-oblique"
+        },
+        {
+          "range": "8.5-9.5",
+          "font": "lmsans9-oblique"
+        },
+        {
+          "range": "9.5-11",
+          "font": "lmsans10-oblique"
+        },
+        {
+          "range": "11-15.5",
+          "font": "lmsans12-oblique"
+        },
+        {
+          "range": "15.5-",
+          "font": "lmsans17-oblique"
+        }
+      ],
+      "bold_italic": "lmsans10-boldoblique"
+    },
+    "latin-mono": {
+      "regular": [
+        {
+          "range": "-8.5",
+          "font": "lmmono8-regular"
+        },
+        {
+          "range": "8.5-9.5",
+          "font": "lmmono9-regular"
+        },
+        {
+          "range": "9.5-11",
+          "font": "lmmono10-regular"
+        },
+        {
+          "range": "11-",
+          "font": "lmmono12-regular"
+        }
+      ],
+      "bold": "lmmonolt10-bold",
+      "italic": "lmmono10-italic",
+      "bold_italic": "lmmonolt10-boldoblique"
+    }
+  }
+}
