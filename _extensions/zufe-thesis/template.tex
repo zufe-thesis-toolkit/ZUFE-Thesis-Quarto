@@ -79,6 +79,12 @@ $endif$
 
 $body$
 
+$if(zufe.conclusion)$
+\unnumchapter{$zufe.conclusion-title$}
+\ctexset{section/number=\arabic{section}}
+$zufe.conclusion$
+$endif$
+
 $if(bibliography)$
 \input{zufe-quarto-assets/misc/reference}
 $endif$

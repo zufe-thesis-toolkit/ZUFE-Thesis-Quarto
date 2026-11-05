@@ -420,6 +420,15 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     aux = paper.with_suffix(".aux").read_text(encoding="utf-8")
     final_log = paper.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
     require(len(pages) >= 6, "The complete fixture unexpectedly lost major sections")
+    conclusion_pages = [i for i, page in enumerate(pages) if "CONCLUSIONMARK" in normalize(page)]
+    require(len(conclusion_pages) == 1, "Conclusion must appear exactly once")
+    conclusion_page = pages[conclusion_pages[0]]
+    require(re.search(r"(?m)^结\s*论\s*$", conclusion_page) is not None,
+            "Conclusion must have its native unnumbered heading")
+    require(text.index("ALGORITHMLAST") < text.index("CONCLUSIONMARK") < text.index("TheTeXbook"),
+            "Conclusion must follow all body content and precede bibliography despite source order")
+    require("1主要结论" in normalize(conclusion_page) and "2后续研究" in normalize(conclusion_page),
+            "Conclusion sections must restart at 1 without a chapter prefix")
     for token in ("TheTeXbook", "垚瑄"):
         require(token in text, f"Missing PDF content: {token}")
     body_size = re.search(r"ZUFE-BODY-FONTSIZE=([\d.]+)", final_log)
@@ -1014,6 +1023,15 @@ def negative_checks(source: str, work_dir: Path) -> None:
     output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
                  logs / "expected-error.log", expect_failure=True)
     require("date" in output.lower(), "Invalid date did not produce an actionable error")
+    project = work_dir / "duplicate-conclusion"
+    logs = project / "logs"
+    install(source, project, logs)
+    paper, _ = prepare_fixture(project, case_metadata(CASES[0]))
+    with paper.open("a", encoding="utf-8") as stream:
+        stream.write("\n::: {.thesis-conclusion}\nDuplicate conclusion.\n:::\n")
+    output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
+                 logs / "expected-error.log", expect_failure=True)
+    require("only one .thesis-conclusion block" in output, "Duplicate conclusions must produce a clear error")
     project = work_dir / "missing-font-lock"
     logs = project / "logs"
     extension = install(source, project, logs)

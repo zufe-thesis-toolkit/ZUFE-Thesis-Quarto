@@ -146,7 +146,7 @@ local function arrange(doc)
   local seen = {}
   doc = doc:walk({Div = function(div)
     local kind
-    for _, name in ipairs({"abstract-cn", "abstract-en", "thesis-appendix", "acknowledgements"}) do
+    for _, name in ipairs({"abstract-cn", "abstract-en", "thesis-conclusion", "thesis-appendix", "acknowledgements"}) do
       if div.classes:includes(name) then kind = name; break end
     end
     if not kind then return nil end
@@ -164,6 +164,10 @@ local function arrange(doc)
       meta.zufe.appendices:insert(pandoc.MetaMap({
         title = pandoc.MetaString(title), content = blocks,
       }))
+    elseif kind == "thesis-conclusion" then
+      meta.zufe.conclusion = blocks
+      local title = div.attributes.title or ("结" .. string.rep(utf8.char(160), 4) .. "论")
+      meta.zufe["conclusion-title"] = pandoc.MetaString(title)
     elseif kind == "acknowledgements" then
       meta.zufe.acknowledgements = blocks
       -- 默认标题保留原示例“致~~~~谢”的四个不换行空格；自定义标题按原文输出。

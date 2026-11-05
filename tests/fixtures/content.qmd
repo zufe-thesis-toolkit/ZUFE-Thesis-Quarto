@@ -1,3 +1,15 @@
+::: {.thesis-conclusion}
+CONCLUSIONMARK 这个块故意放在源文件开头，仍应在正文之后、文献之前单独排写。
+
+## 主要结论
+
+CONCLUSIONFIRST 用于检查结论小节从 1 开始。
+
+## 后续研究
+
+CONCLUSIONSECOND 用于检查小节连续编号。
+:::
+
 ::: {.abstract-cn}
 这是用于验证完整排版链的中文摘要，包含**强调**与数学表达式 $E=mc^2$。
 

@@ -168,7 +168,7 @@ zufe-thesis:
 > [!TIP]
 > `article/` 只是存放正文源文件的示例目录，文件名和拆分方式不受限制，扩展中的样式仅为示例。
 >
-> 用户可以按章节、较大的内容单元或协作分工拆成多个 `.qmd` 文件，再在 `index.qmd` 中按需要的阅读顺序引入；普通正文会按该顺序排列；但摘要、附录和致谢等特殊内容仍由扩展放在固定位置。
+> 用户可以按章节、较大的内容单元或协作分工拆成多个 `.qmd` 文件，再在 `index.qmd` 中按需要的阅读顺序引入；普通正文会按该顺序排列；但摘要、结论、附录和致谢等特殊内容仍由扩展放在固定位置。
 >
 > 文献条目统一维护在 `references.bib`，可以包含多篇文献；在正文中按文献键引用即可，无需在 `index.qmd` 中逐篇引入文献。
 
@@ -183,6 +183,7 @@ zufe-thesis:
 {{< include article/introduction.qmd >}}
 {{< include article/method.qmd >}}
 {{< include article/results.qmd >}}
+{{< include article/conclusion.qmd >}}
 {{< include article/appendix.qmd >}}
 {{< include article/acknowledgements.qmd >}}
 ```
@@ -240,7 +241,19 @@ $$ {#eq-mean}
 >
 > 本扩展按原 LaTeX 模板要求，把图注排在图下、表题排在表上。
 
-### 3.4 附录
+### 3.4 结论
+
+**结论**写入 `article/conclusion.qmd`。扩展会将其置于普通正文之后、参考文献之前，单独起页、不加章号，并进入目录：
+
+```markdown
+::: {.thesis-conclusion}
+这里总结研究结果、创新点与展望。
+:::
+```
+
+只允许一个结论块，不需要另写 `# 结论`。
+
+### 3.5 附录
 
 **附录**写入 `article/appendix.qmd`，`title` 只写名称，扩展按顺序生成附录 A、B……及各附录内的图表公式编号：
 
@@ -252,7 +265,7 @@ $$ {#eq-mean}
 
 详情可见 [`article/appendix.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/appendix.qmd#L1-L61)
 
-### 3.5 致谢
+### 3.6 致谢
 
 **致谢**写入 `article/acknowledgements.qmd`：
 
@@ -265,7 +278,7 @@ $$ {#eq-mean}
 详情可见 [`article/acknowledgements.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/acknowledgements.qmd#L1-L5)
 
 > [!NOTE]
-> 普通正文按 include 顺序排列；摘要、附录和致谢由扩展放到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
+> 普通正文按 include 顺序排列；摘要、结论、附录和致谢由扩展放到固定位置。结论位于正文之后、文献之前；附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
 
 ## 四、相关文档
 
