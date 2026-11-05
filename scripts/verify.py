@@ -661,6 +661,17 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     starter_tex = (starter / "index.tex").read_text(encoding="utf-8")
     require(r"\chapter{引~~~~言}" in starter_tex, "Starter introduction lost its four nonbreaking spaces")
     require(r"\unnumchapter{致~~~~谢}" in starter_tex, "Default acknowledgement lost its four nonbreaking spaces")
+    conclusion = r"\unnumchapter{结~~~~论}" + "\n" + r"\ctexset{section/number=\arabic{section}}"
+    require(conclusion in starter_tex, "Starter conclusion must use the native unnumbered chapter entry")
+    require(starter_tex.index(conclusion) < starter_tex.index(r"\input{zufe-quarto-assets/misc/reference}"),
+            "Conclusion must precede the bibliography")
+    starter_reader = PdfReader(starter / "_output" / "index.pdf")
+    conclusion_pages = [i for i, page in enumerate(starter_reader.pages)
+                        if "本工程展示了模块化写作" in normalize(page.extract_text())]
+    require(len(conclusion_pages) == 1, "Starter conclusion body is missing or duplicated")
+    conclusion_text = starter_reader.pages[conclusion_pages[0]].extract_text()
+    require(re.search(r"(?m)^结\s*论\s*$", conclusion_text) is not None,
+            "Conclusion heading must be unnumbered on its own page")
     print("PASS install / update / remove / starter", flush=True)
 
 

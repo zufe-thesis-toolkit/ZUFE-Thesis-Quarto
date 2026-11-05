@@ -65,6 +65,21 @@ $$ {#eq-model}
 
 `bibliography` 指向 `.bib`。扩展使用 BibLaTeX/Biber、GB/T 7714—2015，在正文后生成参考文献；不要再写参考文献标题或重复调用 `\printbibliography`。`nocite: '@*'` 可列出全部条目。
 
+## 结论
+
+结论是正文最后一个独立部分，不加章号，但进入目录。示例在 `article/conclusion.qmd` 开头直接使用模板已有命令，随后正常写 Markdown；在 `index.qmd` 中将其放在最后一个正文章节之后：
+
+````markdown
+```{=latex}
+\unnumchapter{结~~~~论}
+\ctexset{section/number=\arabic{section}}
+```
+
+这里总结研究结果、创新点与展望。
+````
+
+不要再添加 `# 结论`，以免重复标题。需要小节时用 `##`，编号为 1、2……；结论中尽量不使用更低层级标题。
+
 ## 摘要、附录与致谢
 
 这些内容可分别保存在 QMD 文件，再由 `index.qmd` include。摘要不另写标题，关键词在 YAML 中配置。
