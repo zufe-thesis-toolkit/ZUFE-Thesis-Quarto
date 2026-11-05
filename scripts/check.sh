@@ -1,18 +1,31 @@
 #!/bin/bash
-# Run the same isolated macOS checks locally and on GitHub Actions.
+# Shared contract checks for GitHub; full macOS PDF acceptance runs locally.
 set -euo pipefail
 
+contracts_only=false
 case "${1:-}" in
     -h|--help)
-        printf '%s\n' 'Usage: bash scripts/check.sh' \
-            'Requires macOS, Quarto 1.10.18, uv 0.12.5, BasicTeX and Homebrew Biber.' \
+        printf '%s\n' 'Usage: bash scripts/check.sh [--contracts]' \
+            'Full PDF checks require macOS, Quarto 1.10.18, uv 0.12.5, BasicTeX, Homebrew Biber and thesis fonts.' \
+            '--contracts runs packaging and failure-path tests without TeX or private fonts.' \
             'Installs test packages in temporary TeX directories; keeps reports in .work/checks/.'
         exit 0 ;;
+    --contracts) [ "$#" -eq 1 ] || exit 2; contracts_only=true ;;
     '') [ "$#" -eq 0 ] || exit 2 ;;
     *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
 esac
 
+caller_directory=$PWD
 repository=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+# 子测试会切换到临时工程，先固定用户环境路径在调用位置的含义。
+for variable in ZUFE_FONT_DIR ZUFE_FONT_LOCK ZUFE_FONT_PYTHON; do
+    value=${!variable-}
+    [ -n "$value" ] || continue
+    if [ "$variable" = ZUFE_FONT_PYTHON ] && [[ $value != */* ]]; then continue; fi
+    case "$value" in /*) ;; *) export "$variable=$caller_directory/$value" ;; esac
+done
+# 各测试保存自己的报告，不改写作者环境指定的报告。
+unset ZUFE_FONT_REPORT
 cd "$repository"
 mkdir -p .work/checks
 run_dir=$(mktemp -d "$repository/.work/checks/run.XXXXXX")
@@ -117,8 +130,12 @@ trap 'exit 143' TERM
 
 check_tools() {
     local tool quarto_version uv_version
-    [ "$(uname -s)" = Darwin ] || { printf 'This check requires macOS.\n' >&2; return 1; }
-    for tool in quarto uv brew xelatex biber tlmgr kpsewhich; do
+    local required=(quarto uv)
+    if [ "$contracts_only" = false ]; then
+        [ "$(uname -s)" = Darwin ] || { printf 'Full PDF checks require macOS.\n' >&2; return 1; }
+        required+=(brew xelatex biber tlmgr kpsewhich)
+    fi
+    for tool in "${required[@]}"; do
         command -v "$tool" >/dev/null || { printf 'Missing prerequisite: %s\n' "$tool" >&2; return 1; }
     done
     quarto_version=$(quarto --version)
@@ -134,6 +151,13 @@ run_step prerequisites check_tools
 run_step installer-mocks bash tests/test-install-tex.sh
 run_step check-mocks bash tests/test-check.sh
 run_step font-lock uv run --no-project --python "$UV_PYTHON" tests/test-font-lock.py
+run_step script-lock uv lock --check --script scripts/verify.py
+run_step verifier-mocks uv run --locked --script scripts/verify.py --self-test
+run_step packaging uv run --no-project --python "$UV_PYTHON" tests/test-packaging.py
+if [ "$contracts_only" = true ]; then
+    printf 'Contract checks complete; PDF rendering is required separately with bash scripts/check.sh.\n'
+    exit 0
+fi
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
 export TEXMFHOME="$scratch/texmf" TEXMFVAR="$scratch/var" TEXMFCONFIG="$scratch/config"
@@ -145,6 +169,5 @@ run_step install-tex bash _extensions/zufe-thesis/install-tex.sh
 run_step check-tex bash _extensions/zufe-thesis/install-tex.sh --check
 run_step anonymity uv run --no-project --python "$UV_PYTHON" tests/test-upstream-anonymity.py --require-tex
 run_step abstract-spacing uv run --no-project --python "$UV_PYTHON" tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
-run_step script-lock uv lock --check --script scripts/verify.py
 run_step default uv run --locked --script scripts/verify.py --skip-extra --work-dir "$scratch/default"
 run_step extra uv run --locked --script scripts/verify.py --skip-matrix --skip-lifecycle --work-dir "$scratch/extra"

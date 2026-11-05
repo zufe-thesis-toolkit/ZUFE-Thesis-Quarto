@@ -17,26 +17,31 @@ check, or omit --case for the complete platform matrix and lifecycle checks.
 from __future__ import annotations
 
 import argparse
-from ctypes import c_double
 import hashlib
+import importlib.util
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
+import threading
 import time
+import unittest
 import zipfile
 import zlib
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from ctypes import c_double, c_int, create_string_buffer
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
-from pypdf import PdfReader
 import pypdfium2 as pdfium
 import yaml
-
+from pypdf import PdfReader
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 FORMAT = "zufe-thesis-pdf"
@@ -71,28 +76,109 @@ CASES = tuple(
     for anonymous in (False, True)
 )
 
+ACTIVE_COMMANDS: dict[int, subprocess.Popen] = {}
+CANCELLATION_SIGNAL = 0
 
-def run(command: list[str], cwd: Path, log_file: Path, *, expect_failure: bool = False) -> str:
-    """Execute a bounded command and preserve combined diagnostics for CI review."""
+
+@contextmanager
+def command_signals():
+    """Cancel all owned process groups on CLI interruption; restore caller handlers."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    global CANCELLATION_SIGNAL
+    previous_cancellation = CANCELLATION_SIGNAL
+    CANCELLATION_SIGNAL = 0
+    previous = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
+
+    def cancel(number, _frame):
+        global CANCELLATION_SIGNAL
+        CANCELLATION_SIGNAL = number
+        for item in previous:
+            signal.signal(item, signal.SIG_IGN)
+        for process in ACTIVE_COMMANDS.copy().values():
+            try:
+                stop_process_tree(process)
+            except (OSError, subprocess.TimeoutExpired):
+                if process.poll() is None:
+                    process.kill()
+        if number == signal.SIGINT:
+            raise KeyboardInterrupt
+        raise SystemExit(128 + number)
+
+    try:
+        for number in previous:
+            signal.signal(number, cancel)
+        yield
+    finally:
+        CANCELLATION_SIGNAL = previous_cancellation
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
+def stop_process_tree(process: subprocess.Popen) -> None:
+    """End a timed-out render and its engine helpers, including TERM-resistant ones."""
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=10, check=False)
+        finally:
+            if process.poll() is None:
+                process.kill()
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+            # 父进程退出不代表 XeTeX/Biber 等后代也退出；仍需清理整个进程组。
+            time.sleep(0.2)
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    process.wait(timeout=10)
+
+
+def run(command: list[str], cwd: Path, log_file: Path, *, expect_failure: bool = False,
+        timeout: float = 900, env: dict[str, str | None] | None = None) -> str:
+    """Run an isolated command, preserving live logs even on timeout or interruption."""
+    if CANCELLATION_SIGNAL:
+        raise SystemExit(128 + CANCELLATION_SIGNAL)
     resolved = list(command)
     if executable := shutil.which(resolved[0]):
         resolved[0] = executable
     started = time.monotonic()
-    result = subprocess.run(
-        resolved, cwd=cwd, text=True, encoding="utf-8", errors="replace",
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-    )
+    command_env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    for key, value in (env or {}).items():
+        if value is None:
+            command_env.pop(key, None)
+        else:
+            command_env[key] = value
     log_file.parent.mkdir(parents=True, exist_ok=True)
-    log_file.write_text(result.stdout, encoding="utf-8")
+    with log_file.open("wb") as output, subprocess.Popen(
+        resolved, cwd=cwd, stdout=output, stderr=subprocess.STDOUT,
+        env=command_env,
+        start_new_session=os.name != "nt",
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
+    ) as process:
+        ACTIVE_COMMANDS[process.pid] = process
+        try:
+            if CANCELLATION_SIGNAL:
+                stop_process_tree(process)
+                raise SystemExit(128 + CANCELLATION_SIGNAL)
+            returncode = process.wait(timeout=timeout)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            stop_process_tree(process)
+            raise
+        finally:
+            ACTIVE_COMMANDS.pop(process.pid, None)
+    stdout = log_file.read_text(encoding="utf-8", errors="replace")
     duration = time.monotonic() - started
-    print(f"  {' '.join(command[:3])}: exit {result.returncode}, {duration:.1f}s", flush=True)
-    failed = result.returncode == 0 if expect_failure else result.returncode != 0
+    print(f"  {' '.join(command[:3])}: exit {returncode}, {duration:.1f}s", flush=True)
+    failed = returncode == 0 if expect_failure else returncode != 0
     if failed:
-        print(result.stdout[-12000:], flush=True)
+        print(stdout[-12000:], flush=True)
         expectation = "fail" if expect_failure else "succeed"
         raise AssertionError(f"Expected command to {expectation}; see {log_file}")
-    return result.stdout
+    return stdout
 
 
 def require(condition: bool, message: str) -> None:
@@ -116,7 +202,7 @@ def roman_number(number: int) -> str:
 
 
 def source_archive(repository: Path, destination: Path) -> Path:
-    """Package extension and starter sources as a real Quarto archive."""
+    """Package source files, excluding private fonts and generated work even if tracked."""
     # Match a source release, including developer files; .quartoignore itself must
     # prove that template installation filters them out.
     source_list = subprocess.run(
@@ -124,11 +210,22 @@ def source_archive(repository: Path, destination: Path) -> Path:
         cwd=repository, stdout=subprocess.PIPE, check=True,
     ).stdout.decode("utf-8").split("\0")
     archive = destination / "ZUFE-Thesis-Quarto-test.zip"
+    cache_names = {".git", ".work", ".quarto", ".venv", "__pycache__", "_output", "output"}
+    font_suffixes = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
         for relative_name in sorted(set(source_list)):
             if not relative_name:
                 continue
             source = repository / relative_name
+            relative = Path(relative_name)
+            private_directory = "fonts" in relative.parts and "zufe-quarto-assets" in relative.parts
+            generated_resource = relative.parts[0] != "_extensions" and (
+                "zufe-quarto-assets" in relative.parts or relative.name == "zufe-quarto.cls")
+            # 防止误 git add -f 后绕过忽略规则；上一级目录的防误提交 guard 正常分发。
+            if (set(relative.parts) & cache_names or relative.suffix.lower() in font_suffixes
+                    or private_directory
+                    or generated_resource or source.is_symlink()):
+                continue
             if source.is_file():
                 package.write(source, relative_name)
     require(archive.stat().st_size > 0, "Archive is empty")
@@ -240,6 +337,59 @@ def embedded_font_names(reader: PdfReader) -> set[str]:
     return embedded
 
 
+@dataclass(frozen=True)
+class FontExpectation:
+    role: str
+    text: str
+    face: str
+    page_context: str = ""
+    page_number: int | None = None
+
+
+def inspect_font_roles(pdf: Path, expectations: list[FontExpectation]) -> dict:
+    """Check the font of each anchor's letters in the PDF, not a document-wide whitelist.
+
+    A page context distinguishes chapter headings from their table-of-contents entries.
+    Whitespace inserted by PDF extraction is ignored without losing character indices.
+    """
+    found = {item.role: [] for item in expectations}
+    require(len(found) == len(expectations), "Font-role expectation labels must be unique")
+    with pdfium.PdfDocument(pdf) as document:
+        for page_number, page in enumerate(document, start=1):
+            text_page = page.get_textpage()
+            try:
+                characters = [(index, chr(pdfium.raw.FPDFText_GetUnicode(text_page, index)))
+                              for index in range(text_page.count_chars())]
+                characters = [(index, char) for index, char in characters if char != "\0" and not char.isspace()]
+                text = "".join(char for _, char in characters)
+                for item in expectations:
+                    if item.page_number is not None and item.page_number != page_number:
+                        continue
+                    if item.page_context and normalize(item.page_context) not in text:
+                        continue
+                    for match in re.finditer(re.escape(normalize(item.text)), text):
+                        faces = set()
+                        for index, char in characters[match.start():match.end()]:
+                            if not char.isalpha():
+                                continue
+                            flags = c_int()
+                            size = pdfium.raw.FPDFText_GetFontInfo(text_page, index, None, 0, flags)
+                            require(size > 0, f"Cannot read font for {item.role} on page {page_number}")
+                            buffer = create_string_buffer(size)
+                            pdfium.raw.FPDFText_GetFontInfo(text_page, index, buffer, size, flags)
+                            name = buffer.value.decode("utf-8", errors="replace")
+                            faces.add(re.sub(r"^[A-Z]{6}\+", "", name).removesuffix("-Identity-H"))
+                        found[item.role].append({"page": page_number, "fonts": sorted(faces)})
+                        require(faces == {item.face},
+                                f"Wrong {item.role} font on page {page_number}: expected {item.face}, got {sorted(faces)}")
+            finally:
+                text_page.close()
+                page.close()
+    for item in expectations:
+        require(bool(found[item.role]), f"Missing font-role anchor: {item.role} ({item.text})")
+    return found
+
+
 def assert_aux_number(aux: str, label: str, number: str) -> None:
     aux = re.sub(r"\\hspace\s*\{[^}]*\}", "", aux)
     expression = rf"\\newlabel\{{{re.escape(label)}\}}\{{\{{{re.escape(number)}\}}"
@@ -349,6 +499,27 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             "PDF silently substituted a different Chinese font family")
     require(any("SimSun" in font for font in fonts) and any("SimHei" in font for font in fonts),
             "Expected SimSun body and SimHei headings")
+    title_anchor = re.search(r"[\u3400-\u9fff]+", metadata["title"])
+    require(title_anchor is not None, "Font regression fixture must have a Chinese title")
+    expected_roles = [
+        FontExpectation("cover-title", title_anchor.group(), "SimHei" if case.degree == "bachelor" else "KaiTi", page_number=1),
+        FontExpectation("chapter-heading", "引言", "SimHei", "本章验证引用"),
+        FontExpectation("body", "本章验证引用", "SimSun"),
+    ]
+    if case.degree != "bachelor":
+        expected_roles.extend([
+            FontExpectation("declaration-heading", "研究生学位论文原创性声明", "SimHei"),
+            FontExpectation("authorization-heading", "研究生学位论文使用授权书", "SimHei"),
+        ])
+    elif case.report_style == 0:
+        expected_roles.append(FontExpectation("declaration-heading", "声明及论文使用的授权", "SimHei"))
+    if case.include_abstracts:
+        expected_roles.extend([
+            FontExpectation("abstract-heading", "摘要独立标题验证", "SimHei"),
+            FontExpectation("abstract-body", "这是用于验证完整排版链的中文摘要", "KaiTi"),
+            FontExpectation("english-abstract", "This abstract checks", "TimesNewRomanPSMT"),
+        ])
+    font_roles = inspect_font_roles(pdf, expected_roles)
     font_selection = "folder-first-same-family"
     acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)
     require(("ACKIDENTITYX" in text) == acknowledgement_expected, "Acknowledgement inclusion is incorrect")
@@ -401,6 +572,9 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(bool(chinese_title_pages) and bool(english_title_pages)
                 and chinese_title_pages[0] < english_title_pages[0],
                 "Graduate Chinese/English title pages are missing or out of order")
+        font_roles.update(inspect_font_roles(pdf, [
+            FontExpectation("chinese-titlepage", title_anchor.group(), "SimHei", page_number=chinese_title_pages[0] + 1),
+        ]))
         require(normalize(expected_date) in page_texts[0], "Graduate cover overflowed: date left its first page")
         require(normalize(expected_date) in page_texts[chinese_title_pages[0]],
                 "Chinese title page overflowed: date left the title page")
@@ -422,6 +596,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     return {**asdict(case), "pages": len(pages), "embedded_fonts": sorted(fonts),
             "body_font_size_tex_pt": float(body_size.group(1)),
             "font_selection": font_selection,
+            "font_roles": font_roles,
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
 
@@ -479,6 +654,107 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     run(["quarto", "render", "index.qmd", "--to", FORMAT], starter, logs / "starter-render.log")
     require((starter / "_output" / "index.pdf").is_file(), "Installed starter did not render")
     print("PASS install / update / remove / starter", flush=True)
+
+
+def font_snapshot_path(tex: str, project: Path) -> Path:
+    """Recover the font input path after Pandoc's TeX escaping and line wrapping."""
+    match = re.search(r"\\def\\zufeLockedFonts\{([^}]+)\}", tex)
+    require(match is not None, "Missing font snapshot in generated TeX")
+    argument = re.sub(r"\\([_$%#&])", r"\1", match[1].replace("\n", " "))
+    snapshot = (project / argument).resolve()
+    require(snapshot.is_relative_to((project / ".quarto/zufe-fonts").resolve()),
+            "Font snapshot escaped the project cache")
+    return snapshot
+
+
+def font_integration_checks(source: str, work_dir: Path) -> None:
+    """Check installed font snapshots across later and concurrent TeX compilations.
+
+    The ZIP is installed by Quarto before recreating its GitHub-owner directory layout.
+    No remote source, system-font fallback or maintainer font-path override is used
+    by the two renders. Different role bindings expose shared-cache contamination.
+    Quarto itself opens an exclusive project database, so its front ends run in order;
+    the resulting XeLaTeX jobs then run together against their separate snapshots.
+    """
+    project = work_dir / "font-integration" / "project_with spaces 中文"
+    logs = work_dir / "font-integration" / "logs"
+    extension = install(source, project, logs)
+    namespaced = project / "_extensions/SeraphinaGlacia/zufe-thesis"
+    if extension != namespaced:
+        namespaced.parent.mkdir(parents=True, exist_ok=True)
+        extension.rename(namespaced)
+    extension = namespaced
+    output = run([sys.executable, str(extension / "font_lock.py"), "check",
+                  "--report", ".quarto/bootstrap-fonts.json"], project, logs / "bootstrap-fonts.log")
+    resolved = json.loads(output)
+    font_dir = extension / "zufe-quarto-assets/fonts"
+    font_dir.mkdir(exist_ok=True)
+    for row in resolved["fonts"].values():
+        source_font = Path(row["path"])
+        shutil.copy2(source_font, font_dir / source_font.name)
+    profile = json.loads((extension / "fonts.lock.json").read_text())
+    jobs = []
+    for name, marker, face in (("first", "并行正文甲", "SimSun"), ("second", "并行正文乙", "SimHei")):
+        lock = json.loads(json.dumps(profile))
+        if name == "second":
+            lock["roles"]["songti"], lock["roles"]["heiti"] = lock["roles"]["heiti"], lock["roles"]["songti"]
+        (project / f"{name}.lock.json").write_text(json.dumps(lock), encoding="utf-8")
+        metadata = case_metadata(RenderCase(name, "bachelor", report_style=1, toc=False))
+        metadata.pop("bibliography")
+        metadata["zufe-thesis"]["font-lock"] = f"{name}.lock.json"
+        paper = project / f"{name}.qmd"
+        paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
+                         + f"---\n\n# 独立缓存验证\n\n{marker}，两份文档必须各自保留指定字体。\n", encoding="utf-8")
+        jobs.append((name, paper, marker, face, paper.read_bytes()))
+    (project / "_quarto.yml").write_text("project:\n  type: default\n  render: [first.qmd, second.qmd]\n", encoding="utf-8")
+    local_only = {"ZUFE_FONT_DIR": None, "ZUFE_FONT_LOCK": None, "ZUFE_FONT_REPORT": None,
+                  "ZUFE_FONT_NO_SYSTEM": "1"}
+    for name, paper, _, _, _ in jobs:
+        run(["quarto", "render", paper.name, "--to", FORMAT], project, logs / f"{name}.log", env=local_only)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(run, ["xelatex", "-interaction=nonstopmode", "-halt-on-error",
+                                         "-no-mktex=tfm", paper.with_suffix(".tex").name], project,
+                                   logs / f"{name}-snapshot-recompile.log")
+                   for name, paper, _, _, _ in jobs]
+        for future in futures:
+            future.result()
+    artifacts = work_dir / "artifacts"
+    artifacts.mkdir(exist_ok=True)
+    results, snapshots = {}, set()
+    for name, paper, marker, face, original in jobs:
+        require(paper.read_bytes() == original, f"Concurrent rendering rewrote {paper.name}")
+        pdf = paper.with_suffix(".pdf")
+        roles = inspect_font_roles(pdf, [FontExpectation("body", marker, face)])
+        tex = paper.with_suffix(".tex").read_text()
+        snapshot = font_snapshot_path(tex, project)
+        require(snapshot not in snapshots, "Concurrent documents share a mutable font snapshot")
+        snapshots.add(snapshot)
+        report = json.loads(snapshot.with_name("fonts.used.json").read_text())
+        selected = report["fonts"][report["roles"]["songti"]]
+        require(selected["postscript_name"] == face, "Snapshot report no longer describes its document")
+        require(all(row["source"] == "fonts-directory" and Path(row["path"]).is_relative_to(font_dir)
+                    for row in report["fonts"].values()), "Installed render depended on fonts outside its extension")
+        shutil.copy2(pdf, artifacts / f"font-integration-{name}.pdf")
+        results[name] = {"font_roles": roles, "snapshot": str(snapshot.relative_to(project)),
+                         "font_report": str(snapshot.with_name("fonts.used.json").relative_to(project))}
+    shapes = (REPOSITORY / "tests/fixtures/font-shapes.tex").read_text()
+    expectations = [
+        FontExpectation("mono-slanted", "Slanted ABC abc", "LMMonoSlant10-Regular"),
+        FontExpectation("mono-small-caps", "Small caps ABC abc", "LMMonoCaps10-Regular"),
+        FontExpectation("mono-small-caps-slanted", "Small caps slanted ABC abc", "LMMonoCaps10-Oblique"),
+        FontExpectation("sans-slanted", "Sans slanted ABC abc", "LMSans12-Oblique"),
+        FontExpectation("sans-small-caps", "Sans small caps ABC abc", "LMRomanCaps10-Regular"),
+    ]
+    for label, bindings in (("native", ""), ("locked", r"\input{" + resolved["tex"] + "}")):
+        paper = project / f"font-shapes-{label}.tex"
+        paper.write_text(shapes.replace("FONT_BINDINGS", bindings))
+        run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", "-no-mktex=tfm", paper.name],
+            project, logs / f"font-shapes-{label}.log")
+        pdf = paper.with_suffix(".pdf")
+        results[f"shapes-{label}"] = inspect_font_roles(pdf, expectations)
+        shutil.copy2(pdf, artifacts / pdf.name)
+    (artifacts / "font-integration.json").write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n")
+    print("PASS installed owner paths / local fonts / concurrent TeX snapshots / native Latin shapes", flush=True)
 
 
 def native_layout_checks(source: str, work_dir: Path, *, document_figure_position: str | None = None) -> None:
@@ -736,6 +1012,7 @@ def negative_checks(source: str, work_dir: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--self-test", action="store_true", help="Test runner safety without TeX or private fonts")
     parser.add_argument("--case", action="append", choices=[case.name for case in CASES])
     parser.add_argument("--work-dir", type=Path, default=REPOSITORY / ".work" / "verification")
     parser.add_argument("--source", help="Install this Quarto archive or remote tag instead of packaging the checkout")
@@ -744,12 +1021,24 @@ def main() -> int:
     parser.add_argument("--skip-extra", action="store_true")
     parser.add_argument("--native-layout-only", action="store_true", help="Run only native heading, float and image regressions")
     parser.add_argument("--code-styles-only", action="store_true", help="Run only ordinary code and native listings regressions")
+    parser.add_argument("--font-integration-only", action="store_true", help="Run installed owner paths and concurrent font renders")
     args = parser.parse_args()
+    if args.self_test:
+        spec = importlib.util.spec_from_file_location("verify_contracts", REPOSITORY / "tests/test-verify.py")
+        contracts = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(contracts)
+        suite = unittest.defaultTestLoader.loadTestsFromModule(contracts)
+        require(suite.countTestCases() > 0, "Runner contract tests were not discovered")
+        return 0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1
     # Installed fixtures receive private fonts explicitly; the archive never carries them.
     os.environ.setdefault("ZUFE_FONT_DIR", str(REPOSITORY / "_extensions/zufe-thesis/zufe-quarto-assets/fonts"))
-    focused = args.native_layout_only or args.code_styles_only
+    # 测试会切换到多个临时工程；环境路径保持调用者最初指定的含义。
+    for variable in ("ZUFE_FONT_DIR", "ZUFE_FONT_LOCK"):
+        if value := os.environ.get(variable):
+            os.environ[variable] = str(Path(value).expanduser().resolve())
+    focused = args.native_layout_only or args.code_styles_only or args.font_integration_only
     if focused and (args.case or args.skip_matrix or args.skip_lifecycle or args.skip_extra
-                    or (args.native_layout_only and args.code_styles_only)):
+                    or sum((args.native_layout_only, args.code_styles_only, args.font_integration_only)) > 1):
         parser.error("A focused regression flag cannot be combined with case, skip or other focused options")
     work_dir = args.work_dir.resolve()
     if work_dir.exists():
@@ -770,11 +1059,13 @@ def main() -> int:
         summary["quarto"] = run(["quarto", "--version"], REPOSITORY, work_dir / "quarto-version.log").strip()
         for case in selected:
             summary["cases"].append(render_case(case, source, work_dir))
-        if not args.skip_extra and not args.code_styles_only:
+        if not args.skip_extra and not args.code_styles_only and not args.font_integration_only:
             for figure_position in (None, "b"):
                 native_layout_checks(source, work_dir, document_figure_position=figure_position)
-        if not args.skip_extra and not args.native_layout_only:
+        if not args.skip_extra and not args.native_layout_only and not args.font_integration_only:
             code_style_checks(source, work_dir)
+        if args.font_integration_only or (not args.skip_extra and not focused):
+            font_integration_checks(source, work_dir)
         if not args.skip_extra and not focused:
             extra = RenderCase("bachelor-no-provenance-or-subtitle", "bachelor")
             summary["cases"].append(render_case(extra, source, work_dir,
@@ -795,6 +1086,10 @@ def main() -> int:
         summary["status"] = "passed"
         print(f"All requested checks passed. Artifacts: {summary_path.parent}", flush=True)
         return 0
+    except (KeyboardInterrupt, SystemExit) as error:
+        summary["status"] = "cancelled"
+        summary["error"] = f"Interrupted: {error}"
+        raise
     except (AssertionError, OSError, subprocess.TimeoutExpired) as error:
         summary["status"] = "failed"
         summary["error"] = str(error)
@@ -810,4 +1105,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    with command_signals():
+        raise SystemExit(main())

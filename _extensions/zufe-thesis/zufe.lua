@@ -71,12 +71,16 @@ local function configure(meta)
   for _, key in ipairs({"mainfont", "sansfont", "monofont", "CJKmainfont", "CJKsansfont", "CJKmonofont", "fontfamily"}) do
     if meta[key] then fail(key .. " conflicts with font-lock; edit the lock explicitly") end
   end
+  local function supported_python(command)
+    return pcall(pandoc.pipe, command, {"-c", "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)"}, "")
+  end
   local executable = os.getenv("ZUFE_FONT_PYTHON")
-  if not executable then
+  if executable then
+    if not supported_python(executable) then fail("ZUFE_FONT_PYTHON must run Python 3.10+") end
+  else
     local candidates = pandoc.system.os == "mingw32" and {"py", "python", "python3"} or {"python3", "python"}
     for _, candidate in ipairs(candidates) do
-      local ok, version = pcall(pandoc.pipe, candidate, {"-c", "import sys; assert sys.version_info >= (3,10); print('ok')"}, "")
-      if ok and version:match("ok") then executable = candidate; break end
+      if supported_python(candidate) then executable = candidate; break end
     end
   end
   if not executable then fail("font-lock requires Python 3.10+ (or ZUFE_FONT_PYTHON)") end

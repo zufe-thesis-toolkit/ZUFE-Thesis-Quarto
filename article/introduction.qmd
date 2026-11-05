@@ -6,7 +6,7 @@
 
 本示例将封面信息集中在入口文件，将正文拆为多个章节文件。共同作者可以分别编辑不同章节，再通过 Git 合并改动。[^collaboration]
 
-[^collaboration]: 示例工程不要求安装 Python、R 或 Jupyter；附录中的代码只用于展示，不会执行。
+[^collaboration]: 附录中的代码只用于展示，不会执行。渲染所需的 Python 仅用于字体加载，无需安装 R、Jupyter 或额外 Python 包。
 
 ## 文档结构
 

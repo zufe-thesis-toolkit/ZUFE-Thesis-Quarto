@@ -1,7 +1,7 @@
 # package                      scope     resources (comma-separated)
 # The macOS helper probes actual files and installs only missing required packages.
 # system: installed with BasicTeX/Homebrew, never through user-mode tlmgr.
-# optional: only needed by selected font fallbacks or extra Quarto features.
+# optional: only needed by extra Quarto features.
 xetex                          system    -
 latex-bin                      system    -
 biber                          system    -
@@ -9,8 +9,7 @@ ctex                           required  ctexbook.cls,ctexart.cls
 zhnumber                       required  zhnumber.sty
 xecjk                          required  xeCJK.sty
 fontspec                       required  fontspec.sty
-fandol                         optional  FandolSong-Regular.otf
-tex-gyre                       optional  texgyretermes-regular.otf
+lm                             required  lmsans10-regular.otf,lmmono10-regular.otf,lmmonocaps10-regular.otf
 geometry                       required  geometry.sty
 titlesec                       required  titlesec.sty,titletoc.sty
 setspace                       required  setspace.sty

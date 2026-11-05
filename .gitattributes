@@ -10,5 +10,14 @@ _extensions/zufe-thesis/zufe-quarto-assets/** -whitespace
 scripts/** -linguist-detectable
 tests/** -linguist-detectable
 
-# Local font copies never belong in a source release.
-_extensions/**/zufe-quarto-assets/fonts export-ignore
+# Private fonts and their source records never belong in source releases.
+**/zufe-quarto-assets/fonts export-ignore
+*.[Tt][Tt][Ff] export-ignore
+*.[Oo][Tt][Ff] export-ignore
+*.[Tt][Tt][Cc] export-ignore
+*.[Oo][Tt][Cc] export-ignore
+*.[Ww][Oo][Ff][Ff] export-ignore
+*.[Ww][Oo][Ff][Ff]2 export-ignore
+*.[Dd][Ff][Oo][Nn][Tt] export-ignore
+*.[Pp][Ff][Aa] export-ignore
+*.[Pp][Ff][Bb] export-ignore

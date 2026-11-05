@@ -112,6 +112,22 @@
     "lmmonolt10-boldoblique": {
       "postscript_name": "LMMonoLt10-BoldOblique",
       "file": "lmmonolt10-boldoblique.otf"
+    },
+    "lmmonoslant10-regular": {
+      "postscript_name": "LMMonoSlant10-Regular",
+      "file": "lmmonoslant10-regular.otf"
+    },
+    "lmmonocaps10-regular": {
+      "postscript_name": "LMMonoCaps10-Regular",
+      "file": "lmmonocaps10-regular.otf"
+    },
+    "lmmonocaps10-oblique": {
+      "postscript_name": "LMMonoCaps10-Oblique",
+      "file": "lmmonocaps10-oblique.otf"
+    },
+    "lmromancaps10-regular": {
+      "postscript_name": "LMRomanCaps10-Regular",
+      "file": "lmromancaps10-regular.otf"
     }
   },
   "roles": {
@@ -172,7 +188,31 @@
           "font": "lmsans17-oblique"
         }
       ],
-      "bold_italic": "lmsans10-boldoblique"
+      "bold_italic": "lmsans10-boldoblique",
+      "slanted": [
+        {
+          "range": "-8.5",
+          "font": "lmsans8-oblique"
+        },
+        {
+          "range": "8.5-9.5",
+          "font": "lmsans9-oblique"
+        },
+        {
+          "range": "9.5-11",
+          "font": "lmsans10-oblique"
+        },
+        {
+          "range": "11-15.5",
+          "font": "lmsans12-oblique"
+        },
+        {
+          "range": "15.5-",
+          "font": "lmsans17-oblique"
+        }
+      ],
+      "bold_slanted": "lmsans10-boldoblique",
+      "small_caps": "lmromancaps10-regular"
     },
     "latin-mono": {
       "regular": [
@@ -195,7 +235,11 @@
       ],
       "bold": "lmmonolt10-bold",
       "italic": "lmmono10-italic",
-      "bold_italic": "lmmonolt10-boldoblique"
+      "bold_italic": "lmmonolt10-boldoblique",
+      "slanted": "lmmonoslant10-regular",
+      "bold_slanted": "lmmonolt10-boldoblique",
+      "small_caps": "lmmonocaps10-regular",
+      "small_caps_slanted": "lmmonocaps10-oblique"
     }
   }
 }

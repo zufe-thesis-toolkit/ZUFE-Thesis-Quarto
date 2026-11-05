@@ -2,7 +2,7 @@
 
 ## 一、选择规则
 
-渲染自动读取扩展内的 `fonts.lock.json`，无需另外开启。默认字体目录为 `_extensions/zufe-thesis/zufe-quarto-assets/fonts/`，下文简称 `fonts/`。
+渲染自动读取扩展内的 `fonts.lock.json`，无需另外开启。默认字体目录为 `_extensions/zufe-thesis/zufe-quarto-assets/fonts/`，下文简称 `fonts/`。使用 GitHub 简写安装时，扩展目录为 `_extensions/SeraphinaGlacia/zufe-thesis/`，本页命令和目录应相应增加用户名这一层。
 
 1. 先查扩展资源目录 `fonts/` 内的 TTF、OTF、TTC 文件（含子目录）。
 2. 对目录中缺少的字体，查询系统字体与 TeX 字体树；macOS 也检查已安装 Office 的字体目录。
@@ -20,15 +20,15 @@
 
 | 模板角色 | 指定字族／字形 | 常见文件名 |
 | --- | --- | --- |
-| 中文正文、宋体命令、封面信息、目录条目 | SimSun | `simsun.ttc` |
-| 论文题目、声明标题、摘要标题、章节标题、黑体命令 | SimHei | `simhei.ttf` |
-| 副标题、中文摘要内容、楷体命令 | KaiTi | `kaiti.ttf` |
+| 中文正文、宋体命令、本科封面信息、目录条目 | SimSun | `simsun.ttc` |
+| 本科题目、硕博中文扉页题目、声明／摘要／章节标题、黑体命令 | SimHei | `simhei.ttf` |
+| 本科副标题、硕博封面题目与字段值、中文摘要、楷体命令 | KaiTi | `kaiti.ttf` |
 | 仿宋命令、中文等宽字体 | FangSong | `fangsong.ttf` |
-| 隶书命令 | LiSu | `simli.ttf` |
+| 硕博封面的学位论文类别、隶书命令 | LiSu | `simli.ttf` |
 | 英文与数字 | Times New Roman 的常规、粗体、斜体、粗斜体 | `times.ttf`、`timesbd.ttf`、`timesi.ttf`、`timesbi.ttf` |
-| 无衬线与代码中的西文字体 | Latin Modern Sans / Mono | 清单列出的 `lmsans*.otf`、`lmmono*.otf`，通常由 TeX Live 提供 |
+| 无衬线与代码中的西文字体 | Latin Modern Sans / Mono | 清单列出的 `lmsans*.otf`、`lmmono*.otf`、`lmromancaps*.otf`，由 TeX Live 的 `lm` 包提供 |
 
-中文合成粗体、斜体沿用模板的 `AutoFakeBold`、`AutoFakeSlant`；Latin Modern 的字号分段和字形沿用 LaTeX 默认定义，不额外合成西文粗体。
+中文合成粗体、斜体沿用模板的 `AutoFakeBold`、`AutoFakeSlant`；Latin Modern 的字号分段和字形沿用 LaTeX 默认定义，不额外合成西文粗体。原生倾斜体和小型大写也使用对应的 Latin Modern 字形。
 
 数学字体仍由模板原有的 TeX 数学配置提供，用户插入的 PDF、图片也可能自带字体。
 
@@ -43,7 +43,9 @@
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
-需要 Python 3.10+，没有额外 Python 包依赖。生成的 `.quarto/fonts.used.json` 记录每个字体的实际名称、源文件、TTC 字形序号和目录／系统来源；`.quarto/zufe-fonts/` 是加载器的临时构建副本。Quarto 还会按原有资源复制机制生成 `zufe-quarto-assets/`；这两处都可清理。子目录入口的报告位于该入口旁的 `.quarto/`，字体目录始终相对于扩展自身定位，不受入口 QMD 位置影响。
+需要 Python 3.10+，没有额外 Python 包依赖。每次准备会在 `.quarto/zufe-fonts/run-*/` 生成独立字体副本、`fonts.tex` 和 `fonts.used.json`，记录实际字形、源文件、TTC 序号与来源。后续准备不会改写此前的副本；`.quarto/fonts.used.json` 兼容保留为最近一次准备结果。Quarto 还会按原有资源复制机制生成 `zufe-quarto-assets/`；这两处都可清理。子目录入口的报告位于该入口旁的 `.quarto/`，字体目录始终相对于扩展自身定位，不受入口 QMD 位置影响。
+
+生成目录自带 Git 忽略规则，扩展资源目录也忽略其下 `fonts/`；请保留这些规则，不要强制提交私有字体。
 
 只检查字体可执行：
 
@@ -57,7 +59,9 @@ python3 _extensions/zufe-thesis/font_lock.py check
 python3 _extensions/zufe-thesis/font_lock.py audit --pdf _output/index.pdf
 ```
 
-报告分别列出清单字体、TeX 数学字体与额外字体；额外字体需要人工确认，不会被当作已匹配。PDF 未嵌入字体时检查失败。
+同一项目内的 Quarto 渲染应依次执行；其项目数据库不支持并行启动多个 `quarto render`。生成多篇文档后，使用各自生成 TeX 中 `\zufeLockedFonts` 所指目录里的报告，通过 `--report 路径/fonts.used.json` 审计；默认报告只对应最后一次准备。自定义报告须为 `.json`，不能覆盖其他工具的文件。
+
+报告核对整份 PDF 的字体名称与嵌入状态，不证明每个段落的字体角色正确。报告分别列出清单字体、TeX 数学字体与额外字体；额外字体需要人工确认，不会被当作已匹配。PDF 未嵌入字体时检查失败。
 
 若需自定义目录或清单，可在入口 QMD 的 YAML 中填写：
 
@@ -69,7 +73,7 @@ zufe-thesis:
 
 显式相对路径按入口 QMD 所在目录解析，也可使用绝对路径。批量测试可通过 `ZUFE_FONT_DIR` 指定统一目录，通过 `ZUFE_FONT_PYTHON` 指定 Python。它们优先于 YAML 设置。
 
-清单仅保留三类字段：`schema_version: 2`、`fonts`（内部字形名与文件提示）和 `roles`（中文角色、英文各字形及必要字号分段）。
+清单仅保留三类字段：`schema_version: 2`、`fonts`（内部字形名与文件提示）和 `roles`（中文角色、英文各字形及必要字号分段）。字体 ID 不能仅大小写不同，也不能使用 Windows 保留文件名。
 
 > [!WARNING]
 > 保证范围：指定字族一致，不承诺不同字体版本、TeX 环境下逐像素一致。字体名核验通过后仍需检查封面、声明、摘要、目录、章节和正文的实际表现。

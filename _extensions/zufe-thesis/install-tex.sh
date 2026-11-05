@@ -6,7 +6,7 @@ set -euo pipefail
 usage() {
     cat <<'USAGE'
 用法：bash install-tex.sh [--check | --dry-run] [--tex-bin DIR]
-  默认          补装缺失的必要宏包到用户 TEXMF，再试编译中文与参考文献
+  默认          补装缺失的必要宏包到用户 TEXMF，按扩展字体清单试编译中文与参考文献
   --check       检查实际资源并试编译；不安装、不联网
   --dry-run     只显示环境、缺项及拟执行的命令
   --tex-bin DIR 指定系统 TeX 的 bin 目录（默认 /Library/TeX/texbin）
@@ -14,7 +14,8 @@ usage() {
 
 本脚本按 macOS 工作流维护：Quarto + BasicTeX/MacTeX + Homebrew Biber。
 宏包由 tlmgr --usermode 管理，默认目录为 ~/Library/texmf；尊重 TEXMFHOME。
-基础软件需先安装；脚本不使用 sudo、不升级已有软件、不切换镜像。
+基础软件与有权使用的字体需先准备；脚本不使用 sudo、不升级已有软件、不下载字体。
+字体遵循扩展的 fonts.lock.json；支持 ZUFE_FONT_DIR、ZUFE_FONT_LOCK、ZUFE_FONT_PYTHON。
 试编译每条命令限时 120 秒；可用 ZUFE_TEX_PROBE_TIMEOUT 设置正整数秒数。
 USAGE
 }
@@ -53,6 +54,18 @@ if [ "$explicit_bin" = false ]; then
 fi
 quarto=$(command -v quarto) || fail '找不到 Quarto；请先运行 brew install --cask quarto。'
 "$quarto" --version >/dev/null 2>&1 || fail 'Quarto 无法运行。'
+font_python=${ZUFE_FONT_PYTHON:-}
+if [ -z "$font_python" ]; then
+    for candidate in python3 python; do
+        if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+            font_python=$(command -v "$candidate"); break
+        fi
+    done
+fi
+[ -n "$font_python" ] && "$font_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1 || fail '字体加载需要 Python 3.10+；请先运行 brew install python，或设置 ZUFE_FONT_PYTHON。'
+# 切换到探针目录后，解释器和用户提供的相对路径仍指向原位置。
+font_python=$(command -v "$font_python") || fail '找不到指定的字体 Python。'
+case "$font_python" in /*) ;; *) font_python="$PWD/$font_python" ;; esac
 brew=$(command -v brew) || fail '找不到 Homebrew；请先安装 Homebrew，再运行 brew install biber。'
 biber_prefix=$(HOMEBREW_NO_AUTO_UPDATE=1 "$brew" --prefix biber) || fail '无法定位 Homebrew Biber；请先运行 brew install biber。'
 biber="$biber_prefix/bin/biber"
@@ -92,6 +105,12 @@ export TEXMFHOME="$texmf_home"
 printf '系统 TeX：%s\n用户宏包目录：%s\nHomebrew Biber：%s\n' "$tex_root" "$texmf_home" "$biber"
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+font_loader="$script_dir/font_lock.py"
+[ -r "$font_loader" ] || fail "缺少字体加载器：$font_loader"
+font_manifest=${ZUFE_FONT_LOCK:-$script_dir/fonts.lock.json}
+font_directory=${ZUFE_FONT_DIR:-$script_dir/zufe-quarto-assets/fonts}
+case "$font_manifest" in /*) ;; *) font_manifest="$PWD/$font_manifest" ;; esac
+case "$font_directory" in /*) ;; *) font_directory="$PWD/$font_directory" ;; esac
 manifest="$script_dir/tex-packages.txt"
 [ -r "$manifest" ] || fail "缺少宏包清单：$manifest"
 packages=(); scopes=(); resources=()
@@ -128,7 +147,7 @@ read_missing() {
 read_missing
 printf '必要宏包缺失：%s 项。\n' "${#missing[@]}"
 [ "${#missing[@]}" -eq 0 ] || printf '需要补装：%s\n' "${missing[*]}"
-[ "${#optional[@]}" -eq 0 ] || printf '可选回退/兼容项未安装：%s（不阻止基础检查；启用对应功能时需补齐）。\n' "${optional[*]}"
+[ "${#optional[@]}" -eq 0 ] || printf '可选功能依赖未安装：%s（不阻止基础检查；启用对应功能时需补齐）。\n' "${optional[*]}"
 format_file=$("$tex_bin/kpsewhich" -engine=xetex -format=fmt xelatex.fmt) || format_file=
 manager=("$tex_bin/tlmgr" --usermode --usertree "$texmf_home")
 # 初始化需读取系统数据库；--usermode 会先读取尚未存在的用户数据库。
@@ -142,7 +161,7 @@ if [ "$mode" = dry-run ]; then
     if [ ! -f "$format_file" ] || [ "${#missing[@]}" -gt 0 ]; then
         print_command "$tex_bin/fmtutil-user" --byfmt xelatex
     fi
-    printf '随后将在临时目录试编译中文、公式及参考文献；本次未执行。\n'
+    printf '随后将在临时目录按扩展字体清单试编译中文、公式及参考文献；本次未执行。\n'
     exit 0
 fi
 installed_packages=false
@@ -176,12 +195,14 @@ cat > "$probe_dir/probe.bib" <<'BIB'
 @book{zufeprobe, author={Knuth, Donald E.}, title={The TeXbook}, year={1984}, publisher={Addison-Wesley}}
 BIB
 cat > "$probe_dir/probe.tex" <<'TEX'
-\documentclass[UTF8]{ctexart}
+\documentclass[UTF8,fontset=none]{ctexart}
+\input{probe-fonts.tex}
 \usepackage{amsmath}
 \usepackage[backend=biber,style=gb7714-2015]{biblatex}
 \addbibresource{probe.bib}
 \begin{document}
-中文排版环境检查。公式 $E=mc^2$。文献引用\cite{zufeprobe}。
+{\songti 中文正文检查。}{\heiti 标题黑体检查。}{\kaishu 摘要楷体检查。}
+{\fangsong 仿宋检查。}{\lishu 隶书检查。}公式 $E=mc^2$。文献引用\cite{zufeprobe}。
 \printbibliography
 \end{document}
 TEX
@@ -250,12 +271,21 @@ PERL
 probe_latex() {
     probe_command "$1" "$tex_bin/xelatex" -shell-restricted -no-mktex=fmt -no-mktex=tfm -interaction=nonstopmode -halt-on-error probe.tex
 }
-if ! (cd "$probe_dir" && probe_latex xelatex-1 && probe_command biber "$biber" probe && probe_latex xelatex-2 && probe_latex xelatex-3) 2>&1 | tee "$probe_dir/check.log"; then
-    fail '试编译失败；请查看日志中的缺失资源或 BibLaTeX/Biber 兼容性信息。不会自动升级已有软件。'
+probe_fonts() {
+    probe_command fonts "$font_python" -c '
+from pathlib import Path
+import os, runpy, sys
+loader = runpy.run_path(sys.argv[1])
+report = loader["prepare"](Path(sys.argv[2]), Path(".quarto/fonts.used.json"), Path(sys.argv[3]), system=os.environ.get("ZUFE_FONT_NO_SYSTEM") != "1")
+Path("probe-fonts.tex").write_text("\\input{" + report["tex"] + "}\n", encoding="utf-8")
+' "$font_loader" "$font_manifest" "$font_directory"
+}
+if ! (cd "$probe_dir" && probe_fonts && probe_latex xelatex-1 && probe_command biber "$biber" probe && probe_latex xelatex-2 && probe_latex xelatex-3) 2>&1 | tee "$probe_dir/check.log"; then
+    fail '试编译失败；请查看日志中的缺失字体、宏包或 BibLaTeX/Biber 兼容性信息。不会自动升级已有软件。'
 fi
 [ -s "$probe_dir/probe.pdf" ] && [ -s "$probe_dir/probe.bbl" ] || fail '试编译未生成完整 PDF 与文献结果。'
 grep -Fq '\entry{zufeprobe}' "$probe_dir/probe.bbl" || fail '试编译的参考文献条目未生成。'
 if grep -Eq 'Missing character:|Citation .*undefined|Reference .*undefined|There were undefined references|Please.*rerun Biber|Please.*run Biber' "$probe_dir/probe.log"; then
     fail '试编译仍有缺字或未解析引用；请查看 probe.log。'
 fi
-printf '基础检查通过：当前组合可以排版中文、公式和参考文献。\n请在论文根目录运行 quarto render index.qmd --to zufe-thesis-pdf 验证整篇论文。\n'
+printf '基础检查通过：已使用扩展指定字体试排中文、公式和参考文献。\n请在论文根目录运行 quarto render index.qmd --to zufe-thesis-pdf 验证整篇论文。\n'

@@ -15,6 +15,8 @@ export TMPDIR="$work/probes"
 mkdir -p "$(dirname "$installer")" "$tex_bin" "$commands" "$brew_prefix/bin" "$ZUFE_TEST_STATE" "$TMPDIR"
 export ZUFE_TEST_ALLOWED_ROOT=$(cd "$work" && pwd -P)
 cp "$repository/_extensions/zufe-thesis/install-tex.sh" "$installer"
+: > "$(dirname "$installer")/font_lock.py"
+: > "$(dirname "$installer")/fonts.lock.json"
 cat > "$(dirname "$installer")/tex-packages.txt" <<'MANIFEST'
 # The system inventory deliberately does not own these user resources.
 xetex system -
@@ -52,6 +54,19 @@ if [ "${ZUFE_TEST_PROBE_FAULT:-}" = "$name-hang" ]; then
     wait
 fi
 case "$name" in
+    font-python)
+        [ "${1:-}" = -c ] || forbidden "$@"
+        if [ "$2" = 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' ]; then
+            [ "${ZUFE_TEST_PROBE_FAULT:-}" != python-old ] || exit 1
+            exit 0
+        fi
+        [ "$#" = 5 ] && [ -f "$3" ] || forbidden "$@"
+        case "$4:$5" in /*:/*) ;; *) forbidden 'font paths not absolute' ;; esac
+        [ "${ZUFE_TEST_PROBE_FAULT:-}" != missing-font ] || { printf 'Missing required fonts: SimHei\n' >&2; exit 1; }
+        mkdir -p .quarto/zufe-fonts/run-mock
+        printf '%% mock bindings\n' > .quarto/zufe-fonts/run-mock/fonts.tex
+        printf '\\input{.quarto/zufe-fonts/run-mock/fonts.tex}\n' > probe-fonts.tex
+        ;;
     uname)
         case "${1:-}" in -m) printf 'arm64\n' ;; *) printf 'Darwin\n' ;; esac ;;
     quarto) forbidden "$@" ;;
@@ -128,7 +143,9 @@ case "$name" in
         : > "$TEXMFHOME/web2c/xetex/xelatex.fmt"
         ;;
     xelatex)
-        [ -f probe.tex ] || forbidden "$@"
+        [ -f probe.tex ] && [ -f probe-fonts.tex ] || forbidden "$@"
+        grep -Fq '\documentclass[UTF8,fontset=none]{ctexart}' probe.tex || forbidden 'automatic CTeX font selection'
+        grep -Fq '\input{probe-fonts.tex}' probe.tex || forbidden 'font bindings not used'
         case " $* " in *' -shell-restricted '*) ;; *) forbidden "$@" ;; esac
         case " $* " in *' -no-shell-escape '*|*' -shell-escape '*) forbidden "$@" ;; esac
         case " $* " in *' -no-mktex=fmt '*) ;; *) forbidden "$@" ;; esac
@@ -160,7 +177,7 @@ esac
 MOCK
 chmod +x "$work/mock-tool"
 for tool in tlmgr xelatex kpsewhich fmtutil-user; do cp "$work/mock-tool" "$tex_bin/$tool"; done
-for tool in uname quarto brew sudo curl wget fmtutil-sys; do cp "$work/mock-tool" "$commands/$tool"; done
+for tool in uname quarto brew sudo curl wget fmtutil-sys font-python; do cp "$work/mock-tool" "$commands/$tool"; done
 cp "$work/mock-tool" "$brew_prefix/bin/biber"
 ln -s "$brew_prefix/bin/biber" "$commands/biber"
 base_path="$commands:/usr/bin:/bin"
@@ -178,7 +195,8 @@ reset_state() {
     : > "$ZUFE_TEST_STATE/forbidden"
     export ZUFE_TEST_INIT_FAIL=0 ZUFE_TEST_INSTALL_FAIL=0 ZUFE_TEST_INSTALL_NO_EFFECT=0
     export ZUFE_TEST_FORMAT_FAIL=0 ZUFE_TEST_PROBE_FAULT=
-    unset ZUFE_TEX_PROBE_TIMEOUT
+    unset ZUFE_TEX_PROBE_TIMEOUT ZUFE_FONT_DIR ZUFE_FONT_LOCK ZUFE_FONT_NO_SYSTEM
+    export ZUFE_FONT_PYTHON="$commands/font-python"
     test_path=$base_path
 }
 
@@ -209,6 +227,31 @@ no_mutation
 grep -q '^biber probe$' "$ZUFE_TEST_STATE/calls"
 [ "$(grep -c '^xelatex .*probe.tex' "$ZUFE_TEST_STATE/calls")" = 3 ]
 pass 'system TeX + user resources + Homebrew Biber passes an actual local probe'
+
+reset_state
+export ZUFE_TEST_PROBE_FAULT=missing-font
+expect_status 1 --tex-bin "$tex_bin" --check
+no_mutation
+grep -q 'Missing required fonts: SimHei' "$work/output"
+! grep -q '^xelatex .*probe.tex' "$ZUFE_TEST_STATE/calls"
+pass 'missing thesis fonts stop before TeX rather than passing an unrelated CTeX font probe'
+
+reset_state
+export ZUFE_TEST_PROBE_FAULT=python-old
+expect_status 1 --tex-bin "$tex_bin" --check
+no_mutation
+grep -q 'Python 3.10+' "$work/output"
+export ZUFE_TEST_PROBE_FAULT= ZUFE_FONT_PYTHON="$work/no-python"
+expect_status 1 --tex-bin "$tex_bin"
+no_mutation
+pass 'missing or unsupported font Python fails before package installation'
+
+reset_state
+export ZUFE_FONT_DIR='relative fonts' ZUFE_FONT_LOCK='relative fonts.lock.json'
+expect_status 0 --tex-bin "$tex_bin" --check
+no_mutation
+grep -Fq "$PWD/relative fonts.lock.json $PWD/relative fonts" "$ZUFE_TEST_STATE/calls"
+pass 'custom relative font paths keep their caller-directory meaning inside the temporary probe'
 
 reset_state
 expect_status 0 --tex-bin "$tex_bin"

@@ -90,6 +90,8 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 
 随后设置 `format: zufe-thesis-pdf`。
 
+以下脚本路径按 Release ZIP 安装编写。使用 GitHub 简写命令安装时，扩展位于 `_extensions/SeraphinaGlacia/zufe-thesis/`，脚本和字体目录都需使用这个路径。
+
 > [!TIP]
 > 需要固定扩展版本以复现论文时，可以保存该 Release 的 ZIP，并改用本地路径安装。
 
@@ -101,7 +103,7 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 bash _extensions/zufe-thesis/install-tex.sh
 ```
 
-脚本按实际可找到的文件检查宏包，只把缺失的必要宏包补装到用户 `TEXMFHOME`（通常为 `~/Library/texmf`），再试编译中文、公式和参考文献，可重复运行。
+脚本按实际可找到的文件检查宏包，只把缺失的必要宏包补装到用户 `TEXMFHOME`（通常为 `~/Library/texmf`），再按扩展的字体清单试编译中文、公式和参考文献，可重复运行。缺少字体会明确报错；脚本不下载字体。
 
 > [!TIP]
 > 可选依赖仅做提示；加 `--check` 可检查并试编译而不安装。脚本用法见[常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md#macos-环境检查与宏包补装)。

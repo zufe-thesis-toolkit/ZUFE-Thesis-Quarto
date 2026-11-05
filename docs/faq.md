@@ -14,7 +14,7 @@
 
 ## macOS 环境检查与宏包补装
 
-`install-tex.sh` 面向系统 BasicTeX/MacTeX + 用户宏包目录 + Homebrew Biber。在论文项目根目录运行：
+`install-tex.sh` 面向系统 BasicTeX/MacTeX + 用户宏包目录 + Homebrew Biber。以下路径对应 Release ZIP 安装；GitHub 简写安装需改为 `_extensions/SeraphinaGlacia/zufe-thesis/`。在论文项目根目录运行：
 
 ```bash
 bash _extensions/zufe-thesis/install-tex.sh           # 补齐必要宏包并试编译
@@ -22,9 +22,9 @@ bash _extensions/zufe-thesis/install-tex.sh --check   # 只检查、试编译，
 bash _extensions/zufe-thesis/install-tex.sh --dry-run # 只列出缺项和拟执行命令
 ```
 
-脚本通过 `kpsewhich` 检查实际资源，以 `tlmgr --usermode` 补装到 `TEXMFHOME`（通常为 `~/Library/texmf`），必要时生成用户 XeLaTeX 格式，再试编译中文、公式和文献。宏包供同一用户的项目共用，不装进论文目录；可选依赖只提示。
+脚本通过 `kpsewhich` 检查实际资源，以 `tlmgr --usermode` 补装到 `TEXMFHOME`（通常为 `~/Library/texmf`），必要时生成用户 XeLaTeX 格式，再使用扩展的字体清单试编译中文、公式和文献。缺少字体时停止并列出缺项，不使用 CTeX 自动选字替代。宏包供同一用户的项目共用，不装进论文目录；可选依赖只提示。
 
-脚本不安装或升级 Quarto、TeX 发行版与 Homebrew Biber，不提权、不切换镜像。`--check` 不联网；失败时保留日志并显示路径。基础检查通过后仍需渲染整篇论文。
+脚本不安装或升级 Quarto、TeX 发行版与 Homebrew Biber，不提权、不切换镜像、不下载字体。需要 Python 3.10+；独立字体目录／清单可通过 `ZUFE_FONT_DIR`／`ZUFE_FONT_LOCK` 指定。`--check` 不联网；失败时保留日志并显示路径。基础检查通过后仍需渲染整篇论文。
 
 若路径不一致，确认 PATH 中 XeLaTeX 属于所选系统 TeX，Biber 来自 Homebrew。自定义系统 TeX 可用 `--tex-bin "/实际路径/bin目录"`；`TEXMFHOME` 须为系统 TeX 之外的单个绝对路径。使用 TinyTeX 或其他安装方案时跳过此脚本，配置见 [快速开始](../README.md#一快速开始)。
 
@@ -32,7 +32,7 @@ bash _extensions/zufe-thesis/install-tex.sh --dry-run # 只列出缺项和拟执
 
 ## 更新扩展
 
-先保存论文改动，再更新并完整渲染：
+先保存论文改动，并把实际扩展目录内的 `fonts/` 备份到扩展目录之外。**Quarto 更新会替换扩展并删除其中的自备字体。** 更新后放回字体，再完整渲染：
 
 ```sh
 quarto update extension https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip

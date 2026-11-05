@@ -1,11 +1,13 @@
 """Portable font selection contracts, using small generated fonts without licenses."""
 
+import concurrent.futures
 import contextlib
 import importlib.util
 import io
 import json
 import os
 import struct
+import subprocess
 import sys
 import tempfile
 import types
@@ -170,6 +172,38 @@ class FontLockTests(unittest.TestCase):
         with self.assertRaisesRegex(fl.FontLockError, "Unreadable font"):
             self.resolve(system=False)
 
+    def test_unrelated_corrupt_font_does_not_block_matching_fonts(self):
+        (self.local / "unrelated.ttf").write_bytes(b"broken")
+        fonts, errors = self.resolve(system=False)
+        self.assertFalse(errors)
+        self.assertEqual(fonts["song"]["postscript_name"], "TestSong")
+
+    def test_case_colliding_ids_are_rejected_before_staging(self):
+        self.lock["fonts"]["SONG"] = {"postscript_name": "TestHei", "file": "hei.ttf"}
+        self.lock["roles"]["heiti"] = "SONG"
+        self.save()
+        with self.assertRaisesRegex(fl.FontLockError, "only by case"):
+            fl.load_lock(self.path)
+
+    def test_windows_device_names_are_rejected_on_every_platform(self):
+        for name in ("CON", "aux", "NUL", "COM1", "lpt9"):
+            with self.subTest(name=name):
+                self.lock["fonts"][name] = self.lock["fonts"]["song"]
+                self.save()
+                with self.assertRaisesRegex(fl.FontLockError, "Invalid font ID"):
+                    fl.load_lock(self.path)
+                del self.lock["fonts"][name]
+                self.lock["fonts"]["song"]["file"] = name + ".ttf"
+                self.save()
+                with self.assertRaisesRegex(fl.FontLockError, "Invalid filename"):
+                    fl.load_lock(self.path)
+                self.lock["fonts"]["song"]["file"] = "song.ttf"
+
+    def test_invalid_utf8_lock_has_a_domain_error(self):
+        self.path.write_bytes(b"\xff\xfe")
+        with self.assertRaisesRegex(fl.FontLockError, "Malformed font lock"):
+            fl.load_lock(self.path)
+
     def test_legacy_hash_and_version_fields_are_rejected(self):
         for field in ("version", "sha256", "face_index"):
             with self.subTest(field=field):
@@ -217,30 +251,212 @@ class FontLockTests(unittest.TestCase):
             fl.prepare(self.path, self.path, self.local, system=False)
         self.assertEqual(before, self.path.read_bytes())
 
+    def test_report_does_not_overwrite_source_or_unknown_json_even_on_failure(self):
+        for filename in ("index.qmd", "settings.json", "chapter.tex"):
+            for valid_lock in (True, False):
+                with self.subTest(filename=filename, valid_lock=valid_lock):
+                    destination = self.root / filename
+                    original = b'{"user": "keep this source"}\n'
+                    destination.write_bytes(original)
+                    lock = self.path if valid_lock else self.root / "missing.json"
+                    with self.assertRaises(fl.FontLockError):
+                        fl.prepare(lock, destination, self.local, system=False)
+                    self.assertEqual(destination.read_bytes(), original)
+
+    def test_report_rejects_symlink_and_hardlink_inputs(self):
+        original = self.path.read_bytes()
+        try:
+            self.report.symlink_to(self.path)
+        except OSError:
+            self.skipTest("Creating symlinks requires additional privileges")
+        with self.assertRaisesRegex(fl.FontLockError, "link"):
+            fl.prepare(self.path, self.report, self.local, system=False)
+        self.report.unlink()
+        os.link(self.path, self.report)
+        with self.assertRaisesRegex(fl.FontLockError, "link"):
+            fl.prepare(self.path, self.report, self.local, system=False)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_existing_malformed_report_is_preserved_with_friendly_error(self):
+        for content in (b"\xff\xfe", b"[]", b'{"status": []}', b"{incomplete"):
+            self.report.write_bytes(content)
+            with self.assertRaises(fl.FontLockError):
+                fl.audit(self.report, self.root / "any.pdf")
+            self.assertEqual(self.report.read_bytes(), content)
+
+    def test_only_default_report_can_migrate_legacy_ownership(self):
+        with contextlib.chdir(self.root):
+            result = fl.prepare(self.path, self.report, self.local, system=False)
+            del result["generator"]
+            self.report.write_text(json.dumps(result))
+            with self.assertRaisesRegex(fl.FontLockError, "not a font report"):
+                fl.prepare(self.path, self.report, self.local, system=False)
+            default = Path(".quarto/fonts.used.json")
+            default.write_text(json.dumps(result))
+            fl.prepare(self.path, default, self.local, system=False)
+            self.assertEqual(
+                json.loads(default.read_text())["generator"], fl.REPORT_GENERATOR
+            )
+
     def test_prepare_unicode_project_and_refresh_changed_source(self):
         before = self.path.read_bytes()
         with contextlib.chdir(self.root):
             report = fl.prepare(self.path, self.report, self.local, system=False)
+            self.assertRegex(Path(report["tex"]).parent.name, r"^run-[0-9a-f]{32}$")
             tex = Path(report["tex"]).read_text()
-            self.assertIn("Path={.quarto/zufe-fonts/}", tex)
+            self.assertIn("Path={" + str(Path(report["tex"]).parent) + "/}", tex)
             self.assertIn(r"\renewcommand{\xihei}{\heiti}", tex)
             self.assertIn("AutoFakeBold,AutoFakeSlant", tex)
             self.assertNotIn("FakeBold=4", tex)
             self.font.write_bytes(sfnt(version="Version 3"))
-            fl.prepare(self.path, self.report, self.local, system=False)
+            later = fl.prepare(self.path, self.report, self.local, system=False)
+            self.assertNotEqual(report["tex"], later["tex"])
             self.assertEqual(
-                Path(".quarto/zufe-fonts/song.ttf").read_bytes(), self.font.read_bytes()
+                (Path(later["tex"]).parent / "song.ttf").read_bytes(),
+                self.font.read_bytes(),
             )
+            self.assertNotEqual(
+                (Path(report["tex"]).parent / "song.ttf").read_bytes(),
+                self.font.read_bytes(),
+            )
+            self.assertEqual(Path(report["tex"]).read_text(), tex)
+            self.assertTrue(Path(report["report"]).is_file())
         self.assertEqual(before, self.path.read_bytes())
 
     def test_failure_clears_success_report(self):
-        fl.write_json(self.report, {"status": "passed"})
+        with contextlib.chdir(self.root):
+            fl.prepare(self.path, self.report, self.local, system=False)
         self.font.unlink()
-        with self.assertRaisesRegex(
-            fl.FontLockError, "Missing required fonts: TestSong"
+        with (
+            self.assertRaisesRegex(
+                fl.FontLockError, "Missing required fonts: TestSong"
+            ),
+            contextlib.chdir(self.root),
         ):
             fl.prepare(self.path, self.report, self.local, system=False)
         self.assertEqual(json.loads(self.report.read_text())["status"], "failed")
+
+    def test_failed_staging_removes_its_partial_snapshot(self):
+        with (
+            contextlib.chdir(self.root),
+            patch.object(fl.shutil, "copyfile", side_effect=OSError("copy failed")),
+            self.assertRaisesRegex(fl.FontLockError, "copy failed"),
+        ):
+            fl.prepare(self.path, self.report, self.local, system=False)
+        self.assertFalse(list((self.root / ".quarto/zufe-fonts").glob("run-*")))
+        self.assertEqual(json.loads(self.report.read_text())["status"], "failed")
+
+    def test_changed_source_identity_during_copy_is_rejected(self):
+        def changed_copy(source, destination):
+            destination.write_bytes(sfnt("ChangedFamily"))
+
+        with (
+            contextlib.chdir(self.root),
+            patch.object(fl.shutil, "copyfile", side_effect=changed_copy),
+            self.assertRaisesRegex(fl.FontLockError, "identity changed"),
+        ):
+            fl.prepare(self.path, self.report, self.local, system=False)
+        self.assertFalse(list((self.root / ".quarto/zufe-fonts").glob("run-*")))
+        self.assertEqual(self.font.read_bytes(), sfnt())
+
+    def test_interrupted_copy_removes_its_partial_snapshot(self):
+        with (
+            contextlib.chdir(self.root),
+            patch.object(fl.shutil, "copyfile", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            fl.prepare(self.path, self.report, self.local, system=False)
+        self.assertFalse(list((self.root / ".quarto/zufe-fonts").glob("run-*")))
+
+    def test_cache_symlink_does_not_modify_source_font_directory(self):
+        cache = self.root / ".quarto"
+        cache.mkdir()
+        try:
+            (cache / "zufe-fonts").symlink_to(self.local, target_is_directory=True)
+        except OSError:
+            self.skipTest("Creating symlinks requires additional privileges")
+        with (
+            contextlib.chdir(self.root),
+            self.assertRaisesRegex(fl.FontLockError, "symbolic link"),
+        ):
+            fl.prepare(self.path, self.report, self.local, system=False)
+        self.assertEqual(list(self.local.iterdir()), [self.font])
+        self.assertEqual(self.font.read_bytes(), sfnt())
+
+    def test_failed_legacy_default_report_can_be_replaced(self):
+        with contextlib.chdir(self.root):
+            Path(".quarto").mkdir()
+            default = Path(".quarto/fonts.used.json")
+            default.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "status": "failed",
+                        "pdf_audit": "not_run",
+                        "font_directory": str(self.local),
+                        "error": "old missing lock",
+                    }
+                )
+            )
+            fl.prepare(self.path, default, self.local, system=False)
+            self.assertEqual(fl.read_report(default)["status"], "prepared")
+
+    def test_cache_preserves_ignore_rules_and_hides_fonts_and_latest_report(self):
+        with contextlib.chdir(self.root):
+            Path(".quarto").mkdir()
+            guard = Path(".quarto/.gitignore")
+            guard.write_text("existing-rule/\n")
+            result = fl.prepare(self.path, self.report, self.local, system=False)
+            self.assertEqual(
+                guard.read_text(), "existing-rule/\n/zufe-fonts/\n/fonts.used.json\n"
+            )
+            self.assertTrue(Path(result["report"]).is_file())
+
+    def test_parallel_preparations_keep_separate_font_snapshots(self):
+        other = self.root / "other-fonts"
+        other.mkdir()
+        (other / "song.ttf").write_bytes(sfnt("TestHei"))
+        other_lock = self.root / "other.lock.json"
+        data = json.loads(self.path.read_text())
+        data["fonts"]["song"]["postscript_name"] = "TestHei"
+        other_lock.write_text(json.dumps(data))
+
+        def run(lock, directory):
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(fl.__file__).resolve()),
+                    "prepare",
+                    "--no-system",
+                    "--lock",
+                    str(lock),
+                    "--font-dir",
+                    str(directory),
+                ],
+                cwd=self.root,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            return json.loads(completed.stdout)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+            a = executor.submit(run, self.path, self.local)
+            b = executor.submit(run, other_lock, other)
+            results = (a.result(), b.result())
+        self.assertNotEqual(results[0]["tex"], results[1]["tex"])
+        for report, expected in zip(results, ("TestSong", "TestHei")):
+            cache = self.root / Path(report["tex"]).parent
+            self.assertEqual(
+                fl.font_faces(cache / "song.ttf")[0]["postscript_names"], [expected]
+            )
+            saved = fl.read_report(self.root / report["report"])
+            self.assertEqual(saved["fonts"]["song"]["postscript_name"], expected)
+        self.assertEqual(
+            fl.read_report(self.root / ".quarto/fonts.used.json")["status"], "prepared"
+        )
 
     def test_windows_system_and_user_registration(self):
         fake = types.SimpleNamespace(
@@ -301,7 +517,21 @@ class FontLockTests(unittest.TestCase):
     def audit_case(self, lines, expected):
         fl.write_json(
             self.report,
-            {"status": "prepared", "fonts": {"song": {"postscript_name": "TestSong"}}},
+            {
+                "generator": fl.REPORT_GENERATOR,
+                "schema_version": 2,
+                "status": "prepared",
+                "font_directory": str(self.local),
+                "pdf_audit": "not_run",
+                "fonts": {
+                    "song": {
+                        "postscript_name": "TestSong",
+                        "path": str(self.font),
+                        "face_index": 0,
+                        "source": "fonts-directory",
+                    }
+                },
+            },
         )
         output = "name type encoding emb sub uni object ID\n----\n" + lines + "\n"
         with patch.object(

@@ -21,6 +21,7 @@ done
 : > "$fixture/tests/test-upstream-anonymity.py"
 : > "$fixture/tests/test-abstract-spacing.py"
 : > "$fixture/tests/test-font-lock.py"
+: > "$fixture/tests/test-packaging.py"
 : > "$fixture/scripts/verify.py"
 
 cat > "$fixture/_extensions/zufe-thesis/install-tex.sh" <<'INSTALLER'
@@ -87,11 +88,14 @@ case "$name" in
         esac
         ;;
     uv)
+        printf '%s\n' "${ZUFE_FONT_DIR:-}" "${ZUFE_FONT_LOCK:-}" "${ZUFE_FONT_PYTHON:-}" > "$ZUFE_CHECK_TEST_STATE/font-environment"
         case "$*" in
             'lock --check --script scripts/verify.py') exit 0 ;;
             *test-upstream-anonymity.py*) printf 'mock anonymity passed\n'; exit 0 ;;
             *test-abstract-spacing.py*) printf 'mock abstract spacing passed\n'; exit 0 ;;
             *test-font-lock.py*) printf 'mock font lock checks passed\n'; exit 0 ;;
+            *test-packaging.py*) printf 'mock packaging checks passed\n'; exit 0 ;;
+            *'scripts/verify.py --self-test') printf 'mock verifier checks passed\n'; exit 0 ;;
             *'python --version') printf 'Python 3.12.13\n'; exit 0 ;;
             *scripts/verify.py*)
                 render_dir=
@@ -134,6 +138,7 @@ done
 fail() { printf 'FAIL shared check: %s\n' "$*" >&2; exit 1; }
 run_check() {
     local failure=$1 expected=$2 actual=0
+    shift 2
     : > "$state/calls"
     : > "$state/temporary-trees"
     (
@@ -144,14 +149,19 @@ run_check() {
         export ZUFE_CHECK_TEST_SANDBOX="$work" ZUFE_CHECK_TEST_STATE="$state"
         export ZUFE_CHECK_TEST_ORIGINAL_TREE="$TEXMFHOME" ZUFE_CHECK_TEST_FAILURE="$failure"
         export ZUFE_CHECK_TEST_BREW_PREFIX="$work"
-        bash "$fixture/scripts/check.sh"
+        bash "$fixture/scripts/check.sh" "$@"
     ) > "$state/output" 2>&1 || actual=$?
     if [ "$actual" != "$expected" ]; then
         cat "$state/output" >&2
         fail "expected exit $expected, got $actual ($failure)"
     fi
     [ "$(cat "$work/original user tree/sentinel")" = 'keep original user packages' ] || fail 'original tree changed'
-    [ -s "$state/temporary-trees" ] || fail 'installer did not receive isolated directories'
+    if [ "${1:-}" = --contracts ]; then
+        [ ! -s "$state/temporary-trees" ] || fail 'contract checks entered real TeX setup'
+        ! grep -q '^installer ' "$state/calls" || fail 'contract checks ran the installer'
+    else
+        [ -s "$state/temporary-trees" ] || fail 'installer did not receive isolated directories'
+    fi
     while IFS= read -r tree; do
         [ ! -e "$tree" ] || fail "temporary tree retained: $tree"
     done < "$state/temporary-trees"
@@ -189,3 +199,15 @@ run_check inventory 72
 grep -q '^extra-render$' "$state/calls" || fail 'inventory test did not complete the regression'
 grep -r -q '^inventory_exit_code=72$' "$fixture/.work/checks" || fail 'inventory failure was not recorded'
 printf 'PASS shared check: inventory failure cannot report a successful run\n'
+
+run_check '' 0 --contracts
+! grep -q '^default-render$\|^extra-render$' "$state/calls" || fail 'contract checks rendered a PDF'
+grep -q 'Contract checks complete' "$state/output" || fail 'contract-only scope was not reported'
+printf 'PASS shared check: hosted contract mode does not install TeX or render PDFs\n'
+
+export ZUFE_FONT_DIR='relative fonts' ZUFE_FONT_LOCK='relative fonts.lock.json' ZUFE_FONT_PYTHON='runtime/python'
+run_check '' 0 --contracts
+[ "$(sed -n '1p' "$state/font-environment")" = "$work/outside/relative fonts" ] || fail 'font directory lost caller-relative meaning'
+[ "$(sed -n '2p' "$state/font-environment")" = "$work/outside/relative fonts.lock.json" ] || fail 'font lock lost caller-relative meaning'
+[ "$(sed -n '3p' "$state/font-environment")" = "$work/outside/runtime/python" ] || fail 'font Python lost caller-relative meaning'
+printf 'PASS shared check: explicit font paths are resolved before entering temporary projects\n'

@@ -11,13 +11,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sys
-from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = ROOT / "_extensions" / "zufe-thesis"
@@ -99,6 +98,7 @@ def check_spacing(template: Path, report_dir: Path) -> dict:
         AssertionError: A label is missing or the XeLaTeX compilation fails.
         subprocess.TimeoutExpired: Compilation exceeds two minutes.
     """
+    font_directory = Path(os.environ.get("ZUFE_FONT_DIR", EXTENSION / "zufe-quarto-assets/fonts")).resolve()
     source, cases = measurement_source(template.read_text(encoding="utf-8"))
     report_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="zufe-abstract-spacing-") as temporary:
@@ -107,7 +107,7 @@ def check_spacing(template: Path, report_dir: Path) -> dict:
         shutil.copytree(EXTENSION / "zufe-quarto-assets", project / "zufe-quarto-assets")
         prepared = subprocess.run(
             [sys.executable, str(EXTENSION / "font_lock.py"), "prepare", "--font-dir",
-             os.environ.get("ZUFE_FONT_DIR", str(EXTENSION / "zufe-quarto-assets/fonts"))],
+             str(font_directory)],
             cwd=project, capture_output=True, text=True, check=True,
         )
         bindings = json.loads(prepared.stdout)["tex"]

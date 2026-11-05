@@ -1,0 +1,192 @@
+"""Runner safety contracts; execute via verify.py --self-test in its locked environment."""
+
+import importlib.util
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+SPEC = importlib.util.spec_from_file_location("verify_runner", Path(__file__).resolve().parents[1] / "scripts/verify.py")
+runner = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = runner
+SPEC.loader.exec_module(runner)
+
+
+class RunnerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="zufe runner 空格 ")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_command_failure_keeps_output_and_exit_status(self):
+        log = self.root / "nested/run.log"
+        command = [sys.executable, "-c", "import sys; print('failure diagnostic'); sys.exit(7)"]
+        with self.assertRaisesRegex(AssertionError, "Expected command to succeed"):
+            runner.run(command, self.root, log)
+        self.assertIn("failure diagnostic", log.read_text())
+        self.assertIn("failure diagnostic", runner.run(command, self.root, log, expect_failure=True))
+
+    @unittest.skipIf(os.name == "nt", "The simulated Python executable uses a POSIX shebang")
+    def test_pandoc_rejects_old_python_even_with_optimization(self):
+        executable = self.root / "old-python"
+        executable.write_text(
+            f"#!{sys.executable}\nimport sys\nfrom pathlib import Path\n"
+            "if sys.argv[1] != '-c':\n Path('unexpected-prepare').write_text('wrong version passed');sys.exit(99)\n"
+            "sys.version_info=(3,9,0,'final',0)\nexec(sys.argv[2])\n"
+        )
+        executable.chmod(0o755)
+        source = self.root / "paper.qmd"
+        source.write_text("---\ntitle: Font gate\n---\n\nBody.\n")
+        output = runner.run(["quarto", "pandoc", str(source), "--to", "latex", "--lua-filter",
+                             str(runner.REPOSITORY / "_extensions/zufe-thesis/zufe.lua")],
+                            self.root, self.root / "python-gate.log", expect_failure=True,
+                            env={"ZUFE_FONT_PYTHON": str(executable), "PYTHONOPTIMIZE": "1"})
+        self.assertIn("Python 3.10+", output)
+        self.assertFalse((self.root / "unexpected-prepare").exists())
+
+    @unittest.skipIf(os.name == "nt", "POSIX descendant cleanup; Windows uses taskkill /T")
+    def test_timeout_stops_descendants_and_keeps_live_log(self):
+        child = self.root / "child.py"
+        child.write_text(
+            "import os,signal,time\nfrom pathlib import Path\n"
+            "signal.signal(signal.SIGTERM,signal.SIG_IGN)\n"
+            "Path('child.pid').write_text(str(os.getpid()))\n"
+            "while True:\n Path('heartbeat').write_text(str(time.monotonic())); time.sleep(.05)\n"
+        )
+        parent = self.root / "parent.py"
+        parent.write_text(
+            "import subprocess,sys,time\n"
+            "print('before timeout',flush=True)\n"
+            "subprocess.Popen([sys.executable,'child.py'])\n"
+            "time.sleep(30)\n"
+        )
+        log = self.root / "timeout.log"
+        try:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                runner.run([sys.executable, str(parent)], self.root, log, timeout=.7)
+            self.assertIn("before timeout", log.read_text())
+            heartbeat = (self.root / "heartbeat").read_text()
+            time.sleep(.2)
+            self.assertEqual((self.root / "heartbeat").read_text(), heartbeat)
+        finally:
+            if (self.root / "child.pid").exists():
+                try:
+                    os.kill(int((self.root / "child.pid").read_text()), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+    @unittest.skipIf(os.name == "nt", "POSIX SIGTERM cancellation")
+    def test_sigterm_stops_parallel_commands_and_restores_handlers(self):
+        previous = signal.getsignal(signal.SIGTERM)
+        with runner.command_signals():
+            self.assertIsNot(signal.getsignal(signal.SIGTERM), previous)
+        self.assertIs(signal.getsignal(signal.SIGTERM), previous)
+        (self.root / "engine.py").write_text(
+            "import os,signal,sys,time\nfrom pathlib import Path\n"
+            "name=sys.argv[1]\nsignal.signal(signal.SIGTERM,signal.SIG_IGN)\n"
+            "Path(name+'.pid').write_text(str(os.getpid()))\n"
+            "print('ready '+name,flush=True)\n"
+            "while True:\n Path(name+'.heartbeat').write_text(str(time.monotonic()));time.sleep(.05)\n"
+        )
+        (self.root / "worker.py").write_text(
+            "import importlib.util,sys\nfrom pathlib import Path\nfrom concurrent.futures import ThreadPoolExecutor\n"
+            f"spec=importlib.util.spec_from_file_location('runner',{str(Path(runner.__file__))!r})\n"
+            "r=importlib.util.module_from_spec(spec);sys.modules[spec.name]=r;spec.loader.exec_module(r)\n"
+            "with r.command_signals():\n with ThreadPoolExecutor(max_workers=2) as pool:\n"
+            "  futures=[pool.submit(r.run,[sys.executable,'engine.py',name],Path.cwd(),Path(name+'.log')) for name in ('one','two','queued')]\n"
+            "  for future in futures:future.result()\n"
+        )
+        worker = subprocess.Popen([sys.executable, "worker.py"], cwd=self.root,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                if all((self.root / f"{name}.heartbeat").exists() for name in ("one", "two")):
+                    break
+                time.sleep(.03)
+            self.assertTrue(all((self.root / f"{name}.heartbeat").exists() for name in ("one", "two")))
+            worker.terminate()
+            self.assertEqual(worker.wait(timeout=5), 143)
+            self.assertFalse((self.root / "queued.pid").exists())
+            before = [(self.root / f"{name}.heartbeat").read_text() for name in ("one", "two")]
+            time.sleep(.2)
+            self.assertEqual(before, [(self.root / f"{name}.heartbeat").read_text() for name in ("one", "two")])
+            for name in ("one", "two"):
+                self.assertIn(f"ready {name}", (self.root / f"{name}.log").read_text())
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+                worker.wait()
+            for pid_file in self.root.glob("*.pid"):
+                try:
+                    os.killpg(int(pid_file.read_text()), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+    def test_archive_rejects_force_tracked_private_fonts_and_caches(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        keep = {
+            "index.qmd", "assets/workflow.pdf", "assets/workflow.tex", "scripts/check.sh",
+            "_extensions/zufe-thesis/_extension.yml",
+            "_extensions/zufe-thesis/zufe-quarto-assets/.gitignore",
+            "_extensions/zufe-thesis/zufe-quarto-assets/InitFile/school.png",
+        }
+        discard = {
+            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/private.ttf",
+            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/SOURCES.json",
+            "assets/renamed.TtF", "assets/alternate.WOFF2", "assets/old.dfont",
+            ".work/private.otf", "papers/.quarto/font-cache.txt", "_output/thesis.pdf",
+            "papers/zufe-quarto-assets/misc/cover.tex", "papers/zufe-quarto.cls",
+        }
+        for relative in keep | discard:
+            path = self.root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture")
+        subprocess.run(["git", "add", "-f", "."], cwd=self.root, check=True)
+        archive = runner.source_archive(self.root, self.root)
+        with zipfile.ZipFile(archive) as package:
+            self.assertEqual(set(package.namelist()), keep)
+
+    def test_font_role_acceptance_reads_actual_pdf_text_fonts(self):
+        pdf = self.root / "roles.pdf"
+        writer = PdfWriter()
+        page = writer.add_blank_page(width=300, height=300)
+        font = DictionaryObject({NameObject("/Type"): NameObject("/Font"),
+                                 NameObject("/Subtype"): NameObject("/Type1"),
+                                 NameObject("/BaseFont"): NameObject("/Helvetica")})
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})})
+        contents = DecodedStreamObject()
+        contents.set_data(b"BT /F1 12 Tf 40 100 Td (ROLEBODY) Tj ET")
+        page[NameObject("/Contents")] = writer._add_object(contents)
+        writer.write(pdf)
+        found = runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ROLEBODY", "Helvetica")])
+        self.assertEqual(found["body"][0]["fonts"], ["Helvetica"])
+        with self.assertRaisesRegex(AssertionError, "Wrong body font"):
+            runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ROLEBODY", "Times-Roman")])
+        with self.assertRaisesRegex(AssertionError, "Missing font-role anchor"):
+            runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ABSENT", "Helvetica")])
+        with self.assertRaisesRegex(AssertionError, "must be unique"):
+            runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ROLEBODY", "Helvetica"),
+                                            runner.FontExpectation("body", "ABSENT", "Helvetica")])
+
+    def test_snapshot_path_recovers_escaped_underscores_and_wrapped_spaces(self):
+        relative_tex = r"\def\zufeLockedFonts{.quarto/zufe-fonts/run-old\_name/fonts.tex}"
+        self.assertEqual(runner.font_snapshot_path(relative_tex, self.root),
+                         self.root.resolve() / ".quarto/zufe-fonts/run-old_name/fonts.tex")
+        project = self.root / "thesis_with spaces"
+        expected = project / ".quarto/zufe-fonts/run-abc/fonts.tex"
+        argument = str(expected).replace("_", r"\_").replace("with spaces", "with\nspaces")
+        self.assertEqual(runner.font_snapshot_path(r"\def\zufeLockedFonts{" + argument + "}", project),
+                         expected.resolve())
+
+
+if __name__ == "__main__":
+    unittest.main()

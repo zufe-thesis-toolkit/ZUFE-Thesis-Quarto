@@ -26,5 +26,7 @@ _output/
 
 /.luarc.json
 
-# Private source fonts for local rendering only.
-/_extensions/**/zufe-quarto-assets/fonts/
+# Private fonts in the extension and copied render resources stay local.
+**/zufe-quarto-assets/fonts/
+
+/.quarto/

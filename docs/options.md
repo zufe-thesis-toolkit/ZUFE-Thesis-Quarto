@@ -36,7 +36,7 @@
 | `date-en` | 文本 | 英文日期，独立填写，如 `"June 2026"` |
 | `keywords-cn` / `keywords-en` | 文本或文本列表 | 中 / 英文关键词 |
 | `font-lock` | 默认使用扩展内 `fonts.lock.json` | 指定字族清单，不校验版本或哈希，见[字体设置](font.md) |
-| `font-dir` | 默认扩展资源目录 `_extensions/zufe-thesis/zufe-quarto-assets/fonts/` | 优先查找的字体目录；只对缺少的字族查询系统，仍缺失则报错 |
+| `font-dir` | 默认扩展自身的 `zufe-quarto-assets/fonts/` | 优先查找的字体目录；只对缺少的字族查询系统，仍缺失则报错 |
 
 使用自由日期文本时可省略 `date`，直接填写 `zufe-thesis.date-cn`。关闭副标题只需设 `subtitle-enabled: false`，无需删除内容。完整配置可直接修改 [入口示例](../index.qmd)。
 
