@@ -136,11 +136,15 @@ class RunnerTests(unittest.TestCase):
             "index.qmd", "assets/workflow.pdf", "assets/workflow.tex", "scripts/check.sh",
             "_extensions/zufe-thesis/_extension.yml",
             "_extensions/zufe-thesis/zufe-quarto-assets/.gitignore",
+            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/zufe-quarto-assets/InitFile/school.png",
         }
         discard = {
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/private.ttf",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/SOURCES.json",
+            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/renamed-font.bin",
+            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/nested/.gitkeep",
+            "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "assets/renamed.TtF", "assets/alternate.WOFF2", "assets/old.dfont",
             ".work/private.otf", "papers/.quarto/font-cache.txt", "_output/thesis.pdf",
             "papers/zufe-quarto-assets/misc/cover.tex", "papers/zufe-quarto.cls",
@@ -148,7 +152,7 @@ class RunnerTests(unittest.TestCase):
         for relative in keep | discard:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("fixture")
+            path.write_text("" if relative in keep and path.name == ".gitkeep" else "fixture")
         subprocess.run(["git", "add", "-f", "."], cwd=self.root, check=True)
         archive = runner.source_archive(self.root, self.root)
         with zipfile.ZipFile(archive) as package:

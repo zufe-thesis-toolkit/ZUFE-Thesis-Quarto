@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = Path("_extensions/zufe-thesis")
 FONT_DIRECTORY = EXTENSION / "zufe-quarto-assets/fonts"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
+FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
 RENDER = "--render" in sys.argv
 if RENDER:
@@ -76,18 +77,24 @@ class PackagingTests(unittest.TestCase):
                 folder = project / FONT_DIRECTORY
                 guard = project / FONT_GUARD
                 self.assertEqual(guard.read_bytes(), (ROOT / FONT_GUARD).read_bytes())
-                self.assertFalse(folder.exists(), "Private font directory entered the installation")
-                folder.mkdir()
+                self.assertEqual(list(folder.iterdir()), [project / FONT_PLACEHOLDER])
+                self.assertEqual((project / FONT_PLACEHOLDER).read_bytes(), b"")
                 private = folder / "private.TTF"
                 nested = folder / "nested"
                 nested.mkdir()
                 nested_font = nested / "private.otf"
                 private.write_bytes(b"private font sentinel")
                 nested_font.write_bytes(b"private nested font sentinel")
+                for name in ("collection.TTC", "renamed-font.bin", "SOURCES.json", "README.md", "nested/.gitkeep"):
+                    (folder / name).write_bytes(b"private contents sentinel")
                 try:
                     git("add", "-A", directory=project)
                     staged = git("ls-files", "-z", directory=project).split("\0")
                     self.assertIn(guard.relative_to(project).as_posix(), staged)
+                    self.assertEqual(
+                        [name for name in staged if name.startswith(FONT_DIRECTORY.as_posix() + "/")],
+                        [FONT_PLACEHOLDER.as_posix()],
+                    )
                     self.assertFalse([name for name in staged if Path(name).suffix.lower() in FONT_SUFFIXES])
                     self.assertFalse((project / ".gitignore").exists(), "Installation modified the user's Git configuration")
                     replacement = self.workspace / f"USB fonts {mode}"
@@ -101,6 +108,8 @@ class PackagingTests(unittest.TestCase):
                     self.assertFalse([name for name in staged if Path(name).suffix.lower() in FONT_SUFFIXES])
                 finally:
                     shutil.rmtree(folder)
+                    folder.mkdir()
+                    (project / FONT_PLACEHOLDER).write_bytes(b"")
 
     def test_installation_excludes_maintenance_files(self):
         for mode, project in self.projects.items():
@@ -110,6 +119,7 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual((project / "index.qmd").is_file(), mode == "template")
         with zipfile.ZipFile(self.archive) as archive:
             self.assertIn(FONT_GUARD.as_posix(), archive.namelist())
+            self.assertEqual(archive.read(FONT_PLACEHOLDER.as_posix()), b"")
 
     def test_git_archive_excludes_even_force_added_fonts(self):
         repository = self.workspace / "forced fonts"
@@ -119,9 +129,11 @@ class PackagingTests(unittest.TestCase):
         folder.mkdir(parents=True)
         shutil.copy2(ROOT / FONT_GUARD, repository / FONT_GUARD)
         (folder / "README.md").write_text("Private origin record", encoding="utf-8")
+        (folder / ".gitkeep").write_bytes(b"")
         (folder / "renamed-font.bin").write_bytes(b"private data")
         (folder / "nested").mkdir()
         (folder / "nested/private.ttf").write_bytes(b"private data")
+        (folder / "nested/.gitkeep").write_bytes(b"private data")
         elsewhere = repository / "other assets"
         elsewhere.mkdir()
         for suffix in FONT_SUFFIXES:
@@ -137,7 +149,7 @@ class PackagingTests(unittest.TestCase):
         git("archive", "--format=zip", "--output", str(archive_path), "HEAD", directory=repository)
         with zipfile.ZipFile(archive_path) as archive:
             files = {name for name in archive.namelist() if not name.endswith("/")}
-        self.assertEqual(files, {".gitattributes", FONT_GUARD.as_posix()})
+        self.assertEqual(files, {".gitattributes", FONT_GUARD.as_posix(), FONT_PLACEHOLDER.as_posix()})
 
     @unittest.skipUnless(RENDER, "Pass --render for local PDF and generated-resource verification")
     def test_rendered_child_directory_keeps_font_copies_private(self):

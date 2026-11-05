@@ -11,7 +11,8 @@ scripts/** -linguist-detectable
 tests/** -linguist-detectable
 
 # Private fonts and their source records never belong in source releases.
-**/zufe-quarto-assets/fonts export-ignore
+**/zufe-quarto-assets/fonts/** export-ignore
+**/zufe-quarto-assets/fonts/.gitkeep -export-ignore
 *.[Tt][Tt][Ff] export-ignore
 *.[Oo][Tt][Ff] export-ignore
 *.[Tt][Tt][Cc] export-ignore

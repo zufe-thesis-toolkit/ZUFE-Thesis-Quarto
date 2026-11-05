@@ -219,11 +219,16 @@ def source_archive(repository: Path, destination: Path) -> Path:
             source = repository / relative_name
             relative = Path(relative_name)
             private_directory = "fonts" in relative.parts and "zufe-quarto-assets" in relative.parts
+            font_placeholder = (
+                relative.parts[0] == "_extensions"
+                and relative.parts[-3:] == ("zufe-quarto-assets", "fonts", ".gitkeep")
+                and source.is_file() and source.stat().st_size == 0
+            )
             generated_resource = relative.parts[0] != "_extensions" and (
                 "zufe-quarto-assets" in relative.parts or relative.name == "zufe-quarto.cls")
             # 防止误 git add -f 后绕过忽略规则；上一级目录的防误提交 guard 正常分发。
             if (set(relative.parts) & cache_names or relative.suffix.lower() in font_suffixes
-                    or private_directory
+                    or (private_directory and not font_placeholder)
                     or generated_resource or source.is_symlink()):
                 continue
             if source.is_file():
