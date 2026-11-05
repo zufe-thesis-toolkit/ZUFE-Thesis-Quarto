@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -103,8 +104,22 @@ def font_faces(path: Path) -> list[dict]:
         return result
 
 
-def command_lines(command: list[str]) -> list[str]:
-    """Query an optional discovery tool without a shell or implicit downloads."""
+def record_discovery_failure(
+    diagnostics: list[str] | None, source: str, error: Exception
+) -> None:
+    """Record which discovery source could not be fully inspected."""
+    if diagnostics is not None:
+        diagnostics.append(f"{source}: {type(error).__name__}: {error}")
+
+
+def command_lines(
+    command: list[str], *, diagnostics: list[str] | None = None
+) -> list[str]:
+    """Query an optional discovery tool without a shell or implicit downloads.
+
+    Missing tools and kpsewhich's no-match exit are expected. Other failures
+    append a diagnostic when a collector is supplied, and return no candidates.
+    """
     try:
         result = subprocess.run(
             command,
@@ -116,12 +131,24 @@ def command_lines(command: list[str]) -> list[str]:
             check=True,
         )
         return result.stdout.splitlines()
-    except (OSError, subprocess.SubprocessError):
+    except FileNotFoundError:
+        return []
+    except subprocess.CalledProcessError as exc:
+        # kpsewhich 用退出码 1 表示没有匹配文件，这不是扫描故障。
+        if not (command[0] == "kpsewhich" and exc.returncode == 1 and not exc.stderr):
+            record_discovery_failure(diagnostics, " ".join(command), exc)
+        return []
+    except (OSError, subprocess.SubprocessError) as exc:
+        record_discovery_failure(diagnostics, " ".join(command), exc)
         return []
 
 
-def mac_font_paths() -> set[Path]:
-    """Enumerate already available CoreText font URLs; never request activation."""
+def mac_font_paths(*, diagnostics: list[str] | None = None) -> set[Path]:
+    """Enumerate already available CoreText font URLs; never request activation.
+
+    Unreadable descriptors append diagnostics without discarding other paths.
+    Framework loading failures propagate to the system discovery coordinator.
+    """
     cf = ctypes.CDLL(
         "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
     )
@@ -152,23 +179,33 @@ def mac_font_paths() -> set[Path]:
     release = bind(cf, "CFRelease", None, ptr)
     key = ptr.in_dll(ct, "kCTFontURLAttribute")
     collection = create(None)
-    array = descriptors(collection)
+    if not collection:
+        raise OSError("CoreText did not create an available-font collection")
+    array = None
     paths = set()
     try:
+        array = descriptors(collection)
         for i in range(count(array) if array else 0):
-            url = attr(at(array, i), key)
-            if not url:
-                continue
-            value = urlpath(url, 0)
+            url = value = None
             try:
+                url = attr(at(array, i), key)
+                if not url:
+                    continue
+                value = urlpath(url, 0)
                 if value:
                     buf = ctypes.create_string_buffer(length(value) * 4 + 1)
-                    if string(value, buf, len(buf), 0x08000100):
-                        paths.add(Path(buf.value.decode("utf-8")))
+                    if not string(value, buf, len(buf), 0x08000100):
+                        raise OSError(
+                            "CoreText could not convert the font path to UTF-8"
+                        )
+                    paths.add(Path(buf.value.decode("utf-8")))
+            except (OSError, UnicodeError) as exc:
+                record_discovery_failure(diagnostics, f"CoreText descriptor {i}", exc)
             finally:
                 if value:
                     release(value)
-                release(url)
+                if url:
+                    release(url)
     finally:
         if array:
             release(array)
@@ -177,52 +214,180 @@ def mac_font_paths() -> set[Path]:
     return paths
 
 
-def windows_font_paths() -> set[Path]:
-    """Read both per-user and system font registrations without admin privileges."""
+def windows_font_paths(*, diagnostics: list[str] | None = None) -> set[Path]:
+    """Read per-user and system font registrations without admin privileges.
+
+    Missing keys are normal. Unreadable keys or values append diagnostics and
+    do not prevent inspecting the remaining registrations.
+    """
     import winreg
 
     paths = set()
     system = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
     user = (
-        Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
+        Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local")))
         / "Microsoft/Windows/Fonts"
     )
-    for hive, base in (
-        (winreg.HKEY_LOCAL_MACHINE, system),
-        (winreg.HKEY_CURRENT_USER, user),
+    for hive, base, label in (
+        (winreg.HKEY_LOCAL_MACHINE, system, "HKEY_LOCAL_MACHINE"),
+        (winreg.HKEY_CURRENT_USER, user, "HKEY_CURRENT_USER"),
     ):
         try:
             with winreg.OpenKey(
                 hive, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"
             ) as key:
                 for index in range(winreg.QueryInfoKey(key)[1]):
-                    _, value, _ = winreg.EnumValue(key, index)
+                    try:
+                        _, value, _ = winreg.EnumValue(key, index)
+                    except OSError as exc:
+                        record_discovery_failure(
+                            diagnostics, f"Windows Fonts {label} value {index}", exc
+                        )
+                        continue
                     if isinstance(value, str):
                         path = Path(os.path.expandvars(value))
                         paths.add(path if path.is_absolute() else base / path)
-        except OSError:
+        except FileNotFoundError:
             continue
+        except OSError as exc:
+            record_discovery_failure(diagnostics, f"Windows Fonts {label}", exc)
     return paths
 
 
-def discover_system(hints: list[str]) -> list[Path]:
-    """Read native registrations, Fontconfig and TeX's installed font tree."""
-    paths = {Path(p) for p in command_lines(["fc-list", "--format=%{file}\n"]) if p}
+def directory_font_paths(
+    folder: Path, *, recursive: bool = False, diagnostics: list[str] | None = None
+) -> set[Path]:
+    """Inspect a known font directory, keeping readable siblings after failures.
+
+    Missing directories are normal. Recursion stays within the supplied tree
+    and does not follow directory symlinks; no application or download is started.
+    """
+    paths = set()
+    pending = [folder]
+    while pending:
+        current = pending.pop()
+        try:
+            for path in current.iterdir():
+                try:
+                    if recursive:
+                        entry_stat = path.lstat()
+                        if stat.S_ISDIR(entry_stat.st_mode):
+                            # Windows junction 仍报告为目录；避免跨出字体树或循环。
+                            reparse_point = getattr(
+                                stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400
+                            )
+                            if (
+                                not getattr(entry_stat, "st_file_attributes", 0)
+                                & reparse_point
+                            ):
+                                pending.append(path)
+                            continue
+                    if path.suffix.lower() in SUFFIXES:
+                        paths.add(path)
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:
+                    record_discovery_failure(diagnostics, str(path), exc)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as exc:
+            record_discovery_failure(diagnostics, str(current), exc)
+    return paths
+
+
+def discover_system(
+    hints: list[str], *, diagnostics: list[str] | None = None
+) -> list[Path]:
+    """Read native registrations, Fontconfig and TeX's installed font tree.
+
+    A failed source appends diagnostics and leaves other candidates available.
+    Missing optional tools, directories and files are not discovery failures.
+    """
+    paths = {
+        Path(p)
+        for p in command_lines(
+            ["fc-list", "--format=%{file}\n"], diagnostics=diagnostics
+        )
+        if p
+    }
+    directories: list[tuple[Path, bool]] = []
     if sys.platform == "darwin":
-        paths.update(mac_font_paths())
-        # Office fonts need not be registered with CoreText for other applications.
-        for root in (Path("/Applications"), Path.home() / "Applications"):
-            for app in ("Word", "Excel", "PowerPoint"):
-                folder = root / f"Microsoft {app}.app/Contents/Resources/DFonts"
-                if folder.is_dir():
-                    paths.update(
-                        p for p in folder.iterdir() if p.suffix.lower() in SUFFIXES
-                    )
+        try:
+            paths.update(mac_font_paths(diagnostics=diagnostics))
+        except (OSError, AttributeError, ValueError) as exc:
+            record_discovery_failure(diagnostics, "CoreText", exc)
+        directories.extend(
+            (folder, True)
+            for folder in (
+                Path("/System/Library/Fonts"),
+                Path("/Library/Fonts"),
+                Path.home() / "Library/Fonts",
+            )
+        )
+        # Office 私有字体不一定注册到 CoreText；Spotlight 补充已移动的应用位置。
+        apps = {
+            root / f"Microsoft {app}.app"
+            for root in (Path("/Applications"), Path.home() / "Applications")
+            for app in ("Word", "Excel", "PowerPoint")
+        }
+        query = " || ".join(
+            f'kMDItemCFBundleIdentifier == "com.microsoft.{app}"'
+            for app in ("Word", "Excel", "Powerpoint")
+        )
+        apps.update(
+            Path(path)
+            for path in command_lines(["mdfind", query], diagnostics=diagnostics)
+            if Path(path).is_absolute() and Path(path).suffix.lower() == ".app"
+        )
+        directories.extend(
+            (app / "Contents/Resources/DFonts", False) for app in sorted(apps)
+        )
+        directories.append(
+            (
+                Path.home()
+                / "Library/Group Containers/UBF8T346G9.Office/FontCache/4/CloudFonts",
+                True,
+            )
+        )
     elif sys.platform == "win32":
-        paths.update(windows_font_paths())
+        try:
+            paths.update(windows_font_paths(diagnostics=diagnostics))
+        except (OSError, ImportError) as exc:
+            record_discovery_failure(diagnostics, "Windows Fonts registry", exc)
+        local_app_data = Path(
+            os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))
+        )
+        directories.extend(
+            (folder, True)
+            for folder in (
+                Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
+                local_app_data / "Microsoft/Windows/Fonts",
+                local_app_data / "Microsoft/FontCache/4/CloudFonts",
+            )
+        )
+    # 只检查已知字体根目录；不遍历整个应用数据目录，也不读取 PreviewFont。
+    for folder, recursive in directories:
+        paths.update(
+            directory_font_paths(folder, recursive=recursive, diagnostics=diagnostics)
+        )
     for hint in hints:
-        paths.update(Path(p) for p in command_lines(["kpsewhich", "--all", hint]) if p)
-    return sorted({p.resolve() for p in paths if p.is_file()}, key=str)
+        paths.update(
+            Path(p)
+            for p in command_lines(
+                ["kpsewhich", "--all", hint], diagnostics=diagnostics
+            )
+            if p
+        )
+    existing = set()
+    for path in sorted(paths, key=str):
+        try:
+            if stat.S_ISREG(path.stat().st_mode):
+                existing.add(path.resolve())
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as exc:
+            record_discovery_failure(diagnostics, str(path), exc)
+    return sorted(existing, key=str)
 
 
 def unique_fields(pairs: list[tuple[str, object]]) -> dict:
@@ -339,8 +504,17 @@ def reserved_filename(name: str) -> bool:
 
 
 def inventory(
-    paths: list[Path], *, required_filenames: set[str] | None = None
+    paths: list[Path],
+    *,
+    required_filenames: set[str] | None = None,
+    diagnostic_filenames: set[str] | None = None,
+    diagnostics: list[str] | None = None,
 ) -> list[tuple[Path, dict]]:
+    """Read font faces, rejecting invalid required local filenames.
+
+    Failed system candidates matching diagnostic_filenames only append warnings;
+    other copies can still satisfy the requested internal identity.
+    """
     result = []
     for path in paths:
         try:
@@ -350,15 +524,25 @@ def inventory(
                 raise FontLockError(
                     f"Unreadable font in fonts directory: {path}: {exc}"
                 ) from exc
+            if diagnostic_filenames and path.name.casefold() in diagnostic_filenames:
+                record_discovery_failure(diagnostics, str(path), exc)
     return result
 
 
-def resolve(lock: dict, font_dir: Path, *, system: bool = True) -> tuple[dict, list]:
+def resolve(
+    lock: dict,
+    font_dir: Path,
+    *,
+    system: bool = True,
+    diagnostics: list[str] | None = None,
+) -> tuple[dict, list]:
     """Select each face from the local directory before considering system candidates.
 
     Internal PostScript names distinguish SimHei from a different blackface family.
     Filename hints never establish identity. Collection face indices are discovered.
     Same-name releases are accepted; paths provide a deterministic tie-breaker.
+    System discovery failures append to diagnostics without weakening identity
+    matching or changing the selected-font and missing-font return values.
     """
     if font_dir.exists() and not font_dir.is_dir():
         raise FontLockError(f"Font directory is not a directory: {font_dir}")
@@ -416,7 +600,15 @@ def resolve(lock: dict, font_dir: Path, *, system: bool = True) -> tuple[dict, l
         if not choose(identity, spec, local, "fonts-directory"):
             missing.append(identity)
     system_fonts = (
-        inventory(discover_system([lock["fonts"][key]["file"] for key in missing]))
+        inventory(
+            discover_system(
+                [lock["fonts"][key]["file"] for key in missing], diagnostics=diagnostics
+            ),
+            diagnostic_filenames={
+                lock["fonts"][key]["file"].casefold() for key in missing
+            },
+            diagnostics=diagnostics,
+        )
         if missing and system
         else []
     )
@@ -728,22 +920,26 @@ def prepare(
     snapshots remain valid when another document is prepared. ``report_path``
     receives a compatibility copy of the latest result; concurrent renders must
     use their snapshot report. Relative ASCII paths avoid TeX quoting issues.
+    Incomplete system scans are recorded in discovery_warnings and printed to
+    stderr, including when the available candidates satisfy every font role.
     """
     protected = (lock_path,)
     validate_report_destination(report_path, protected)
     protect_build_reports()
     cache = None
     published = False
+    diagnostics: list[str] = []
     report = {
         "generator": REPORT_GENERATOR,
         "schema_version": 2,
         "status": "failed",
         "pdf_audit": "not_run",
         "font_directory": str(font_dir.resolve()),
+        "discovery_warnings": diagnostics,
     }
     try:
         lock = load_lock(lock_path)
-        fonts, errors = resolve(lock, font_dir, system=system)
+        fonts, errors = resolve(lock, font_dir, system=system, diagnostics=diagnostics)
         protected += tuple(Path(row["path"]) for row in fonts.values())
         validate_report_destination(report_path, protected)
         report.update(fonts=fonts, roles=lock["roles"], missing=errors)
@@ -791,6 +987,11 @@ def prepare(
         write_json(report_path, report, protected)
         raise FontLockError(str(exc)) from exc
     finally:
+        for warning in diagnostics:
+            print(
+                f"ZUFE fonts: system font discovery incomplete: {warning}",
+                file=sys.stderr,
+            )
         if cache is not None and not published:
             shutil.rmtree(cache)
 

@@ -136,6 +136,37 @@ class FontLockTests(unittest.TestCase):
         self.assertFalse(fonts)
         self.assertEqual(errors[0]["required"], "TestSong")
 
+    def test_unreadable_matching_system_candidate_warns_and_uses_another_copy(self):
+        self.font.unlink()
+        broken = self.root / "song.ttf"
+        unrelated = self.root / "unrelated.ttf"
+        broken.write_bytes(b"broken")
+        unrelated.write_bytes(b"broken")
+        read_faces = fl.font_faces
+        for error in (None, PermissionError("font cannot be opened")):
+            with self.subTest(error=type(error).__name__):
+
+                def font_faces(path, error=error):
+                    if path == broken and error is not None:
+                        raise error
+                    return read_faces(path)
+
+                diagnostics = []
+                with (
+                    patch.object(
+                        fl,
+                        "discover_system",
+                        return_value=[broken, unrelated, self.system],
+                    ),
+                    patch.object(fl, "font_faces", side_effect=font_faces),
+                ):
+                    fonts, errors = self.resolve(diagnostics=diagnostics)
+                self.assertFalse(errors)
+                self.assertEqual(fonts["song"]["path"], str(self.system.resolve()))
+                self.assertEqual(len(diagnostics), 1)
+                self.assertIn(str(broken), diagnostics[0])
+                self.assertNotIn(str(unrelated), diagnostics[0])
+
     def test_different_version_and_bytes_are_accepted(self):
         self.font.write_bytes(sfnt(version="Version 99.0") + b"new release packaging")
         fonts, errors = self.resolve(system=False)
@@ -483,6 +514,75 @@ class FontLockTests(unittest.TestCase):
         self.assertIn(self.root / "win/Fonts/system.ttf", paths)
         self.assertIn(self.root / "local/Microsoft/Windows/Fonts/user.ttf", paths)
 
+    def test_windows_unreadable_value_keeps_later_values_and_other_hive(self):
+        fake = types.SimpleNamespace(
+            HKEY_LOCAL_MACHINE="machine", HKEY_CURRENT_USER="user"
+        )
+        fake.OpenKey = lambda hive, key: contextlib.nullcontext(hive)
+        fake.QueryInfoKey = lambda key: (0, 3 if key == "machine" else 1, 0)
+
+        def enum_value(key, index):
+            if key == "machine" and index == 1:
+                raise OSError("one registration cannot be read")
+            return "Test Font", f"{key}-{index}.ttf", 1
+
+        fake.EnumValue = enum_value
+        diagnostics = []
+        with (
+            patch.dict(sys.modules, {"winreg": fake}),
+            patch.dict(
+                os.environ,
+                {
+                    "WINDIR": str(self.root / "win"),
+                    "LOCALAPPDATA": str(self.root / "local"),
+                },
+            ),
+        ):
+            paths = fl.windows_font_paths(diagnostics=diagnostics)
+        self.assertEqual(
+            paths,
+            {
+                self.root / "win/Fonts/machine-0.ttf",
+                self.root / "win/Fonts/machine-2.ttf",
+                self.root / "local/Microsoft/Windows/Fonts/user-0.ttf",
+            },
+        )
+        self.assertEqual(len(diagnostics), 1)
+        self.assertIn("HKEY_LOCAL_MACHINE value 1", diagnostics[0])
+        self.assertIn("one registration cannot be read", diagnostics[0])
+
+    def test_windows_missing_hive_is_quiet_but_unreadable_hive_is_reported(self):
+        fake = types.SimpleNamespace(
+            HKEY_LOCAL_MACHINE="machine", HKEY_CURRENT_USER="user"
+        )
+        fake.QueryInfoKey = lambda key: (0, 1, 0)
+        fake.EnumValue = lambda key, index: ("User Font", str(self.system), 1)
+        for error in (FileNotFoundError("not installed"), PermissionError("denied")):
+            with self.subTest(error=type(error).__name__):
+
+                def open_key(hive, key, error=error):
+                    if hive == "machine":
+                        raise error
+                    return contextlib.nullcontext(hive)
+
+                fake.OpenKey = open_key
+                diagnostics = []
+                with patch.dict(sys.modules, {"winreg": fake}):
+                    paths = fl.windows_font_paths(diagnostics=diagnostics)
+                self.assertEqual(paths, {self.system})
+                self.assertEqual(
+                    len(diagnostics), int(isinstance(error, PermissionError))
+                )
+                if diagnostics:
+                    self.assertIn("HKEY_LOCAL_MACHINE", diagnostics[0])
+
+    @unittest.skipUnless(
+        sys.platform == "win32", "Requires native Windows registration"
+    )
+    def test_native_windows_registration_finds_readable_font(self):
+        paths = fl.windows_font_paths(diagnostics=[])
+        self.assertTrue(any(fl.inventory([path]) for path in paths if path.is_file()))
+
     def test_linux_fontconfig(self):
         with (
             patch.object(fl.sys, "platform", "linux"),
@@ -495,8 +595,309 @@ class FontLockTests(unittest.TestCase):
             patch.object(fl.sys, "platform", "darwin"),
             patch.object(fl, "mac_font_paths", return_value={self.system}),
             patch.object(fl, "command_lines", return_value=[]),
+            patch.object(fl, "directory_font_paths", return_value=set()),
         ):
             self.assertIn(self.system.resolve(), fl.discover_system([]))
+
+    def test_macos_unreadable_office_directory_keeps_other_discovery_sources(self):
+        fc_font = self.root / "fontconfig.ttf"
+        fc_font.write_bytes(sfnt())
+        tex_font = self.root / "tex.ttf"
+        tex_font.write_bytes(sfnt())
+        word = Path("/Applications/Microsoft Word.app/Contents/Resources/DFonts")
+        excel = Path("/Applications/Microsoft Excel.app/Contents/Resources/DFonts")
+
+        def entries(folder):
+            if folder == word:
+                yield self.font
+                raise PermissionError("Office directory became unreadable")
+            if folder == excel:
+                yield self.system
+            else:
+                raise FileNotFoundError(str(folder))
+
+        diagnostics = []
+        with (
+            patch.object(fl.sys, "platform", "darwin"),
+            patch.object(fl, "mac_font_paths", return_value=set()),
+            patch.object(
+                fl, "command_lines", side_effect=[[str(fc_font)], [], [str(tex_font)]]
+            ) as command,
+            patch.object(Path, "iterdir", entries),
+        ):
+            paths = fl.discover_system(["tex.ttf"], diagnostics=diagnostics)
+        self.assertEqual(
+            set(paths),
+            {p.resolve() for p in (self.font, self.system, fc_font, tex_font)},
+        )
+        self.assertEqual(
+            command.call_args_list[-1].args[0], ["kpsewhich", "--all", "tex.ttf"]
+        )
+        self.assertEqual(len(diagnostics), 1)
+        self.assertIn(str(word), diagnostics[0])
+        self.assertIn("PermissionError", diagnostics[0])
+
+    def test_macos_coretext_failure_keeps_fontconfig_and_tex_candidates(self):
+        for error in (OSError("load failed"), AttributeError("missing symbol")):
+            with self.subTest(error=type(error).__name__):
+                diagnostics = []
+                with (
+                    patch.object(fl.sys, "platform", "darwin"),
+                    patch.object(fl, "mac_font_paths", side_effect=error),
+                    patch.object(
+                        fl,
+                        "command_lines",
+                        side_effect=[[str(self.system)], [], [str(self.font)]],
+                    ),
+                    patch.object(Path, "iterdir", side_effect=FileNotFoundError),
+                ):
+                    paths = fl.discover_system(["song.ttf"], diagnostics=diagnostics)
+                self.assertEqual(
+                    set(paths), {self.system.resolve(), self.font.resolve()}
+                )
+                self.assertEqual(len(diagnostics), 1)
+                self.assertIn("CoreText", diagnostics[0])
+                self.assertIn(str(error), diagnostics[0])
+
+    def test_macos_unreadable_descriptor_keeps_other_paths_and_releases_objects(self):
+        released = []
+        font_paths = [str(self.font), "unreadable", str(self.system)]
+
+        def attribute(index, key):
+            if index == 1:
+                raise OSError("descriptor cannot be read")
+            return font_paths[index]
+
+        def copy_string(value, buffer, capacity, encoding):
+            buffer.value = value.encode("utf-8")
+            return True
+
+        cf = types.SimpleNamespace(
+            CFArrayGetCount=lambda array: 3,
+            CFArrayGetValueAtIndex=lambda array, index: index,
+            CFURLCopyFileSystemPath=lambda url, style: url,
+            CFStringGetLength=lambda value: len(value),
+            CFStringGetCString=copy_string,
+            CFRelease=lambda value: released.append(value),
+        )
+        ct = types.SimpleNamespace(
+            CTFontCollectionCreateFromAvailableFonts=lambda options: "collection",
+            CTFontCollectionCreateMatchingFontDescriptors=lambda collection: "array",
+            CTFontDescriptorCopyAttribute=attribute,
+        )
+        pointer = types.SimpleNamespace(in_dll=lambda library, key: "url-key")
+        diagnostics = []
+        with (
+            patch.object(fl.ctypes, "CDLL", side_effect=[cf, ct]),
+            patch.object(fl.ctypes, "c_void_p", pointer),
+        ):
+            paths = fl.mac_font_paths(diagnostics=diagnostics)
+        self.assertEqual(paths, {self.font, self.system})
+        self.assertEqual(len(diagnostics), 1)
+        self.assertIn("CoreText descriptor 1", diagnostics[0])
+        self.assertEqual(released[-2:], ["array", "collection"])
+        self.assertEqual(released.count(str(self.font)), 2)
+        self.assertEqual(released.count(str(self.system)), 2)
+
+    @unittest.skipUnless(sys.platform == "darwin", "Requires native macOS CoreText")
+    def test_native_macos_coretext_finds_readable_font(self):
+        paths = fl.mac_font_paths(diagnostics=[])
+        self.assertTrue(any(fl.inventory([path]) for path in paths if path.is_file()))
+
+    def test_windows_directories_find_user_system_and_cached_office_fonts(self):
+        system_dir = self.root / "windows/Fonts"
+        local_data = self.root / "local"
+        user_dir = local_data / "Microsoft/Windows/Fonts"
+        cache = local_data / "Microsoft/FontCache/4"
+        expected = {
+            system_dir / "system.ttf",
+            user_dir / "user.ttf",
+            cache / "CloudFonts/Family/12345.ttf",
+        }
+        for path in expected | {cache / "PreviewFont/preview.ttf"}:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(sfnt())
+        diagnostics = []
+        with (
+            patch.object(fl.sys, "platform", "win32"),
+            patch.dict(
+                os.environ,
+                {"WINDIR": str(system_dir.parent), "LOCALAPPDATA": str(local_data)},
+            ),
+            patch.object(
+                fl, "windows_font_paths", side_effect=OSError("registry unavailable")
+            ),
+            patch.object(fl, "command_lines", return_value=[]),
+        ):
+            paths = fl.discover_system([], diagnostics=diagnostics)
+        self.assertEqual(set(paths), {p.resolve() for p in expected})
+        self.assertEqual(len(diagnostics), 1)
+        self.assertIn("registry unavailable", diagnostics[0])
+
+    def test_macos_moved_office_and_cached_fonts_exclude_preview_fonts(self):
+        moved_app = self.root / "Moved apps/Microsoft Word.app"
+        cache = self.root / "Library/Group Containers/UBF8T346G9.Office/FontCache/4"
+        expected = {
+            moved_app / "Contents/Resources/DFonts/app.ttf",
+            cache / "CloudFonts/Family/98765.ttf",
+            self.root / "Library/Fonts/user.ttf",
+        }
+        for path in expected | {cache / "PreviewFont/preview.ttf"}:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(sfnt())
+        scan = fl.directory_font_paths
+
+        def local_directories(folder, **kwargs):
+            # 本例只扫描临时根目录，不借用执行机器的字体。
+            return scan(folder, **kwargs) if folder.is_relative_to(self.root) else set()
+
+        def commands(command, **kwargs):
+            return [str(moved_app), "relative.app"] if command[0] == "mdfind" else []
+
+        with (
+            patch.object(fl.sys, "platform", "darwin"),
+            patch.object(Path, "home", return_value=self.root),
+            patch.object(fl, "mac_font_paths", return_value=set()),
+            patch.object(fl, "command_lines", side_effect=commands),
+            patch.object(fl, "directory_font_paths", side_effect=local_directories),
+        ):
+            paths = fl.discover_system([])
+        self.assertEqual(set(paths), {p.resolve() for p in expected})
+        self.assertTrue(
+            all(
+                fl.font_faces(path)[0]["postscript_names"] == ["TestSong"]
+                for path in paths
+            )
+        )
+
+    def test_recursive_directory_failure_preserves_siblings_and_reports_failure(self):
+        unreadable = self.local / "denied"
+        unreadable.mkdir()
+        valid = self.local / "readable/family/123.ttf"
+        valid.parent.mkdir(parents=True)
+        valid.write_bytes(sfnt())
+        original_iterdir = Path.iterdir
+
+        def entries(folder):
+            if folder == unreadable:
+                raise PermissionError("one subdirectory denied")
+            return original_iterdir(folder)
+
+        diagnostics = []
+        with patch.object(Path, "iterdir", entries):
+            paths = fl.directory_font_paths(
+                self.local, recursive=True, diagnostics=diagnostics
+            )
+        self.assertEqual(paths, {self.font, valid})
+        self.assertEqual(len(diagnostics), 1)
+        self.assertIn(str(unreadable), diagnostics[0])
+
+    def test_directory_scan_does_not_follow_directory_symlinks(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "outside.ttf").write_bytes(sfnt())
+        link = self.local / "linked"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Host does not permit directory symlinks")
+        self.assertEqual(
+            fl.directory_font_paths(self.local, recursive=True), {self.font}
+        )
+
+    def test_directory_scan_does_not_follow_windows_junctions(self):
+        junction = self.local / "redirected"
+        junction.mkdir()
+        (junction / "outside.ttf").write_bytes(sfnt())
+        original_lstat = Path.lstat
+
+        def lstat(path, **kwargs):
+            if path == junction:
+                return types.SimpleNamespace(st_mode=0o040755, st_file_attributes=0x400)
+            return original_lstat(path, **kwargs)
+
+        with patch.object(Path, "lstat", lstat):
+            paths = fl.directory_font_paths(self.local, recursive=True)
+        self.assertEqual(paths, {self.font})
+
+    def test_optional_discovery_commands_distinguish_missing_from_failure(self):
+        cases = (
+            (["fc-list"], FileNotFoundError("not installed"), False),
+            (["fc-list"], PermissionError("not executable"), True),
+            (["fc-list"], subprocess.TimeoutExpired(["fc-list"], 30), True),
+            (["fc-list"], subprocess.CalledProcessError(1, ["fc-list"]), True),
+            (
+                ["kpsewhich", "absent.ttf"],
+                subprocess.CalledProcessError(1, ["kpsewhich"]),
+                False,
+            ),
+        )
+        for command, error, warned in cases:
+            with self.subTest(command=command, error=type(error).__name__):
+                diagnostics = []
+                with patch.object(fl.subprocess, "run", side_effect=error):
+                    self.assertEqual(
+                        fl.command_lines(command, diagnostics=diagnostics), []
+                    )
+                self.assertEqual(bool(diagnostics), warned)
+
+    def test_cli_reports_incomplete_discovery_on_success_and_missing_font(self):
+        self.font.unlink()
+        for action in ("prepare", "check"):
+            for found in (True, False):
+                with self.subTest(action=action, found=found):
+                    stdout, stderr = io.StringIO(), io.StringIO()
+                    argv = [
+                        "font_lock.py",
+                        action,
+                        "--lock",
+                        str(self.path),
+                        "--font-dir",
+                        str(self.local),
+                        "--report",
+                        str(self.report),
+                    ]
+                    with (
+                        contextlib.chdir(self.root),
+                        patch.object(sys, "argv", argv),
+                        patch.object(fl.sys, "platform", "darwin"),
+                        patch.object(
+                            fl,
+                            "mac_font_paths",
+                            side_effect=OSError("CoreText unavailable"),
+                        ),
+                        patch.object(
+                            fl,
+                            "command_lines",
+                            return_value=[str(self.system)] if found else [],
+                        ),
+                        patch.object(Path, "iterdir", side_effect=FileNotFoundError),
+                        contextlib.redirect_stdout(stdout),
+                        contextlib.redirect_stderr(stderr),
+                    ):
+                        self.assertEqual(fl.main(), 0 if found else 1)
+                    report = fl.read_report(self.report)
+                    self.assertEqual(
+                        report["status"], "prepared" if found else "failed"
+                    )
+                    self.assertEqual(len(report["discovery_warnings"]), 1)
+                    self.assertIn(
+                        "CoreText unavailable", report["discovery_warnings"][0]
+                    )
+                    self.assertIn("system font discovery incomplete", stderr.getvalue())
+                    if found:
+                        self.assertEqual(
+                            json.loads(stdout.getvalue())["discovery_warnings"],
+                            report["discovery_warnings"],
+                        )
+                        snapshot = fl.read_report(self.root / report["report"])
+                        self.assertEqual(
+                            snapshot["discovery_warnings"], report["discovery_warnings"]
+                        )
+                    else:
+                        self.assertIn(
+                            "Missing required fonts: TestSong", stderr.getvalue()
+                        )
 
     def test_pdf_wrong_family_requires_review(self):
         self.audit_case(
