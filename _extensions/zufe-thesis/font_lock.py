@@ -997,14 +997,25 @@ def prepare(
 
 
 def audit(report_path: Path, pdf: Path) -> dict:
-    """Check embedded face names, separately reporting ordinary TeX math fonts."""
+    """Check embedded face names, separately reporting ordinary TeX math fonts.
+
+    An audit failure can be retried with the same prepared snapshot. A failed
+    preparation (pdf_audit=not_run) must still be corrected before auditing.
+    """
     validate_report_destination(report_path, (pdf,))
     report = read_report(report_path)
-    if report["status"] not in ("prepared", "passed", "review_required"):
+    if report["status"] == "failed" and report["pdf_audit"] != "failed":
         raise FontLockError("Cannot audit a failed preparation")
+    if not report.get("fonts"):
+        raise FontLockError("Font report has no resolved fonts")
+    # 重试只保留字体准备结果，不能把上一份 PDF 的检查数据带入本次失败报告。
+    for field in ("embedded_fonts", "tex_math_fonts", "fonts_outside_lock", "unembedded_fonts"):
+        report.pop(field, None)
+    for row in report["fonts"].values():
+        row.pop("pdf_presence", None)
     report.pop("error", None)
     report["generator"] = REPORT_GENERATOR
-    report.update(status="failed", pdf_audit="failed")
+    report.update(status="failed", pdf_audit="failed", pdf=str(pdf.resolve()))
     try:
         result = subprocess.run(
             ["pdffonts", str(pdf)],

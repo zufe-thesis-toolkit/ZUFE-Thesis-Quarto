@@ -948,6 +948,68 @@ class FontLockTests(unittest.TestCase):
         with self.assertRaisesRegex(fl.FontLockError, "unembedded"):
             self.audit_case("TestSong CID TrueType Identity-H no no yes 4 0", "failed")
 
+    def test_pdf_audit_failure_can_retry_without_preparing_again(self):
+        header = "name type encoding emb sub uni object ID\n----\n"
+        valid = types.SimpleNamespace(
+            stdout=header + "ABCDEF+TestSong CID TrueType Identity-H yes yes yes 4 0\n"
+        )
+        failures = [
+            FileNotFoundError("pdffonts unavailable"),
+            subprocess.CalledProcessError(1, ["pdffonts", "missing.pdf"]),
+            subprocess.TimeoutExpired("pdffonts", 30),
+            types.SimpleNamespace(stdout=header),
+            types.SimpleNamespace(
+                stdout=header + "TestSong CID TrueType Identity-H no no yes 4 0\n"
+            ),
+        ]
+        with contextlib.chdir(self.root):
+            for failure in failures:
+                with self.subTest(failure=failure):
+                    prepared = fl.prepare(self.path, self.report, self.local, system=False)
+                    snapshot = Path(prepared["report"])
+                    files = {
+                        path: path.read_bytes()
+                        for path in snapshot.parent.iterdir()
+                        if path != snapshot
+                    }
+                    with patch.object(fl.subprocess, "run", side_effect=[failure, valid]) as run:
+                        with self.assertRaises(fl.FontLockError):
+                            fl.audit(snapshot, self.root / "first.pdf")
+                        failed = fl.read_report(snapshot)
+                        self.assertEqual((failed["status"], failed["pdf_audit"]), ("failed", "failed"))
+                        result = fl.audit(snapshot, self.root / "corrected.pdf")
+                    self.assertEqual(run.call_count, 2)
+                    self.assertEqual(result["status"], "passed")
+                    self.assertEqual(result["pdf_audit"], "matched_names")
+                    self.assertEqual(result["pdf"], str((self.root / "corrected.pdf").resolve()))
+                    self.assertNotIn("error", result)
+                    self.assertEqual(result["unembedded_fonts"], [])
+                    self.assertEqual(files, {path: path.read_bytes() for path in files})
+
+    def test_pdf_retry_does_not_reuse_previous_pdf_observations(self):
+        self.audit_case("TestSong CID TrueType Identity-H yes yes yes 4 0", "passed")
+        missing = self.root / "missing.pdf"
+        with patch.object(fl.subprocess, "run", side_effect=FileNotFoundError("pdffonts")):
+            with self.assertRaises(fl.FontLockError):
+                fl.audit(self.report, missing)
+        report = fl.read_report(self.report)
+        self.assertEqual(report["pdf"], str(missing.resolve()))
+        self.assertEqual(report["pdf_audit"], "failed")
+        for field in ("embedded_fonts", "tex_math_fonts", "fonts_outside_lock", "unembedded_fonts"):
+            self.assertNotIn(field, report)
+        self.assertNotIn("pdf_presence", report["fonts"]["song"])
+
+    def test_pdf_audit_rejects_failed_preparation(self):
+        self.font.unlink()
+        with contextlib.chdir(self.root), self.assertRaises(fl.FontLockError):
+            fl.prepare(self.path, self.report, self.local, system=False)
+        before = self.report.read_bytes()
+        with patch.object(fl.subprocess, "run") as run:
+            with self.assertRaisesRegex(fl.FontLockError, "failed preparation"):
+                fl.audit(self.report, self.root / "sample.pdf")
+        run.assert_not_called()
+        self.assertEqual(self.report.read_bytes(), before)
+
     def audit_case(self, lines, expected):
         fl.write_json(
             self.report,
