@@ -15,6 +15,32 @@
 
 硕博长标题可显式断行，但扉页留白仍为固定版式；标题过长时，完成日期可能被挤到下一页。定稿时检查封面及双语扉页，必要时缩短标题或调整断行。
 
+### 入口改名、移动与 Git
+
+默认根入口 `index.qmd` 的生成文件已由模板 `.gitignore` 保护。改名或移动入口时，请同步更新 `_quarto.yml` 的 `project.render`，并调整已有 include、图片和文献的相对路径。例如入口改为 `papers/thesis.qmd`：
+
+```yaml
+project:
+  type: default
+  render: [papers/thesis.qmd]
+  output-dir: _output
+```
+
+保留项目其余格式配置，并建议在项目根 `.gitignore` 追加对应入口的精确路径：
+
+```gitignore
+/papers/thesis.tex
+/papers/thesis.pdf
+/papers/thesis_files/
+```
+
+- 根入口改为 `thesis.qmd` 时去掉上述 `papers/`；移为 `papers/index.qmd` 时将 `thesis` 换成 `index`。
+- `_output/` 和各层级复制的 `zufe-quarto` 排版资源会被忽略，`_extensions/` 内的实际源码仍可提交。
+- 不建议使用全局 `*.tex`、`*.pdf`，以免隐藏手写 LaTeX 或参考素材。
+- `quarto add` 不会配置项目根 `.gitignore`，需按自己的入口和输出位置维护规则。
+
+## 图表与文献
+
 ```markdown
 ![研究框架](assets/workflow.pdf){#fig-workflow width=80%}
 

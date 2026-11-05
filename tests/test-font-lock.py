@@ -85,6 +85,39 @@ class FontLockTests(unittest.TestCase):
             [{"face_index": 0, "postscript_names": ["TestSong"]}],
         )
 
+    def test_packaging_stages_directory_and_system_fonts_without_filename_collisions(self):
+        spec = importlib.util.spec_from_file_location("packaging_checks", Path(__file__).with_name("test-packaging.py"))
+        packaging = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packaging)
+        # 两个系统路径可有同名字体文件；离线副本仍须保留两个不同字形。
+        self.lock["fonts"]["hei"] = {"postscript_name": "TestHei", "file": "hei.ttf"}
+        self.lock["roles"]["heiti"] = "hei"
+        self.save()
+        other = self.root / "other/system.ttf"
+        other.parent.mkdir()
+        other.write_bytes(sfnt("TestHei"))
+        for mode in ("mixed", "system-only", "cross-hint"):
+            if mode == "system-only":
+                self.font.unlink()
+                self.local.rmdir()
+            if mode == "cross-hint":
+                # 系统文件可以合法地与另一字形的提示名同名。
+                self.system = self.system.rename(self.root / "hei.ttf")
+            with self.subTest(mode=mode), patch.object(
+                packaging.font_loader, "discover_system", return_value=[self.system, other]
+            ):
+                destination = self.root / mode
+                selected = packaging.stage_test_fonts(self.local, destination, self.path)
+                self.assertEqual(selected["song"]["source"], "fonts-directory" if mode == "mixed" else "system")
+                self.assertEqual(selected["hei"]["source"], "system")
+                copied, missing = fl.resolve(fl.load_lock(self.path), destination, system=False)
+                self.assertFalse(missing)
+                self.assertEqual(set(copied), {"song", "hei"})
+        with patch.object(packaging.font_loader, "discover_system", return_value=[]):
+            with self.assertRaisesRegex(RuntimeError, "Missing required fonts"):
+                packaging.stage_test_fonts(self.local, self.root / "missing", self.path)
+        self.assertFalse((self.root / "missing").exists())
+
     def test_folder_wins_without_system_lookup(self):
         with patch.object(
             fl, "discover_system", side_effect=AssertionError("must not query system")

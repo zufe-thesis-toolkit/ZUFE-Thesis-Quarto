@@ -21,7 +21,7 @@
 
 > [!WARNING]
 >
-> 本项目仅维护和验证 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。
+> 本项目目前仅维护和验证 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。
 >
 > 这不代表其他平台一定无法使用，但用户需自行准备 XeLaTeX、TeX 宏包及配套的 BibLaTeX/Biber，并检查最终 PDF。
 
@@ -90,7 +90,8 @@ quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
 
 随后设置 `format: zufe-thesis-pdf`。
 
-`use template` 会附带 `.gitignore`，默认忽略预览缓存、输出 PDF、生成的 TeX 和复制的排版资源；写作源文件仍可正常提交。`add` 不会改动已有项目的 `.gitignore`。
+> [!NOTE]
+> `use template` 会附带 `.gitignore`，默认忽略预览缓存、输出 PDF、生成的 TeX 和复制的排版资源，写作源文件仍可正常提交。入口改名或移动时，按[写作说明](docs/writing.md#入口改名移动与-git)修正路径。`add` 命令不会改动已有项目的 `.gitignore`。
 
 以下脚本路径按 Release ZIP 安装编写。使用 GitHub 简写命令安装时，扩展位于 `_extensions/SeraphinaGlacia/zufe-thesis/`，脚本和字体目录都需使用这个路径。
 
