@@ -98,7 +98,7 @@ def check_spacing(template: Path, report_dir: Path) -> dict:
         AssertionError: A label is missing or the XeLaTeX compilation fails.
         subprocess.TimeoutExpired: Compilation exceeds two minutes.
     """
-    font_directory = Path(os.environ.get("ZUFE_FONT_DIR", EXTENSION / "zufe-quarto-assets/fonts")).resolve()
+    font_directory = Path(os.environ.get("ZUFE_FONT_DIR", "/fonts")).resolve()
     source, cases = measurement_source(template.read_text(encoding="utf-8"))
     report_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="zufe-abstract-spacing-") as temporary:
@@ -106,7 +106,7 @@ def check_spacing(template: Path, report_dir: Path) -> dict:
         shutil.copy2(EXTENSION / "zufe-quarto.cls", project)
         shutil.copytree(EXTENSION / "zufe-quarto-assets", project / "zufe-quarto-assets")
         prepared = subprocess.run(
-            [sys.executable, str(EXTENSION / "font_lock.py"), "prepare", "--font-dir",
+            [sys.executable, str(EXTENSION / "fonts.py"), "prepare", "--font-dir",
              str(font_directory)],
             cwd=project, capture_output=True, text=True, check=True,
         )

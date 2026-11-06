@@ -9,7 +9,6 @@ docs/
 tests/
 scripts/
 .docker/
-zufe
 CONTRIBUTING.md
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf
@@ -25,6 +24,3 @@ CONTRIBUTING.md
 /zufe-quarto.cls
 /zufe-quarto-assets/
 _output/
-
-# Private user lock profiles are not starter content.
-/fonts.lock.json

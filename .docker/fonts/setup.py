@@ -28,11 +28,8 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 IDS = ("song", "hei", "kai", "fs", "li", "times", "times-bold", "times-italic", "times-bi")
-_LOCKED_CACHES: set[Path] = set()
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_EXTENSION = SCRIPT_DIR.parents[1] / "_extensions/zufe-thesis"
-CORE_URL = "https://downloads.sourceforge.net/corefonts/times32.exe"
-CORE_SHA = "db56595ec6ef5d3de5c24994f001f03b2a13e37cee27bc25c58f6f43e8f807ab"
 CORE_FONTS = {
     "times.ttf": "4e98adeff8ccc8ef4e3ece8d4547e288ff85fdc9c7ca711a4599c234874bbe86",
     "timesbd.ttf": "4357b63cef20c01661a53c5dae70ffd20cb4765503aaed6d38b17a57c5a90bff",
@@ -51,7 +48,7 @@ def asset(name: str) -> Path:
 
 
 def loader_module():
-    spec = importlib.util.spec_from_file_location("zufe_font_lock", asset("font_lock.py"))
+    spec = importlib.util.spec_from_file_location("zufe_fonts", asset("fonts.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -95,23 +92,12 @@ def verify(cache: Path, specs: dict, loader, *, require_complete: bool = True,
            expected_manifest: str | None = None) -> dict:
     """Check all recorded bytes and identities, and optionally require all nine faces."""
     if (cache / ".font-transaction").exists():
-        raise SetupError("Unfinished font import; run bootstrap to recover its verified journal")
+        raise SetupError("Unfinished font commit; run bootstrap to recover its verified journal")
     manifest = read_manifest(cache)
     if expected_manifest and sha256(cache / "manifest.json") != expected_manifest.lower():
         raise SetupError("Cache manifest SHA-256 differs from the expected snapshot")
     for identity, row in manifest["fonts"].items():
-        if (identity not in specs or not isinstance(row.get("file"), str)
-                or Path(row["file"]).name != row["file"]
-                or Path(row["file"]).suffix.lower() not in loader.SUFFIXES):
-            raise SetupError(f"Unexpected cache entry: {identity}")
-        path = cache / row["file"]
-        if path.is_symlink() or not path.is_file() or sha256(path) != row.get("sha256"):
-            raise SetupError(f"Missing or modified cached font: {identity}")
-        faces = loader.font_faces(path)
-        face = next((face for face in faces if face["face_index"] == row.get("face_index")), None)
-        expected = specs[identity]["postscript_name"]
-        if row.get("postscript_name") != expected or face is None or expected not in face["postscript_names"]:
-            raise SetupError(f"Wrong internal font identity: {identity}")
+        check_font(cache / row["file"], identity, row, specs, loader)
     # 未登记的同名字族也可能被加载器选中，因此拒绝缓存内的额外字体文件。
     if any(path.is_symlink() for path in cache.rglob("*")):
         raise SetupError("Symlinks are not allowed inside a verified font cache")
@@ -130,41 +116,32 @@ def verify(cache: Path, specs: dict, loader, *, require_complete: bool = True,
 
 @contextmanager
 def mutation_lock(cache: Path):
-    """Serialize first-run downloads and imports, including nested import calls."""
-    cache = cache.resolve()
-    if cache in _LOCKED_CACHES:
-        yield
-        return
+    """Hold the process lock for one complete cache preparation or recovery."""
     cache.mkdir(parents=True, exist_ok=True)
     lock = cache / ".setup.lock"
     if lock.is_symlink():
         raise SetupError("Refusing font cache lock symlink")
     with lock.open("a+b") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-        _LOCKED_CACHES.add(cache)
-        try:
-            yield
-        finally:
-            _LOCKED_CACHES.remove(cache)
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        yield
 
 
 def payload_name(identity: str) -> str:
     return hashlib.sha256(identity.encode()).hexdigest() + ".blob"
 
 
-def check_payload(path: Path, identity: str, row: dict, specs: dict, loader) -> None:
+def check_font(path: Path, identity: str, row: dict, specs: dict, loader) -> None:
     if (identity not in specs or Path(row["file"]).suffix.lower() not in loader.SUFFIXES
             or path.is_symlink() or not path.is_file() or sha256(path) != row["sha256"]):
-        raise SetupError("Invalid staged font payload: " + identity)
+        raise SetupError("Missing, modified or unexpected font: " + identity)
     expected = specs[identity]["postscript_name"]
     if row.get("postscript_name") != expected or not any(
             face["face_index"] == row.get("face_index") and expected in face["postscript_names"]
             for face in loader.font_faces(path)):
-        raise SetupError("Wrong staged font identity: " + identity)
+        raise SetupError("Wrong internal font identity: " + identity)
 
 
-def recover_import(cache: Path, specs: dict, loader) -> None:
+def recover_commit(cache: Path, specs: dict, loader) -> None:
     """Roll forward only a complete, validated journal prepared by this tool."""
     transaction = cache / ".font-transaction"
     if not transaction.exists():
@@ -181,9 +158,9 @@ def recover_import(cache: Path, specs: dict, loader) -> None:
         raise SetupError("Font cache changed outside its pending transaction")
     prior_files = {row["file"]: row for row in previous["fonts"].values()}
     target_files = {row["file"] for row in target["fonts"].values()}
-    # Validate the entire proposed state before replacing any live file.
+    # 所有暂存字形通过核验后才写入缓存，避免中断后接纳损坏的提交。
     for identity, row in target["fonts"].items():
-        check_payload(transaction / payload_name(identity), identity, row, specs, loader)
+        check_font(transaction / payload_name(identity), identity, row, specs, loader)
         destination = cache / row["file"]
         if destination.is_symlink():
             raise SetupError("Refusing font transaction destination symlink")
@@ -211,16 +188,19 @@ def recover_import(cache: Path, specs: dict, loader) -> None:
             if obsolete.is_symlink() or sha256(obsolete) != row["sha256"]:
                 raise SetupError("Refusing to delete changed prior font: " + filename)
             obsolete.unlink()
-    # Publish completion atomically before removing payloads. An interrupted
-    # cleanup must not turn a committed cache back into a damaged transaction.
+    # 先原子标记事务完成；清理中断不能使已提交缓存重新成为未完成事务。
     completed = Path(tempfile.mkdtemp(prefix=".font-completed-", dir=cache))
     transaction.replace(completed)
     shutil.rmtree(completed)
 
 
-def import_fonts(source: Path, cache: Path, specs: dict, loader, *, origin: dict,
+def install_fonts(source: Path, cache: Path, specs: dict, loader, *, origin: dict,
                  required: tuple[str, ...] = ()) -> dict:
-    """Merge recognized fonts with a recoverable, validated commit journal."""
+    """Install validated source faces while the caller holds the cache lock.
+
+    The journal preserves the previous manifest and all target payloads, so an
+    interrupted commit can recover without trusting partially copied fonts.
+    """
     source = source.resolve()
     selected, _ = loader.resolve({"fonts": specs}, source, system=False)
     if not selected:
@@ -228,65 +208,37 @@ def import_fonts(source: Path, cache: Path, specs: dict, loader, *, origin: dict
     missing_required = set(required) - set(selected)
     if missing_required:
         raise SetupError("Source did not contain expected fonts: " + ", ".join(sorted(missing_required)))
-    with mutation_lock(cache):
-        recover_import(cache, specs, loader)
-        verify(cache, specs, loader, require_complete=False)
-        previous = read_manifest(cache)
-        target = json.loads(json.dumps(previous))
-        for identity, row in selected.items():
-            original = Path(row["path"])
-            target["fonts"][identity] = {"file": original.name,
-                "postscript_name": row["postscript_name"], "face_index": row["face_index"],
-                "sha256": sha256(original), "source_file": original.name, "origin": origin}
-        filenames = [row["file"].casefold() for row in target["fonts"].values()]
-        if len(filenames) != len(set(filenames)):
-            raise SetupError("Imported filename collides with another selected font")
-        with tempfile.TemporaryDirectory(prefix=".font-stage-", dir=cache) as directory:
-            staging = Path(directory)
-            for identity, row in target["fonts"].items():
-                original = Path(selected[identity]["path"]) if identity in selected else cache / row["file"]
-                destination = staging / payload_name(identity)
-                shutil.copyfile(original, destination)
-                check_payload(destination, identity, row, specs, loader)
-            write_manifest(staging, target)
-            (staging / "previous").mkdir()
-            write_manifest(staging / "previous", previous)
-            (staging / "transaction.json").write_text(json.dumps({"schema_version": 1,
-                "previous_manifest_sha256": sha256(cache / "manifest.json") if (cache / "manifest.json").exists() else None}))
-            staging.rename(cache / ".font-transaction")
-        recover_import(cache, specs, loader)
-        return verify(cache, specs, loader, require_complete=False)
+    verify(cache, specs, loader, require_complete=False)
+    previous = read_manifest(cache)
+    target = json.loads(json.dumps(previous))
+    for identity, row in selected.items():
+        original = Path(row["path"])
+        target["fonts"][identity] = {"file": original.name,
+            "postscript_name": row["postscript_name"], "face_index": row["face_index"],
+            "sha256": sha256(original), "origin": origin}
+    filenames = [row["file"].casefold() for row in target["fonts"].values()]
+    if len(filenames) != len(set(filenames)):
+        raise SetupError("Imported filename collides with another selected font")
+    with tempfile.TemporaryDirectory(prefix=".font-stage-", dir=cache) as directory:
+        staging = Path(directory)
+        for identity, row in target["fonts"].items():
+            original = Path(selected[identity]["path"]) if identity in selected else cache / row["file"]
+            destination = staging / payload_name(identity)
+            shutil.copyfile(original, destination)
+            check_font(destination, identity, row, specs, loader)
+        write_manifest(staging, target)
+        (staging / "previous").mkdir()
+        write_manifest(staging / "previous", previous)
+        (staging / "transaction.json").write_text(json.dumps({"schema_version": 1,
+            "previous_manifest_sha256": sha256(cache / "manifest.json") if (cache / "manifest.json").exists() else None}))
+        staging.rename(cache / ".font-transaction")
+    recover_commit(cache, specs, loader)
+    return verify(cache, specs, loader, require_complete=False)
 
 
 def microsoft_font_host(host: str | None) -> bool:
     """Allow the Microsoft service and its HTTPS Microsoft CDN redirects."""
     return bool(host and (host == "microsoft.com" or host.endswith(".microsoft.com")))
-
-def obtain(value: str, expected_sha: str | None, destination: Path) -> tuple[Path, dict]:
-    """Resolve the local Times archive or download its pinned HTTPS package."""
-    remote = value.startswith("https://")
-    if "://" in value and not remote:
-        raise SetupError("Only HTTPS downloads are supported")
-    if expected_sha and not re.fullmatch(r"[a-fA-F0-9]{64}", expected_sha):
-        raise SetupError("Expected SHA-256 must contain 64 hexadecimal digits")
-    if remote:
-        if not expected_sha:
-            raise SetupError("Remote archives require an expected SHA-256")
-        print(f"Downloading {value}", file=sys.stderr, flush=True)
-        with urlopen(value, timeout=60) as response, destination.open("wb") as output:
-            final = urlparse(response.url)
-            if final.scheme != "https":
-                raise SetupError("Download redirected away from HTTPS")
-            shutil.copyfileobj(response, output, length=1024 * 1024)
-        path = destination
-    else:
-        path = Path(value).expanduser().resolve()
-        if not path.is_file():
-            raise SetupError(f"Media file does not exist: {path}")
-    digest = sha256(path)
-    if expected_sha and digest != expected_sha.lower():
-        raise SetupError("Source SHA-256 mismatch; nothing was imported")
-    return path, {"source": value if remote else path.name, "sha256": digest}
 
 
 def download_source(source: dict, directory: Path, *, microsoft: bool = False) -> Path:
@@ -331,7 +283,7 @@ def download_source(source: dict, directory: Path, *, microsoft: bool = False) -
                     if not match or int(match[1]) != offset or int(match[3]) != source["bytes"]:
                         raise SetupError("Server returned an unexpected byte range")
                 elif status == 200:
-                    # Some CDNs ignore Range; restart instead of appending a duplicate.
+                    # CDN 忽略 Range 时从头写入，不能追加重复内容。
                     offset = 0
                 else:
                     raise SetupError(f"Unexpected download HTTP status: {status}")
@@ -359,106 +311,75 @@ def download_source(source: dict, directory: Path, *, microsoft: bool = False) -
     return destination
 
 
-def bootstrap(args, cache: Path, specs: dict, loader) -> dict:
-    """Acquire missing original faces from pinned remote sources, then verify all."""
+def extract_times(archive: Path, output: Path) -> None:
+    """Extract the pinned Times package and verify all four unmodified payloads."""
+    completed = subprocess.run(
+        ["cabextract", "-q", "-d", str(output), str(archive)],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60,
+    )
+    if completed.returncode:
+        raise SetupError(f"Times extraction failed:\n{completed.stdout[-4000:]}")
+    names = {path.name.lower(): path for path in output.iterdir() if path.is_file()}
+    for name, expected in CORE_FONTS.items():
+        if name not in names or sha256(names[name]) != expected:
+            raise SetupError(f"Corefonts payload SHA-256 mismatch: {name}")
+
+
+def bootstrap(cache: Path, specs: dict, loader) -> dict:
+    """Prepare missing faces, preserving complete caches and recovering interrupted commits.
+
+    A complete cache is verified without writes or network access. Incomplete
+    caches acquire one process lock for recovery, pinned downloads and commits.
+    """
     if (not (cache / ".font-transaction").exists()
             and set(specs).issubset(read_manifest(cache)["fonts"])):
         return verify(cache, specs, loader)
     with mutation_lock(cache):
-        recover_import(cache, specs, loader)
-        return bootstrap_locked(args, cache, specs, loader)
-
-
-def bootstrap_locked(args, cache: Path, specs: dict, loader) -> dict:
-    result = verify(cache, specs, loader, require_complete=False)
-    if not result["missing"]:
-        return result
-    sources = json.loads((SCRIPT_DIR / "sources.json").read_text(encoding="utf-8"))
-    media = (args.media_cache or cache / ".media").expanduser().resolve()
-    groups = (("song", ("song",)), ("hei", ("hei",)), ("kai", ("kai",)),
-              ("fs", ("fs",)), ("lisu", ("li",)), ("corefonts", IDS[5:]))
-    for source_id, required in groups:
-        if not set(required).intersection(result["missing"]):
-            continue
-        source = sources[source_id]
-        path = download_source(source, media, microsoft=source.get("official_microsoft_source", False))
-        origin = dict(source)
-        if source_id == "corefonts":
-            result = corefonts(argparse.Namespace(archive=str(path), accept_license=False,
-                               origin=origin), cache, specs, loader)
-        else:
-            # Download blobs have no font suffix: only the committed font is discoverable.
+        recover_commit(cache, specs, loader)
+        result = verify(cache, specs, loader, require_complete=False)
+        if not result["missing"]:
+            return result
+        sources = json.loads((SCRIPT_DIR / "sources.json").read_text(encoding="utf-8"))
+        media = cache / ".media"
+        groups = (("song", ("song",)), ("hei", ("hei",)), ("kai", ("kai",)),
+                  ("fs", ("fs",)), ("lisu", ("li",)), ("corefonts", IDS[5:]))
+        for source_id, required in groups:
+            if not set(required).intersection(result["missing"]):
+                continue
+            source = sources[source_id]
+            path = download_source(source, media, microsoft=source.get("official_microsoft_source", False))
+            # 下载缓存不使用字体后缀；只有正式提交的文件能被字体加载器发现。
             with tempfile.TemporaryDirectory(prefix="zufe-font-") as directory:
-                shutil.copyfile(path, Path(directory) / source["filename"])
-                result = import_fonts(Path(directory), cache, specs, loader,
-                                      origin=origin, required=required)
-        if not args.keep_media:
+                staging = Path(directory)
+                if source_id == "corefonts":
+                    extract_times(path, staging)
+                else:
+                    shutil.copyfile(path, staging / source["filename"])
+                result = install_fonts(staging, cache, specs, loader, origin=source, required=required)
             path.unlink()
-    result = verify(cache, specs, loader)
-    if media.is_dir() and not any(media.iterdir()):
-        media.rmdir()
-    return result
-
-
-def run(command: list[str]) -> str:
-    completed = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1800)
-    if completed.returncode:
-        raise SetupError(f"Archive command failed ({command[0]}):\n{completed.stdout[-4000:]}")
-    return completed.stdout
-
-
-def corefonts(args, cache: Path, specs: dict, loader) -> dict:
-    """Fetch the historical Microsoft corefonts Times package with Debian's hashes."""
-    if shutil.which("cabextract") is None:
-        raise SetupError("cabextract is required")
-    with tempfile.TemporaryDirectory(prefix="zufe-corefonts-") as directory:
-        scratch = Path(directory)
-        archive, origin = obtain(args.archive or CORE_URL, CORE_SHA, scratch / "times32.exe")
-        output = scratch / "extracted"
-        output.mkdir()
-        run(["cabextract", "-q", "-d", str(output), str(archive)])
-        names = {p.name.lower(): p for p in output.iterdir() if p.is_file()}
-        for name, expected in CORE_FONTS.items():
-            if name not in names or sha256(names[name]) != expected:
-                raise SetupError(f"Corefonts payload SHA-256 mismatch: {name}")
-        result = import_fonts(output, cache, specs, loader, origin={"kind": "corefonts", "license_url": "https://corefonts.sourceforge.net/eula.htm", "license_acknowledged": bool(args.accept_license), "license_status": "not-verified", **(getattr(args, "origin", None) or origin)}, required=IDS[5:])
-        for name, path in names.items():
-            if name in ("licen.txt", "license.txt", "readme.txt"):
-                shutil.copyfile(path, cache / ("corefonts-" + name))
-        return result
+        if media.is_dir() and not any(media.iterdir()):
+            media.rmdir()
+        return verify(cache, specs, loader)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path(os.environ.get("ZUFE_FONT_DIR", "/fonts")))
-    parser.add_argument("--lock", type=Path, default=asset("fonts.lock.json"))
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("status")
-    boot = commands.add_parser("bootstrap", help="Fetch all missing original fonts from pinned remote sources")
-    boot.add_argument("--media-cache", type=Path, help="Resumable source cache (default: FONT_CACHE/.media)")
-    boot.add_argument("--keep-media", action="store_true", help="Keep downloaded sources after successful import")
+    commands.add_parser("bootstrap", help="Fetch missing fonts from pinned remote sources")
     check = commands.add_parser("verify")
     check.add_argument("--expect-manifest-sha256")
-    importing = commands.add_parser("import")
-    importing.add_argument("directory", type=Path)
-    core = commands.add_parser("corefonts")
-    core.add_argument("--archive", help="Use an already downloaded times32.exe")
-    core.add_argument("--accept-license", action="store_true")
     args = parser.parse_args()
     try:
         loader = loader_module()
-        lock = loader.load_lock(args.lock)
-        specs = {identity: lock["fonts"][identity] for identity in IDS}
+        specs = {identity: loader.FONT_FACES[identity] for identity in IDS}
         cache = args.cache.expanduser().resolve()
         if args.action in ("verify", "status"):
             result = verify(cache, specs, loader, require_complete=args.action == "verify",
                             expected_manifest=getattr(args, "expect_manifest_sha256", None))
-        elif args.action == "import":
-            result = import_fonts(args.directory, cache, specs, loader, origin={"kind": "local-directory"})
-        elif args.action == "corefonts":
-            result = corefonts(args, cache, specs, loader)
-        elif args.action == "bootstrap":
-            result = bootstrap(args, cache, specs, loader)
+        else:
+            result = bootstrap(cache, specs, loader)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

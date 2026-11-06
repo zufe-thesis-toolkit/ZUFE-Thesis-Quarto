@@ -1,4 +1,4 @@
-"""Runner safety contracts; execute via verify.py --self-test in its locked environment."""
+"""Runner safety contracts; run directly inside the verification image."""
 
 import importlib.util
 import os
@@ -10,6 +10,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
@@ -34,25 +35,6 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("failure diagnostic", log.read_text())
         self.assertIn("failure diagnostic", runner.run(command, self.root, log, expect_failure=True))
 
-    @unittest.skipIf(os.name == "nt", "The simulated Python executable uses a POSIX shebang")
-    def test_pandoc_rejects_old_python_even_with_optimization(self):
-        executable = self.root / "old-python"
-        executable.write_text(
-            f"#!{sys.executable}\nimport sys\nfrom pathlib import Path\n"
-            "if sys.argv[1] != '-c':\n Path('unexpected-prepare').write_text('wrong version passed');sys.exit(99)\n"
-            "sys.version_info=(3,9,0,'final',0)\nexec(sys.argv[2])\n"
-        )
-        executable.chmod(0o755)
-        source = self.root / "paper.qmd"
-        source.write_text("---\ntitle: Font gate\n---\n\nBody.\n")
-        output = runner.run(["quarto", "pandoc", str(source), "--to", "latex", "--lua-filter",
-                             str(runner.REPOSITORY / "_extensions/zufe-thesis/zufe.lua")],
-                            self.root, self.root / "python-gate.log", expect_failure=True,
-                            env={"ZUFE_FONT_PYTHON": str(executable), "PYTHONOPTIMIZE": "1"})
-        self.assertIn("Python 3.10+", output)
-        self.assertFalse((self.root / "unexpected-prepare").exists())
-
-    @unittest.skipIf(os.name == "nt", "POSIX descendant cleanup; Windows uses taskkill /T")
     def test_timeout_stops_descendants_and_keeps_live_log(self):
         child = self.root / "child.py"
         child.write_text(
@@ -83,7 +65,6 @@ class RunnerTests(unittest.TestCase):
                 except ProcessLookupError:
                     pass
 
-    @unittest.skipIf(os.name == "nt", "POSIX SIGTERM cancellation")
     def test_sigterm_stops_parallel_commands_and_restores_handlers(self):
         previous = signal.getsignal(signal.SIGTERM)
         with runner.command_signals():
@@ -138,10 +119,10 @@ class RunnerTests(unittest.TestCase):
             "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/LICENSE.upstream",
             "_extensions/zufe-thesis/_extension.yml",
             "_extensions/zufe-thesis/zufe-quarto-assets/.gitignore",
-            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/zufe-quarto-assets/InitFile/school.png",
         }
         discard = {
+            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/private.ttf",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/SOURCES.json",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/renamed-font.bin",
@@ -159,11 +140,59 @@ class RunnerTests(unittest.TestCase):
         for relative in keep | discard:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("" if relative in keep and path.name == ".gitkeep" else "fixture")
+            path.write_text("" if path.name == ".gitkeep" else "fixture")
         (self.root / ".git").write_text("gitdir: /unavailable/host/worktree\n")
         archive = runner.installation_archive(self.root, self.root)
         with zipfile.ZipFile(archive) as package:
             self.assertEqual(set(package.namelist()), keep)
+
+    def test_process_group_permission_error_requires_no_live_members(self):
+        process = Mock(pid=12345)
+        for state in ("Z", "S"):
+            with self.subTest(state=state), patch.object(os, "killpg", side_effect=PermissionError), \
+                    patch.object(subprocess, "check_output", return_value=f"12345 {state}\n"):
+                if state == "Z":
+                    runner.stop_process_tree(process)
+                    process.wait.assert_called_with(timeout=10)
+                else:
+                    with self.assertRaises(PermissionError):
+                        runner.stop_process_tree(process)
+
+    def test_cleanup_ignores_repeated_interruptions_and_restores_handler(self):
+        def interrupt(number, frame):
+            raise KeyboardInterrupt
+
+        previous = signal.signal(signal.SIGTERM, interrupt)
+        self.addCleanup(signal.signal, signal.SIGTERM, previous)
+        process = Mock(pid=12345)
+        with patch.object(os, "killpg"), patch.object(
+                time, "sleep", side_effect=lambda _: os.kill(os.getpid(), signal.SIGTERM)):
+            try:
+                runner.stop_process_tree(process)
+            except KeyboardInterrupt:
+                self.fail("A repeated signal interrupted process-group cleanup")
+        process.wait.assert_called_once_with(timeout=10)
+        self.assertIs(signal.getsignal(signal.SIGTERM), interrupt)
+
+    def test_cli_scopes_keep_full_matrix_and_isolate_targeted_runs(self):
+        hooks = ("native_layout_checks", "code_style_checks", "font_integration_checks",
+                 "negative_checks", "lifecycle_checks")
+        for name, arguments, expected_cases, expected_hooks in (
+            ("full", [], 15, [2, 1, 1, 1, 1]),
+            ("case", ["--case", "master"], 1, [0, 0, 0, 0, 0]),
+            ("fonts", ["--only", "font-integration"], 0, [0, 0, 1, 0, 0]),
+        ):
+            work = self.root / name
+            commands = [str(runner.__file__), "--source", "fixture.zip", "--work-dir", str(work), *arguments]
+            with self.subTest(scope=name), patch.object(sys, "argv", commands), \
+                    patch.object(runner, "run", return_value="test runtime"), \
+                    patch.object(runner, "render_case", return_value={}) as render, \
+                    patch.multiple(runner, **{hook: Mock() for hook in hooks}):
+                self.assertEqual(runner.main(), 0)
+                self.assertEqual(render.call_count, expected_cases)
+                self.assertEqual([getattr(runner, hook).call_count for hook in hooks], expected_hooks)
+                if name == "full":
+                    self.assertEqual([call.args[0] for call in render.call_args_list[:10]], list(runner.CASES))
 
     def test_font_role_acceptance_reads_actual_pdf_text_fonts(self):
         pdf = self.root / "roles.pdf"

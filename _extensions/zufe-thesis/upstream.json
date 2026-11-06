@@ -1,9 +1,0 @@
-{
-  "repository": "sqsssq/ZUFE-Thesis",
-  "tag": "v2.0.2",
-  "commit": "02095c182db4d356538eb7ac5dad36e133b4ce89",
-  "deviations": [
-    "字体按 fonts.lock.json 指定字族：扩展资源目录 zufe-quarto-assets/fonts/ 优先，其次同字族系统字体；不检查版本和哈希，缺失时报错，不跨字族回退。字体文件不在线分发。页面字体角色、字号与样式仍沿用模板定义。",
-    "普通 QMD 插图默认使用 htbp，对应上游插图示例的显式选项；单图 fig-pos 设置优先，原生 LaTeX 未指定位置时仍沿用 class 默认规则。"
-  ]
-}

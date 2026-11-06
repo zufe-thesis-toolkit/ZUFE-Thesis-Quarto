@@ -33,4 +33,3 @@ _output/
 
 # Private fonts in the extension and copied render resources stay local.
 **/zufe-quarto-assets/fonts/*
-!**/zufe-quarto-assets/fonts/.gitkeep

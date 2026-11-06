@@ -6,7 +6,6 @@
 !.docker/tex/
 !.docker/tex/Dockerfile
 !.docker/tex/fonts.conf
-!.docker/tex/zufe-fonts
 !.docker/tex/zufe-run
 !.docker/quarto/
 !.docker/quarto/Dockerfile
@@ -18,8 +17,7 @@
 !.docker/fonts/licenses/corefonts.txt
 !_extensions/
 !_extensions/zufe-thesis/
-!_extensions/zufe-thesis/font_lock.py
-!_extensions/zufe-thesis/fonts.lock.json
+!_extensions/zufe-thesis/fonts.py
 !scripts/
 !scripts/verify.py
 !scripts/verify.py.lock

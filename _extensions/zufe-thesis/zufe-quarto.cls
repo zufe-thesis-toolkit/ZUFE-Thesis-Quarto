@@ -2,7 +2,7 @@
 % This is file "zufe.cls".
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
-% 排版基线见 upstream.json；字体由 fonts.lock.json 按字族绑定。
+% 上游基线见仓库 docs/docker.md；字体由 fonts.py 固定绑定。
 \newcommand{\zufeTemplateVersion}{2.0.2}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
@@ -123,7 +123,7 @@
 \ifdefined\zufeLockedFonts
   \input{\zufeLockedFonts}
 \else
-  \ClassError{zufe-quarto}{Font bindings missing}{Render through Quarto or prepare fonts with font_lock.py first.}
+  \ClassError{zufe-quarto}{Font bindings missing}{Render through Quarto or prepare fonts with fonts.py first.}
 \fi
 
 \pdfstringdefDisableCommands{%

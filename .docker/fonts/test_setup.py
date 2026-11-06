@@ -1,5 +1,4 @@
 """Offline integrity and acquisition-boundary tests for the runtime font cache."""
-import argparse
 import hashlib
 import importlib.util
 import json
@@ -59,18 +58,19 @@ class RuntimeFontTests(unittest.TestCase):
                       "hei": {"file": "hei.ttf", "postscript_name": "TestHei"}}
         (self.source / "renamed.ttf").write_bytes(font_bytes("TestSong"))
 
-    def importing(self, **kwargs):
-        return setup.import_fonts(self.source, self.cache, self.specs, self.loader,
-                                  origin={"kind": "test"}, **kwargs)
+    def install(self, **kwargs):
+        with setup.mutation_lock(self.cache):
+            return setup.install_fonts(self.source, self.cache, self.specs, self.loader,
+                                       origin={"kind": "test"}, **kwargs)
 
     def test_partial_import_merges_then_verifies_exact_bytes(self):
-        result = self.importing()
+        result = self.install()
         self.assertEqual(result["missing"], ["hei"])
-        self.assertEqual(result["fonts"]["song"]["source_file"], "renamed.ttf")
+        self.assertEqual(result["fonts"]["song"]["file"], "renamed.ttf")
         with self.assertRaisesRegex(setup.SetupError, "Missing original"):
             setup.verify(self.cache, self.specs, self.loader)
         (self.source / "other.ttf").write_bytes(font_bytes("TestHei"))
-        result = self.importing()
+        result = self.install()
         self.assertEqual(result["status"], "verified")
         setup.verify(self.cache, self.specs, self.loader, expected_manifest=result["manifest_sha256"])
         (self.cache / "renamed.ttf").write_bytes(font_bytes("TestSong") + b"changed")
@@ -79,23 +79,23 @@ class RuntimeFontTests(unittest.TestCase):
 
     def test_required_source_faces_checked_before_cache_mutation(self):
         with self.assertRaisesRegex(setup.SetupError, "expected fonts"):
-            self.importing(required=("hei",))
-        self.assertFalse(self.cache.exists())
+            self.install(required=("hei",))
+        self.assertFalse((self.cache / "manifest.json").exists())
 
     def test_wrong_internal_name_rejected(self):
         (self.source / "song.ttf").write_bytes(font_bytes("WrongFamily"))
         with self.assertRaisesRegex(ValueError, "not TestSong"):
-            self.importing()
-        self.assertFalse(self.cache.exists())
+            self.install()
+        self.assertFalse((self.cache / "manifest.json").exists())
 
     def test_unrecorded_font_rejected_before_loader_can_select_it(self):
-        self.importing()
+        self.install()
         (self.cache / "duplicate.ttf").write_bytes(font_bytes("TestSong"))
         with self.assertRaisesRegex(setup.SetupError, "Unrecorded"):
             setup.verify(self.cache, self.specs, self.loader, require_complete=False)
 
     def test_symlink_cannot_escape_cache(self):
-        self.importing()
+        self.install()
         (self.cache / "renamed.ttf").unlink()
         (self.cache / "renamed.ttf").symlink_to(self.source / "renamed.ttf")
         with self.assertRaisesRegex(setup.SetupError, "modified"):
@@ -190,21 +190,16 @@ class RuntimeFontTests(unittest.TestCase):
 
     def test_complete_bootstrap_never_contacts_network(self):
         (self.source / "other.ttf").write_bytes(font_bytes("TestHei"))
-        self.importing()
+        self.install()
         before = {path.name: path.read_bytes() for path in self.cache.iterdir()}
         with patch.object(setup, "urlopen") as network, patch.object(Path, "mkdir", side_effect=PermissionError):
-            result = setup.bootstrap(argparse.Namespace(), self.cache, self.specs, self.loader)
+            result = setup.bootstrap(self.cache, self.specs, self.loader)
             network.assert_not_called()
         self.assertEqual(result["status"], "verified")
         self.assertEqual({path.name: path.read_bytes() for path in self.cache.iterdir()}, before)
 
-    def test_source_digest_mismatch_prevents_extraction(self):
-        with self.assertRaisesRegex(setup.SetupError, "SHA-256 mismatch"):
-            setup.obtain(str(self.source / "renamed.ttf"), "0" * 64, self.root / "out")
-
     def bootstrap_sources(self):
-        lock = self.loader.load_lock(setup.asset("fonts.lock.json"))
-        specs = {identity: lock["fonts"][identity] for identity in setup.IDS}
+        specs = {identity: self.loader.FONT_FACES[identity] for identity in setup.IDS}
         names = {"song": "simsun.ttf", "hei": "SimHei.TTF", "kai": "simkai.ttf",
                  "fs": "simfang.ttf", "lisu": "simli.ttf"}
         payloads = {key: font_bytes(specs["li" if key == "lisu" else key]["postscript_name"])
@@ -230,21 +225,19 @@ class RuntimeFontTests(unittest.TestCase):
             return Response(payloads[request.full_url.rsplit("/", 1)[1]], url=request.full_url)
         expected_times = {name.lower(): hashlib.sha256(data).hexdigest() for name, data in times.items()}
         with patch.object(setup, "SCRIPT_DIR", self.root), patch.object(setup, "urlopen", side_effect=response) as network, \
-             patch.object(setup, "CORE_SHA", sources["corefonts"]["sha256"]), patch.object(setup, "CORE_FONTS", expected_times):
-            result = setup.bootstrap(argparse.Namespace(media_cache=None, keep_media=True),
-                                     self.cache, specs, self.loader)
+             patch.object(setup, "CORE_FONTS", expected_times):
+            result = setup.bootstrap(self.cache, specs, self.loader)
         self.assertEqual(network.call_count, 6)
         self.assertEqual(result["status"], "verified")
         self.assertEqual(set(result["fonts"]), set(setup.IDS))
         self.assertEqual(result["fonts"]["hei"]["file"], "SimHei.TTF")
         self.assertEqual(result["fonts"]["times"]["file"], "Times.TTF")
-        self.assertTrue((self.cache / ".media/lisu.download").is_file())
+        self.assertFalse((self.cache / ".media").exists())
         self.assertEqual(result["fonts"]["li"]["origin"]["license_status"], "not-verified")
-        self.assertFalse(any(p.suffix.lower() in self.loader.SUFFIXES for p in (self.cache / ".media").iterdir()))
         before = (self.cache / "manifest.json").read_bytes()
         (self.root / "sources.json").write_text("source configuration changed")
         with patch.object(setup, "urlopen") as network, patch.object(Path, "mkdir", side_effect=PermissionError):
-            setup.bootstrap(argparse.Namespace(), self.cache, specs, self.loader)
+            setup.bootstrap(self.cache, specs, self.loader)
             network.assert_not_called()
         self.assertEqual((self.cache / "manifest.json").read_bytes(), before)
 
@@ -253,17 +246,16 @@ class RuntimeFontTests(unittest.TestCase):
         payload = payloads["song"]
         with patch.object(setup, "SCRIPT_DIR", self.root), patch.object(
             setup, "urlopen", return_value=Response(payload[:-1] + b"x")
-        ), patch.object(setup, "import_fonts") as importing:
+        ), patch.object(setup, "install_fonts") as installing:
             with self.assertRaisesRegex(setup.SetupError, "SHA-256 mismatch"):
-                setup.bootstrap(argparse.Namespace(media_cache=None, keep_media=False),
-                                self.cache, specs, self.loader)
-        importing.assert_not_called()
+                setup.bootstrap(self.cache, specs, self.loader)
+        installing.assert_not_called()
         self.assertFalse((self.cache / "manifest.json").exists())
         self.assertFalse((self.cache / ".media/song.download").exists())
         self.assertFalse((self.cache / ".media/song.download.part").exists())
 
     def test_manifest_path_injection_rejected(self):
-        self.importing()
+        self.install()
         path = self.cache / "manifest.json"
         manifest = json.loads(path.read_text())
         manifest["fonts"]["song"]["file"] = "../source/renamed.ttf"
@@ -280,16 +272,16 @@ class RuntimeFontTests(unittest.TestCase):
             real_write(directory, manifest)
         with patch.object(setup, "write_manifest", side_effect=fail_live_manifest):
             with self.assertRaisesRegex(OSError, "disk full"):
-                self.importing()
+                self.install()
         self.assertTrue((self.cache / ".font-transaction").is_dir())
         self.assertFalse((self.cache / "manifest.json").exists())
 
     def test_failed_manifest_commit_recovers_from_verified_journal_offline(self):
         self.interrupted_import()
-        with self.assertRaisesRegex(setup.SetupError, "Unfinished font import"):
+        with self.assertRaisesRegex(setup.SetupError, "Unfinished font commit"):
             setup.verify(self.cache, self.specs, self.loader)
         with patch.object(setup, "urlopen") as network:
-            result = setup.bootstrap(argparse.Namespace(), self.cache, self.specs, self.loader)
+            result = setup.bootstrap(self.cache, self.specs, self.loader)
             network.assert_not_called()
         self.assertEqual(result["status"], "verified")
         self.assertFalse((self.cache / ".font-transaction").exists())
@@ -299,13 +291,13 @@ class RuntimeFontTests(unittest.TestCase):
         staged = self.cache / ".font-transaction" / setup.payload_name("song")
         original = staged.read_bytes()
         staged.write_bytes(original + b"changed")
-        with self.assertRaisesRegex(setup.SetupError, "Invalid staged"):
-            setup.bootstrap(argparse.Namespace(), self.cache, self.specs, self.loader)
+        with self.assertRaisesRegex(setup.SetupError, "modified"):
+            setup.bootstrap(self.cache, self.specs, self.loader)
         staged.write_bytes(original)
         unknown = self.cache / "unknown.ttf"
         unknown.write_bytes(font_bytes("AnotherFont"))
         with self.assertRaisesRegex(setup.SetupError, "Unrecorded font outside"):
-            setup.bootstrap(argparse.Namespace(), self.cache, self.specs, self.loader)
+            setup.bootstrap(self.cache, self.specs, self.loader)
         self.assertTrue(unknown.exists())
 
     def test_interrupted_committed_journal_cleanup_does_not_block_cache(self):
@@ -318,10 +310,10 @@ class RuntimeFontTests(unittest.TestCase):
             return real_remove(directory, *args, **kwargs)
         with patch.object(setup.shutil, "rmtree", side_effect=fail_cleanup):
             with self.assertRaisesRegex(OSError, "cleanup interrupted"):
-                self.importing()
+                self.install()
         self.assertFalse((self.cache / ".font-transaction").exists())
         with patch.object(setup, "urlopen") as network:
-            result = setup.bootstrap(argparse.Namespace(), self.cache, self.specs, self.loader)
+            result = setup.bootstrap(self.cache, self.specs, self.loader)
         network.assert_not_called()
         self.assertEqual(result["status"], "verified")
 

@@ -33,7 +33,7 @@ docker compose -f .docker/compose.yaml run --build --rm --user "$(id -u):$(id -g
 
 这条命令构建 TeX 基础镜像与 Quarto 派生镜像，自动准备字体，再渲染 `index.qmd`。输出为 `_output/index.pdf`。基础镜像也可单独供上游 LaTeX 工程使用，见 [Docker 环境](docs/docker.md)。
 
-首次字体下载约 **60.1 MB**，保存在独立的 `zufe-fonts` 数据卷中；镜像构建还需下载工具和宏包。已有完整字体缓存时只做核验，论文始终在关闭网络的容器内编译。字体不随源码、镜像或发行包分发；官方来源与私有缓存不等于已取得独立 Linux 使用许可，见[字体许可说明](docs/font-licensing-review.md)。
+首次字体下载约 **60.1 MB**，保存在独立的 `zufe-fonts` 数据卷中；镜像构建还需下载工具和宏包。已有完整字体缓存时只做核验，论文始终在关闭网络的容器内编译。字体不随源码、镜像或发行包分发；官方来源与私有缓存不等于已取得独立 Linux 使用许可，见[字体来源与许可说明](docs/font.md#使用许可)。
 
 ### 1.2 日常写作
 
@@ -235,7 +235,7 @@ $$ {#eq-mean}
 - [常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)：环境、日期、字体与参考文献问题。
 - [Docker 环境](docs/docker.md)：镜像分层、运行参数与上游 LaTeX 工程。
 - [字体准备](docs/font.md)：原版字体获取、私有缓存与字体核验。
-- [开发指南](CONTRIBUTING.md)：容器检查、打包与 CI。
+- [开发指南](CONTRIBUTING.md)：容器检查与打包。
 - [CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
 新增代码使用 [AGPL-3.0](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE)；上游模板保留 [MIT](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.upstream)。

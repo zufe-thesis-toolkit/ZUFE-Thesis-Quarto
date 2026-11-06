@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Resolve exact font faces: project fonts first, then the same system family.
+"""Resolve exact font faces from the Docker font volume and installed TeX fonts.
 
-Python 3.10+, standard library only. No pinned versions/hashes, installation or downloads.
+Python 3.10+, standard library only. Acquisition and byte-integrity checks belong
+to the runtime bootstrap; this module validates identities, stages render snapshots
+and audits embedded PDF fonts without installation or downloads.
 """
 
 from __future__ import annotations
 
 import argparse
-import ctypes
 import hashlib
 import json
 import os
@@ -26,12 +27,86 @@ LATIN_ROLES = ("latin-main", "latin-sans", "latin-mono")
 SHAPES = ("regular", "bold", "italic", "bold_italic")
 EXTRA_SHAPES = ("slanted", "bold_slanted", "small_caps", "small_caps_slanted")
 SUFFIXES = (".ttf", ".otf", ".ttc")
-DEFAULT_FONT_DIR = Path(__file__).resolve().parent / "zufe-quarto-assets" / "fonts"
+DEFAULT_FONT_DIR = Path("/fonts")
+# 保留已生成报告的归属标记，模块改名不应使旧报告失效。
 REPORT_GENERATOR = "zufe-thesis/font-lock"
 REPORT_STATUSES = {"failed", "prepared", "passed", "review_required"}
 
 
-class FontLockError(ValueError):
+# 这里只固定上游字族和字形；下载来源与下载完整性由 Docker 安装器维护。
+FONT_FACES = {
+    identity: {"postscript_name": postscript, "file": filename}
+    for identity, postscript, filename in (
+        ("song", "SimSun", "simsun.ttc"),
+        ("hei", "SimHei", "simhei.ttf"),
+        ("kai", "KaiTi", "kaiti.ttf"),
+        ("fs", "FangSong", "fangsong.ttf"),
+        ("li", "LiSu", "simli.ttf"),
+        ("times", "TimesNewRomanPSMT", "times.ttf"),
+        ("times-bold", "TimesNewRomanPS-BoldMT", "timesbd.ttf"),
+        ("times-italic", "TimesNewRomanPS-ItalicMT", "timesi.ttf"),
+        ("times-bi", "TimesNewRomanPS-BoldItalicMT", "timesbi.ttf"),
+    )
+}
+FONT_FACES.update({
+    name.lower(): {"postscript_name": name, "file": name.lower() + ".otf"}
+    for name in (
+        *(f"LMSans{size}-{shape}" for shape in ("Regular", "Oblique") for size in (8, 9, 10, 12, 17)),
+        "LMSans10-Bold", "LMSans10-BoldOblique",
+        *(f"LMMono{size}-Regular" for size in (8, 9, 10, 12)),
+        "LMMonoLt10-Bold", "LMMono10-Italic", "LMMonoLt10-BoldOblique",
+        "LMMonoSlant10-Regular", "LMMonoCaps10-Regular", "LMMonoCaps10-Oblique",
+        "LMRomanCaps10-Regular",
+    )
+})
+
+
+def font_profile() -> dict:
+    """Return independent copies of the upstream font identities and role bindings.
+
+    Latin Modern optical ranges match the upstream fontspec defaults. Docker's
+    installer uses FONT_FACES to select the nine downloaded faces; TeX provides
+    the remaining Latin Modern faces.
+    """
+    def optical(family, shape, ranges):
+        return [
+            {"range": span, "font": f"{family}{size}-{shape}"}
+            for span, size in ranges
+        ]
+
+    sans_ranges = (("-8.5", 8), ("8.5-9.5", 9), ("9.5-11", 10), ("11-15.5", 12), ("15.5-", 17))
+    mono_ranges = (("-8.5", 8), ("8.5-9.5", 9), ("9.5-11", 10), ("11-", 12))
+    roles = dict(zip(CJK_ROLES, ("song", "hei", "kai", "fs", "li")))
+    roles.update({
+        "latin-main": dict(zip(SHAPES, ("times", "times-bold", "times-italic", "times-bi"))),
+        "latin-sans": {
+            "regular": optical("lmsans", "regular", sans_ranges),
+            "bold": "lmsans10-bold",
+            "italic": optical("lmsans", "oblique", sans_ranges),
+            "bold_italic": "lmsans10-boldoblique",
+            "slanted": optical("lmsans", "oblique", sans_ranges),
+            "bold_slanted": "lmsans10-boldoblique",
+            "small_caps": "lmromancaps10-regular",
+        },
+        "latin-mono": {
+            "regular": optical("lmmono", "regular", mono_ranges),
+            "bold": "lmmonolt10-bold",
+            "italic": "lmmono10-italic",
+            "bold_italic": "lmmonolt10-boldoblique",
+            "slanted": "lmmonoslant10-regular",
+            "bold_slanted": "lmmonolt10-boldoblique",
+            "small_caps": "lmmonocaps10-regular",
+            "small_caps_slanted": "lmmonocaps10-oblique",
+        },
+    })
+    return {
+        "schema_version": 2,
+        "fonts": {key: face.copy() for key, face in FONT_FACES.items()},
+        "roles": roles,
+    }
+
+
+class FontError(ValueError):
     """Missing or invalid font identity prevents rendering."""
 
 
@@ -46,7 +121,7 @@ def font_faces(path: Path) -> list[dict]:
 
         def read(offset: int, count: int) -> bytes:
             if offset < 0 or count < 0 or offset + count > size or count > 16_000_000:
-                raise FontLockError(f"Invalid font table: {path}")
+                raise FontError(f"Invalid font table: {path}")
             stream.seek(offset)
             return stream.read(count)
 
@@ -54,7 +129,7 @@ def font_faces(path: Path) -> list[dict]:
         if head[:4] == b"ttcf":
             count = struct.unpack_from(">I", head, 8)[0]
             if not 1 <= count <= 1024:
-                raise FontLockError(f"Invalid collection: {path}")
+                raise FontError(f"Invalid collection: {path}")
             offsets = struct.unpack(f">{count}I", read(12, 4 * count))
         else:
             offsets = (0,)
@@ -62,7 +137,7 @@ def font_faces(path: Path) -> list[dict]:
         for index, offset in enumerate(offsets):
             header = read(offset, 12)
             if header[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
-                raise FontLockError(f"Unsupported font: {path}")
+                raise FontError(f"Unsupported font: {path}")
             count = struct.unpack_from(">H", header, 4)[0]
             tables = {}
             for tag, _, start, length in struct.iter_unpack(
@@ -70,15 +145,15 @@ def font_faces(path: Path) -> list[dict]:
             ):
                 tables[tag] = (start, length)
             if b"fvar" in tables:
-                raise FontLockError(f"Variable fonts are not supported: {path}")
+                raise FontError(f"Variable fonts are not supported: {path}")
             if b"name" not in tables:
                 continue
             table = read(*tables[b"name"])
             if len(table) < 6:
-                raise FontLockError(f"Invalid name table: {path}")
+                raise FontError(f"Invalid name table: {path}")
             _, count, strings = struct.unpack_from(">HHH", table)
             if 6 + count * 12 > len(table):
-                raise FontLockError(f"Invalid name records: {path}")
+                raise FontError(f"Invalid name records: {path}")
             names: dict[int, set[str]] = {}
             for n in range(count):
                 platform, _encoding, _language, key, length, start = struct.unpack_from(
@@ -87,7 +162,7 @@ def font_faces(path: Path) -> list[dict]:
                 if key != 6 or platform not in (0, 1, 3):
                     continue
                 if strings + start + length > len(table):
-                    raise FontLockError(f"Invalid name string: {path}")
+                    raise FontError(f"Invalid name string: {path}")
                 raw = table[strings + start : strings + start + length]
                 try:
                     value = raw.decode(
@@ -144,162 +219,10 @@ def command_lines(
         return []
 
 
-def mac_font_paths(*, diagnostics: list[str] | None = None) -> set[Path]:
-    """Enumerate already available CoreText font URLs; never request activation.
-
-    Unreadable descriptors append diagnostics without discarding other paths.
-    Framework loading failures propagate to the system discovery coordinator.
-    """
-    cf = ctypes.CDLL(
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
-    )
-    ct = ctypes.CDLL("/System/Library/Frameworks/CoreText.framework/CoreText")
-    ptr = ctypes.c_void_p
-
-    def bind(lib, name, result, *args):
-        fn = getattr(lib, name)
-        fn.restype, fn.argtypes = result, list(args)
-        return fn
-
-    create = bind(ct, "CTFontCollectionCreateFromAvailableFonts", ptr, ptr)
-    descriptors = bind(ct, "CTFontCollectionCreateMatchingFontDescriptors", ptr, ptr)
-    count = bind(cf, "CFArrayGetCount", ctypes.c_long, ptr)
-    at = bind(cf, "CFArrayGetValueAtIndex", ptr, ptr, ctypes.c_long)
-    attr = bind(ct, "CTFontDescriptorCopyAttribute", ptr, ptr, ptr)
-    urlpath = bind(cf, "CFURLCopyFileSystemPath", ptr, ptr, ctypes.c_long)
-    length = bind(cf, "CFStringGetLength", ctypes.c_long, ptr)
-    string = bind(
-        cf,
-        "CFStringGetCString",
-        ctypes.c_bool,
-        ptr,
-        ptr,
-        ctypes.c_long,
-        ctypes.c_uint32,
-    )
-    release = bind(cf, "CFRelease", None, ptr)
-    key = ptr.in_dll(ct, "kCTFontURLAttribute")
-    collection = create(None)
-    if not collection:
-        raise OSError("CoreText did not create an available-font collection")
-    array = None
-    paths = set()
-    try:
-        array = descriptors(collection)
-        for i in range(count(array) if array else 0):
-            url = value = None
-            try:
-                url = attr(at(array, i), key)
-                if not url:
-                    continue
-                value = urlpath(url, 0)
-                if value:
-                    buf = ctypes.create_string_buffer(length(value) * 4 + 1)
-                    if not string(value, buf, len(buf), 0x08000100):
-                        raise OSError(
-                            "CoreText could not convert the font path to UTF-8"
-                        )
-                    paths.add(Path(buf.value.decode("utf-8")))
-            except (OSError, UnicodeError) as exc:
-                record_discovery_failure(diagnostics, f"CoreText descriptor {i}", exc)
-            finally:
-                if value:
-                    release(value)
-                if url:
-                    release(url)
-    finally:
-        if array:
-            release(array)
-        if collection:
-            release(collection)
-    return paths
-
-
-def windows_font_paths(*, diagnostics: list[str] | None = None) -> set[Path]:
-    """Read per-user and system font registrations without admin privileges.
-
-    Missing keys are normal. Unreadable keys or values append diagnostics and
-    do not prevent inspecting the remaining registrations.
-    """
-    import winreg
-
-    paths = set()
-    system = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-    user = (
-        Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local")))
-        / "Microsoft/Windows/Fonts"
-    )
-    for hive, base, label in (
-        (winreg.HKEY_LOCAL_MACHINE, system, "HKEY_LOCAL_MACHINE"),
-        (winreg.HKEY_CURRENT_USER, user, "HKEY_CURRENT_USER"),
-    ):
-        try:
-            with winreg.OpenKey(
-                hive, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"
-            ) as key:
-                for index in range(winreg.QueryInfoKey(key)[1]):
-                    try:
-                        _, value, _ = winreg.EnumValue(key, index)
-                    except OSError as exc:
-                        record_discovery_failure(
-                            diagnostics, f"Windows Fonts {label} value {index}", exc
-                        )
-                        continue
-                    if isinstance(value, str):
-                        path = Path(os.path.expandvars(value))
-                        paths.add(path if path.is_absolute() else base / path)
-        except FileNotFoundError:
-            continue
-        except OSError as exc:
-            record_discovery_failure(diagnostics, f"Windows Fonts {label}", exc)
-    return paths
-
-
-def directory_font_paths(
-    folder: Path, *, recursive: bool = False, diagnostics: list[str] | None = None
-) -> set[Path]:
-    """Inspect a known font directory, keeping readable siblings after failures.
-
-    Missing directories are normal. Recursion stays within the supplied tree
-    and does not follow directory symlinks; no application or download is started.
-    """
-    paths = set()
-    pending = [folder]
-    while pending:
-        current = pending.pop()
-        try:
-            for path in current.iterdir():
-                try:
-                    if recursive:
-                        entry_stat = path.lstat()
-                        if stat.S_ISDIR(entry_stat.st_mode):
-                            # Windows junction 仍报告为目录；避免跨出字体树或循环。
-                            reparse_point = getattr(
-                                stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400
-                            )
-                            if (
-                                not getattr(entry_stat, "st_file_attributes", 0)
-                                & reparse_point
-                            ):
-                                pending.append(path)
-                            continue
-                    if path.suffix.lower() in SUFFIXES:
-                        paths.add(path)
-                except FileNotFoundError:
-                    continue
-                except OSError as exc:
-                    record_discovery_failure(diagnostics, str(path), exc)
-        except (FileNotFoundError, NotADirectoryError):
-            continue
-        except OSError as exc:
-            record_discovery_failure(diagnostics, str(current), exc)
-    return paths
-
-
 def discover_system(
     hints: list[str], *, diagnostics: list[str] | None = None
 ) -> list[Path]:
-    """Read native registrations, Fontconfig and TeX's installed font tree.
+    """Read Fontconfig and TeX's installed font tree in the Linux container.
 
     A failed source appends diagnostics and leaves other candidates available.
     Missing optional tools, directories and files are not discovery failures.
@@ -311,66 +234,6 @@ def discover_system(
         )
         if p
     }
-    directories: list[tuple[Path, bool]] = []
-    if sys.platform == "darwin":
-        try:
-            paths.update(mac_font_paths(diagnostics=diagnostics))
-        except (OSError, AttributeError, ValueError) as exc:
-            record_discovery_failure(diagnostics, "CoreText", exc)
-        directories.extend(
-            (folder, True)
-            for folder in (
-                Path("/System/Library/Fonts"),
-                Path("/Library/Fonts"),
-                Path.home() / "Library/Fonts",
-            )
-        )
-        # Office 私有字体不一定注册到 CoreText；Spotlight 补充已移动的应用位置。
-        apps = {
-            root / f"Microsoft {app}.app"
-            for root in (Path("/Applications"), Path.home() / "Applications")
-            for app in ("Word", "Excel", "PowerPoint")
-        }
-        query = " || ".join(
-            f'kMDItemCFBundleIdentifier == "com.microsoft.{app}"'
-            for app in ("Word", "Excel", "Powerpoint")
-        )
-        apps.update(
-            Path(path)
-            for path in command_lines(["mdfind", query], diagnostics=diagnostics)
-            if Path(path).is_absolute() and Path(path).suffix.lower() == ".app"
-        )
-        directories.extend(
-            (app / "Contents/Resources/DFonts", False) for app in sorted(apps)
-        )
-        directories.append(
-            (
-                Path.home()
-                / "Library/Group Containers/UBF8T346G9.Office/FontCache/4/CloudFonts",
-                True,
-            )
-        )
-    elif sys.platform == "win32":
-        try:
-            paths.update(windows_font_paths(diagnostics=diagnostics))
-        except (OSError, ImportError) as exc:
-            record_discovery_failure(diagnostics, "Windows Fonts registry", exc)
-        local_app_data = Path(
-            os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))
-        )
-        directories.extend(
-            (folder, True)
-            for folder in (
-                Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
-                local_app_data / "Microsoft/Windows/Fonts",
-                local_app_data / "Microsoft/FontCache/4/CloudFonts",
-            )
-        )
-    # 只检查已知字体根目录；不遍历整个应用数据目录，也不读取 PreviewFont。
-    for folder, recursive in directories:
-        paths.update(
-            directory_font_paths(folder, recursive=recursive, diagnostics=diagnostics)
-        )
     for hint in hints:
         paths.update(
             Path(p)
@@ -395,104 +258,9 @@ def unique_fields(pairs: list[tuple[str, object]]) -> dict:
     result = {}
     for key, value in pairs:
         if key in result:
-            raise FontLockError(f"Duplicate JSON field: {key}")
+            raise FontError(f"Duplicate JSON field: {key}")
         result[key] = value
     return result
-
-
-def load_lock(path: Path) -> dict:
-    """Validate identities and bindings; there is no executable TeX in this format."""
-    try:
-        lock = json.loads(
-            path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields
-        )
-        if (
-            set(lock) != {"schema_version", "fonts", "roles"}
-            or lock["schema_version"] != 2
-        ):
-            raise FontLockError("Expected schema_version=2 with fonts and roles only")
-        if set(lock["roles"]) != set(CJK_ROLES + LATIN_ROLES) or not lock["fonts"]:
-            raise FontLockError(
-                "All five Chinese and three Latin font roles are required"
-            )
-        identities = set()
-        for identity, font in lock["fonts"].items():
-            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", identity) or reserved_filename(
-                identity
-            ):
-                raise FontLockError(f"Invalid font ID: {identity}")
-            if identity.casefold() in identities:
-                raise FontLockError(f"Font IDs differ only by case: {identity}")
-            identities.add(identity.casefold())
-            if set(font) != {"postscript_name", "file"}:
-                raise FontLockError(
-                    f"Font {identity} needs only postscript_name and file"
-                )
-            if not re.fullmatch(r"[A-Za-z0-9_.-]+", font["postscript_name"]):
-                raise FontLockError(f"Invalid PostScript face name: {identity}")
-            if (
-                not re.fullmatch(
-                    r"[A-Za-z0-9_.-]+\.(ttf|otf|ttc)", font["file"], re.IGNORECASE
-                )
-                or len(font["file"]) > 240
-                or reserved_filename(font["file"])
-            ):
-                raise FontLockError(f"Invalid filename: {identity}")
-        used = set()
-        for role, binding in lock["roles"].items():
-            if role in CJK_ROLES:
-                if not isinstance(binding, str) or binding not in lock["fonts"]:
-                    raise FontLockError(f"Invalid binding for {role}")
-                used.add(binding)
-                continue
-            if not set(SHAPES) <= set(binding) <= set(SHAPES + EXTRA_SHAPES):
-                raise FontLockError(
-                    f"Invalid Latin shapes (four basic shapes required): {role}"
-                )
-            for shape in binding.values():
-                if isinstance(shape, str):
-                    if shape not in lock["fonts"]:
-                        raise FontLockError(f"Unknown font: {shape}")
-                    used.add(shape)
-                    continue
-                if not isinstance(shape, list) or not shape:
-                    raise FontLockError(f"Invalid optical size mapping: {role}")
-                end = 0.0
-                for optical in shape:
-                    if (
-                        set(optical) != {"range", "font"}
-                        or optical["font"] not in lock["fonts"]
-                    ):
-                        raise FontLockError(f"Invalid optical font: {role}")
-                    if not re.fullmatch(
-                        r"(?:[0-9]+(?:\.[0-9]+)?)?-(?:[0-9]+(?:\.[0-9]+)?)?",
-                        optical["range"],
-                    ):
-                        raise FontLockError(f"Invalid optical size range: {role}")
-                    low, high = optical["range"].split("-")
-                    lower, upper = (
-                        float(low or 0),
-                        float(high) if high else float("inf"),
-                    )
-                    if lower != end or upper <= lower:
-                        raise FontLockError(
-                            "Optical ranges must cover all sizes without gaps"
-                        )
-                    end = upper
-                    used.add(optical["font"])
-                if end != float("inf"):
-                    raise FontLockError("Optical ranges must have an open upper bound")
-        if used != set(lock["fonts"]):
-            raise FontLockError("Remove unused fonts from the manifest")
-        return lock
-    except (
-        KeyError,
-        TypeError,
-        AttributeError,
-        UnicodeError,
-        json.JSONDecodeError,
-    ) as exc:
-        raise FontLockError(f"Malformed font lock: {exc}") from exc
 
 
 def reserved_filename(name: str) -> bool:
@@ -520,9 +288,9 @@ def inventory(
     for path in paths:
         try:
             result.extend((path.resolve(), face) for face in font_faces(path))
-        except (OSError, FontLockError, struct.error) as exc:
+        except (OSError, FontError, struct.error) as exc:
             if required_filenames and path.name.casefold() in required_filenames:
-                raise FontLockError(
+                raise FontError(
                     f"Unreadable font in fonts directory: {path}: {exc}"
                 ) from exc
             if diagnostic_filenames and path.name.casefold() in diagnostic_filenames:
@@ -531,7 +299,7 @@ def inventory(
 
 
 def resolve(
-    lock: dict,
+    profile: dict,
     font_dir: Path,
     *,
     system: bool = True,
@@ -546,7 +314,7 @@ def resolve(
     matching or changing the selected-font and missing-font return values.
     """
     if font_dir.exists() and not font_dir.is_dir():
-        raise FontLockError(f"Font directory is not a directory: {font_dir}")
+        raise FontError(f"Font directory is not a directory: {font_dir}")
     local_paths = sorted(
         (
             p
@@ -558,7 +326,7 @@ def resolve(
     # 无关的损坏/可变字体不应阻止可用字族；约定文件名损坏则明确报错。
     local = inventory(
         local_paths,
-        required_filenames={font["file"].casefold() for font in lock["fonts"].values()},
+        required_filenames={font["file"].casefold() for font in profile["fonts"].values()},
     )
     selected, missing = {}, []
 
@@ -586,7 +354,7 @@ def resolve(
         }
         return True
 
-    for identity, spec in lock["fonts"].items():
+    for identity, spec in profile["fonts"].items():
         named = [
             (path, face)
             for path, face in local
@@ -595,7 +363,7 @@ def resolve(
         if named and not any(
             spec["postscript_name"] in face["postscript_names"] for _, face in named
         ):
-            raise FontLockError(
+            raise FontError(
                 f"{spec['file']} is not {spec['postscript_name']}; remove or replace the wrong font file"
             )
         if not choose(identity, spec, local, "fonts-directory"):
@@ -603,10 +371,10 @@ def resolve(
     system_fonts = (
         inventory(
             discover_system(
-                [lock["fonts"][key]["file"] for key in missing], diagnostics=diagnostics
+                [profile["fonts"][key]["file"] for key in missing], diagnostics=diagnostics
             ),
             diagnostic_filenames={
-                lock["fonts"][key]["file"].casefold() for key in missing
+                profile["fonts"][key]["file"].casefold() for key in missing
             },
             diagnostics=diagnostics,
         )
@@ -615,7 +383,7 @@ def resolve(
     )
     errors = []
     for identity in missing:
-        spec = lock["fonts"][identity]
+        spec = profile["fonts"][identity]
         if not choose(identity, spec, system_fonts, "system"):
             errors.append(
                 {
@@ -628,60 +396,28 @@ def resolve(
 
 
 def read_report(path: Path) -> dict:
-    """Read a report owned by this tool, accepting legacy reports only at the default path.
-
-    Invalid or unrelated JSON is never adopted as an output file. Legacy reports
-    have no generator marker, so their complete preparation structure is checked.
-    """
+    """Read an owned report; invalid or unmarked JSON is never adopted as output."""
     try:
         report = json.loads(
             path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields
         )
         if not isinstance(report, dict):
-            raise FontLockError("Expected a font report object")
+            raise FontError("Expected a font report object")
         if (
             report.get("schema_version") != 2
             or report.get("status") not in REPORT_STATUSES
             or not isinstance(report.get("font_directory"), str)
             or not isinstance(report.get("pdf_audit"), str)
         ):
-            raise FontLockError("Invalid font report fields")
+            raise FontError("Invalid font report fields")
         if report.get("generator") != REPORT_GENERATOR:
-            legacy = (
-                "generator" not in report
-                and path.name == "fonts.used.json"
-                and path.parent.name == ".quarto"
-                and (
-                    (
-                        isinstance(report.get("fonts"), dict)
-                        and isinstance(report.get("roles"), dict)
-                        and set(report["roles"]) == set(CJK_ROLES + LATIN_ROLES)
-                        and isinstance(report.get("missing"), list)
-                    )
-                    or (
-                        report["status"] == "failed"
-                        and set(report)
-                        == {
-                            "schema_version",
-                            "status",
-                            "pdf_audit",
-                            "font_directory",
-                            "error",
-                        }
-                        and isinstance(report["error"], str)
-                    )
-                )
-            )
-            if not legacy:
-                raise FontLockError(
-                    "Existing JSON is not a font report owned by this tool"
-                )
+            raise FontError("Existing JSON is not a font report owned by this tool")
         if report["status"] != "failed" or "fonts" in report:
             fonts = report.get("fonts")
             if not isinstance(fonts, dict) or (
                 report["status"] != "failed" and not fonts
             ):
-                raise FontLockError("Font report has no resolved fonts")
+                raise FontError("Font report has no resolved fonts")
             for row in fonts.values():
                 if (
                     not isinstance(row, dict)
@@ -692,30 +428,30 @@ def read_report(path: Path) -> dict:
                     or row["face_index"] < 0
                     or row.get("source") not in ("fonts-directory", "system")
                 ):
-                    raise FontLockError("Invalid resolved font in report")
+                    raise FontError("Invalid resolved font in report")
         return report
     except (UnicodeError, json.JSONDecodeError, TypeError, KeyError) as exc:
-        raise FontLockError(f"Malformed font report {path}: {exc}") from exc
+        raise FontError(f"Malformed font report {path}: {exc}") from exc
 
 
 def validate_report_destination(path: Path, protected: tuple[Path, ...] = ()) -> None:
     """Reject source files, links and unknown existing files before any report write."""
     if path.suffix.lower() != ".json" or reserved_filename(path.name):
-        raise FontLockError(
+        raise FontError(
             "Report path must be a .json file, never a source or font file"
         )
     if path.is_symlink() or (path.exists() and path.stat().st_nlink > 1):
-        raise FontLockError(f"Report path must not be a symbolic or hard link: {path}")
+        raise FontError(f"Report path must not be a symbolic or hard link: {path}")
     for source in protected:
         if path.resolve() == source.resolve() or (
             path.exists() and source.exists() and path.samefile(source)
         ):
-            raise FontLockError(
+            raise FontError(
                 f"Report path must not overwrite an input file: {source}"
             )
     if path.exists():
         if not path.is_file():
-            raise FontLockError(f"Report path is not a file: {path}")
+            raise FontError(f"Report path is not a file: {path}")
         read_report(path)
 
 
@@ -741,7 +477,7 @@ def create_render_cache() -> Path:
     cache_root = Path(".quarto/zufe-fonts")
     for directory in (cache_root.parent, cache_root):
         if directory.is_symlink():
-            raise FontLockError(f"Build cache must not be a symbolic link: {directory}")
+            raise FontError(f"Build cache must not be a symbolic link: {directory}")
         directory.mkdir(exist_ok=True)
     # 随机标识只含十六进制字符，不让 Pandoc 为缓存名插入 TeX 转义。
     cache = cache_root / ("run-" + uuid.uuid4().hex)
@@ -753,11 +489,11 @@ def protect_build_reports() -> None:
     """Preserve existing Quarto ignore rules while hiding our fonts and latest report."""
     directory = Path(".quarto")
     if directory.is_symlink():
-        raise FontLockError("Build cache must not be a symbolic link: .quarto")
+        raise FontError("Build cache must not be a symbolic link: .quarto")
     directory.mkdir(exist_ok=True)
     guard = directory / ".gitignore"
     if guard.is_symlink():
-        raise FontLockError(f"Cache ignore file must not be a symbolic link: {guard}")
+        raise FontError(f"Cache ignore file must not be a symbolic link: {guard}")
     original = guard.read_text(encoding="utf-8") if guard.exists() else ""
     additions = [
         line
@@ -774,7 +510,7 @@ def protect_build_reports() -> None:
             )
             stream.write("\n".join(additions) + "\n")
         if guard.is_symlink():
-            raise FontLockError(
+            raise FontError(
                 f"Cache ignore file must not be a symbolic link: {guard}"
             )
         os.replace(temporary, guard)
@@ -783,7 +519,7 @@ def protect_build_reports() -> None:
             os.unlink(temporary)
 
 
-def latex_bindings(lock: dict, fonts: dict, cache: Path) -> str:
+def latex_bindings(profile: dict, fonts: dict, cache: Path) -> str:
     """Keep upstream AutoFakeBold/Slant for CJK and real Latin face/size choices."""
     lines = [r"\tracinglostchars=3"]
 
@@ -815,7 +551,7 @@ def latex_bindings(lock: dict, fonts: dict, cache: Path) -> str:
         )
 
     for role in CJK_ROLES:
-        identity = lock["roles"][role]
+        identity = profile["roles"][role]
         emit(
             r"\setCJKfamilyfont{" + role + "}",
             identity,
@@ -835,7 +571,7 @@ def latex_bindings(lock: dict, fonts: dict, cache: Path) -> str:
     ):
         emit(
             command,
-            lock["roles"][role],
+            profile["roles"][role],
             role + "default",
             ["AutoFakeBold", "AutoFakeSlant"],
         )
@@ -853,7 +589,7 @@ def latex_bindings(lock: dict, fonts: dict, cache: Path) -> str:
     for role, command in zip(
         LATIN_ROLES, (r"\setmainfont", r"\setsansfont", r"\setmonofont")
     ):
-        binding = lock["roles"][role]
+        binding = profile["roles"][role]
         options = []
         for shape, tex_shape in zip(
             SHAPES + EXTRA_SHAPES,
@@ -929,7 +665,7 @@ def snapshot_sources(fonts: dict) -> dict[str, Path]:
             or len(name) > 240
             or reserved_filename(name)
         ):
-            raise FontLockError(f"Source font basename is not safe for TeX: {name}")
+            raise FontError(f"Source font basename is not safe for TeX: {name}")
         digest = hashlib.sha256()
         with source.open("rb") as stream:
             for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -939,9 +675,9 @@ def snapshot_sources(fonts: dict) -> dict[str, Path]:
         if key in names:
             previous_name, previous_fingerprint = names[key]
             if previous_fingerprint != fingerprint:
-                raise FontLockError(f"Source font basenames collide with different bytes: {name}")
+                raise FontError(f"Source font basenames collide with different bytes: {name}")
             if previous_name != name:
-                raise FontLockError(f"Source font basenames differ only by case: {previous_name}, {name}")
+                raise FontError(f"Source font basenames differ only by case: {previous_name}, {name}")
         else:
             names[key] = (name, fingerprint)
             sources[name] = source
@@ -950,7 +686,7 @@ def snapshot_sources(fonts: dict) -> dict[str, Path]:
 
 
 def prepare(
-    lock_path: Path, report_path: Path, font_dir: Path, *, system: bool = True
+    report_path: Path, font_dir: Path, *, system: bool = True
 ) -> dict:
     """Resolve faces into an independent, disposable render snapshot.
 
@@ -962,7 +698,7 @@ def prepare(
     Incomplete system scans are recorded in discovery_warnings and printed to
     stderr, including when the available candidates satisfy every font role.
     """
-    protected = (lock_path,)
+    protected: tuple[Path, ...] = ()
     validate_report_destination(report_path, protected)
     protect_build_reports()
     cache = None
@@ -977,13 +713,13 @@ def prepare(
         "discovery_warnings": diagnostics,
     }
     try:
-        lock = load_lock(lock_path)
-        fonts, errors = resolve(lock, font_dir, system=system, diagnostics=diagnostics)
+        profile = font_profile()
+        fonts, errors = resolve(profile, font_dir, system=system, diagnostics=diagnostics)
         protected += tuple(Path(row["path"]) for row in fonts.values())
         validate_report_destination(report_path, protected)
-        report.update(fonts=fonts, roles=lock["roles"], missing=errors)
+        report.update(fonts=fonts, roles=profile["roles"], missing=errors)
         if errors:
-            raise FontLockError(
+            raise FontError(
                 "Missing required fonts: "
                 + ", ".join(e["required"] for e in errors)
                 + f". Put matching files in {font_dir}; no other family will be substituted."
@@ -1000,22 +736,22 @@ def prepare(
                 and row["postscript_name"] in face["postscript_names"]
                 for face in copied
             ):
-                raise FontLockError(f"Font identity changed while copying: {row['path']}")
+                raise FontError(f"Font identity changed while copying: {row['path']}")
         tex = cache / "fonts.tex"
-        tex.write_text(latex_bindings(lock, fonts, cache), encoding="utf-8")
+        tex.write_text(latex_bindings(profile, fonts, cache), encoding="utf-8")
         snapshot = cache / "fonts.used.json"
         report.update(status="prepared", tex=tex.as_posix(), report=snapshot.as_posix())
         write_json(snapshot, report, protected)
         write_json(report_path, report, protected)
         published = True
         return report
-    except (OSError, UnicodeError, FontLockError) as exc:
+    except (OSError, UnicodeError, FontError) as exc:
         report.update(status="failed", pdf_audit="not_run")
         report.pop("tex", None)
         report.pop("report", None)
         report["error"] = str(exc)
         write_json(report_path, report, protected)
-        raise FontLockError(str(exc)) from exc
+        raise FontError(str(exc)) from exc
     finally:
         for warning in diagnostics:
             print(
@@ -1035,9 +771,9 @@ def audit(report_path: Path, pdf: Path) -> dict:
     validate_report_destination(report_path, (pdf,))
     report = read_report(report_path)
     if report["status"] == "failed" and report["pdf_audit"] != "failed":
-        raise FontLockError("Cannot audit a failed preparation")
+        raise FontError("Cannot audit a failed preparation")
     if not report.get("fonts"):
-        raise FontLockError("Font report has no resolved fonts")
+        raise FontError("Font report has no resolved fonts")
     # 重试只保留字体准备结果，不能把上一份 PDF 的检查数据带入本次失败报告。
     for field in ("embedded_fonts", "tex_math_fonts", "fonts_outside_lock", "unembedded_fonts"):
         report.pop(field, None)
@@ -1064,7 +800,7 @@ def audit(report_path: Path, pdf: Path) -> dict:
             if fields[-5] != "yes":
                 unembedded.append(name)
         if not names:
-            raise FontLockError("No fonts found in PDF")
+            raise FontError("No fonts found in PDF")
         expected = {row["postscript_name"] for row in report["fonts"].values()}
         math_fonts = {
             name
@@ -1084,7 +820,7 @@ def audit(report_path: Path, pdf: Path) -> dict:
                 "embedded" if row["postscript_name"] in names else "unused"
             )
         if unembedded:
-            raise FontLockError(
+            raise FontError(
                 "PDF contains unembedded fonts: " + ", ".join(unembedded)
             )
         report.update(
@@ -1092,9 +828,9 @@ def audit(report_path: Path, pdf: Path) -> dict:
             pdf_audit="extra_fonts" if extra else "matched_names",
         )
         return report
-    except (OSError, subprocess.SubprocessError, FontLockError) as exc:
+    except (OSError, subprocess.SubprocessError, FontError) as exc:
         report["error"] = str(exc)
-        raise FontLockError(str(exc)) from exc
+        raise FontError(str(exc)) from exc
     finally:
         write_json(report_path, report, (pdf,))
 
@@ -1102,9 +838,6 @@ def audit(report_path: Path, pdf: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("prepare", "check", "audit"))
-    parser.add_argument(
-        "--lock", type=Path, default=Path(__file__).with_name("fonts.lock.json")
-    )
     parser.add_argument(
         "--font-dir",
         type=Path,
@@ -1117,18 +850,18 @@ def main() -> int:
     parser.add_argument("--pdf", type=Path)
     args = parser.parse_args()
     try:
-        validate_report_destination(args.report, (args.lock,))
+        validate_report_destination(args.report)
         if args.action == "audit":
             if args.pdf is None:
-                raise FontLockError("audit requires --pdf")
+                raise FontError("audit requires --pdf")
             report = audit(args.report, args.pdf)
         else:
             report = prepare(
-                args.lock, args.report, args.font_dir, system=not args.no_system
+                args.report, args.font_dir, system=not args.no_system
             )
         print(json.dumps(report, ensure_ascii=False))
         return 0 if report["status"] in ("prepared", "passed") else 1
-    except (OSError, UnicodeError, FontLockError) as exc:
+    except (OSError, UnicodeError, FontError) as exc:
         print(f"ZUFE fonts: {exc}", file=sys.stderr)
         return 1
 

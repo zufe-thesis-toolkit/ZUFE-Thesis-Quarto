@@ -1,52 +1,22 @@
 #!/usr/bin/env python3
-"""Local anonymity contracts and isolated TeX control-flow tests, NOT PDF layout tests."""
+"""Check anonymity contracts and TeX control flow in the Quarto runtime image."""
 from pathlib import Path
-import argparse
 import json
-import shutil
 import subprocess
 import tempfile
 import unittest
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / '_extensions/zufe-thesis'
 CLS = (EXT / 'zufe-quarto.cls').read_text()
 TEMPLATE = (EXT / 'template.tex').read_text()
 LUA = (EXT / 'zufe.lua').read_text()
-
-def tex_available():
-    return bool(shutil.which("xelatex") and shutil.which("kpsewhich") and subprocess.run(
-        ["kpsewhich", "-engine=xetex", "-format=fmt", "xelatex.fmt"], capture_output=True).returncode == 0)
-
-
-class TexAvailability(unittest.TestCase):
-    def test_format_probe_uses_xetex_engine(self):
-        with mock.patch.object(shutil, "which", side_effect=lambda name: name), \
-                mock.patch.object(subprocess, "run") as run:
-            for status, expected in ((0, True), (1, False)):
-                with self.subTest(returncode=status):
-                    run.return_value.returncode = status
-                    self.assertEqual(tex_available(), expected)
-                    run.assert_called_with(
-                        ["kpsewhich", "-engine=xetex", "-format=fmt", "xelatex.fmt"],
-                        capture_output=True)
-
-    def test_missing_tools_do_not_probe_format(self):
-        for missing in ("xelatex", "kpsewhich"):
-            with self.subTest(missing=missing), \
-                    mock.patch.object(shutil, "which", side_effect=lambda name: None if name == missing else name), \
-                    mock.patch.object(subprocess, "run") as run:
-                self.assertFalse(tex_available())
-                run.assert_not_called()
+MODES = (('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doctor', 0))
 
 
 class Anonymity(unittest.TestCase):
-    require_tex = False
     def test_class_options(self):
         self.assertIn(r'\DeclareOption{anony}{\anonytrue\zufe@provenancefalse}', CLS)
-        version = json.loads((EXT / 'upstream.json').read_text())['tag'].removeprefix('v')
-        self.assertIn(r'\newcommand{\zufeTemplateVersion}{' + version + '}', CLS)
         self.assertIn(r'\renewcommand{\schoolCode}{XXXXX}', CLS)
         self.assertNotIn(r'\renewcommand{\schoolCode}{}', TEMPLATE)
 
@@ -72,12 +42,9 @@ class Anonymity(unittest.TestCase):
         self.assertNotIn('meta["author-meta"] = nil', LUA)
 
     def test_pandoc_preserves_input_and_acknowledgement(self):
-        command = ['pandoc'] if shutil.which('pandoc') else ['quarto', 'pandoc'] if shutil.which('quarto') else None
-        if command is None:
-            self.skipTest('Pandoc/Quarto unavailable; Lua integration NOT executed')
         # 字体准备也会写构建快照，元数据测试须使用自己的临时工作目录。
         with tempfile.TemporaryDirectory(prefix="zufe-anonymity-meta-") as temporary:
-            for degree, report in [('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doctor', 0)]:
+            for degree, report in MODES:
                 for anonymous in (False, True):
                     with self.subTest(degree=degree, report=report, anonymous=anonymous):
                         source = f"""---
@@ -99,7 +66,7 @@ zufe-thesis:
 AcknowledgementSentinel
 :::
 """
-                        result = subprocess.run(command + ['--from=markdown', '--to=json', '--lua-filter=' + str(EXT / 'zufe.lua')], input=source, capture_output=True, text=True, cwd=temporary)
+                        result = subprocess.run(['quarto', 'pandoc', '--from=markdown', '--to=json', '--lua-filter=' + str(EXT / 'zufe.lua')], input=source, capture_output=True, text=True, cwd=temporary)
                         self.assertEqual(result.returncode, 0, result.stderr)
                         doc = json.loads(result.stdout)
                         meta = doc['meta']; mapped = meta['zufe']['c']
@@ -112,17 +79,12 @@ AcknowledgementSentinel
                         self.assertNotIn('AcknowledgementSentinel', json.dumps(doc['blocks']))
 
     def test_isolated_backcover_acknowledgement_ten_modes(self):
-        if not tex_available():
-            message = "XeLaTeX format unavailable; TeX control-flow NOT executed"
-            if self.require_tex:
-                self.fail(message + " (--require-tex forbids skipping)")
-            self.skipTest(message)
         # Extract the actual macro definitions; article is only a minimal execution
         # harness. No fonts, thesis pages, Quarto or bibliography are exercised.
         start = CLS.index(r'\newcommand{\zufeMakeStatement}')
         end = CLS.index('% 学位相关的页面编排入口----', start)
         macros = CLS[start:end]
-        for degree, report in [('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doctor', 0)]:
+        for degree, report in MODES:
             for anonymous in (False, True):
                 with self.subTest(degree=degree, report=report, anonymous=anonymous), tempfile.TemporaryDirectory() as tmp:
                     source = r'''\documentclass{article}
@@ -150,9 +112,4 @@ AcknowledgementSentinel
                     self.assertIn('ACK=' + ('YES' if expected_ack else 'NO'), result.stdout)
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--require-tex", action="store_true",
-                        help="Fail instead of skipping when XeLaTeX or its format is unavailable (required by full local checks).")
-    args, remaining = parser.parse_known_args()
-    Anonymity.require_tex = args.require_tex
-    unittest.main(argv=[__file__, *remaining], verbosity=2)
+    unittest.main(verbosity=2)

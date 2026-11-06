@@ -1,130 +1,45 @@
-# Runtime font acquisition
+# Runtime fonts
 
-Public images contain this code and TeX Live's Latin Modern, with no Microsoft
-font binaries. `bootstrap` prepares all nine original faces in the private
-runtime volume `/fonts`; no local font installation is required.
+The image contains this tool and TeX Live fonts. The nine original Chinese/Times
+faces are downloaded at runtime into `/fonts`, never bundled with the image.
+[Sources](sources.json) pin six downloads totaling **60,061,768 bytes** by URL,
+size and SHA-256. [Font identities](../../_extensions/zufe-thesis/fonts.py) are
+shared with the extension; no separate font lockfile is needed.
 
 ```sh
-python3 /opt/zufe/fonts/setup.py --cache /fonts bootstrap
-python3 /opt/zufe/fonts/setup.py --cache /fonts verify
+zufe-fonts bootstrap
+zufe-fonts status
+zufe-fonts verify
+zufe-fonts verify --expect-manifest-sha256 SAVED_MANIFEST_SHA256
 ```
 
-The Compose `render` service waits for automatic font preparation. A complete,
-verified cache needs no network or writes, including when mounted read-only.
-An incomplete cache acquires only missing source groups. Modified cached fonts
-fail verification instead of being silently replaced. Changing the default
-source manifest does not upgrade an existing complete cache.
+## Cache behavior
 
-## Fixed sources: about 60.1 MB
+- `bootstrap` fetches only missing groups, preserving complete existing caches.
+- Downloads retry and resume through HTTP Range; complete size and hash must match.
+- The Times archive is extracted with `cabextract`; its four payloads are also hashed.
+- Original font bytes and extracted basenames are preserved. Microsoft streaming
+  files use the conventional names recorded in `sources.json`.
+- A process lock and validated journal make interrupted commits recoverable.
+- `verify` checks recorded bytes, PostScript identities and TTC indices, rejecting
+  symlinks and unrecorded fonts. Complete caches work read-only and offline.
+- Successful downloads are removed; font files and `manifest.json` remain in the
+  private volume. Source changes do not automatically upgrade an existing cache.
 
-[sources.json](sources.json) records fixed URLs, complete payload SHA-256 hashes,
-byte sizes, versions, PostScript identities and source provenance.
+## License notice
 
-| Faces | Remote source | Bytes |
-| --- | --- | ---: |
-| SimSun 5.23;O365 | Microsoft Office Cloud Fonts, individual TrueType file | 18,058,324 |
-| SimHei 5.03 | Microsoft Windows font streaming, individual TrueType file | 9,753,284 |
-| KaiTi 5.01 | Microsoft Windows font streaming, individual TrueType file | 11,787,224 |
-| FangSong 5.01 | Microsoft Windows font streaming, individual TrueType file | 10,578,048 |
-| LiSu | Existing project source `wuhongyi/fonts`, commit `e8383f638f73a30263ad48511b13f10fb468bdc1` | 9,223,160 |
-| Times New Roman regular, bold, italic, bold italic | Microsoft corefonts `times32.exe`, SourceForge | 661,728 |
+Public availability and integrity checks do not establish font-use rights; see
+[the font guide](../../docs/font.md#使用许可). The historical Times package's
+[complete EULA](licenses/corefonts.txt) is retained in the image. It was extracted
+without executing the installer, then converted from Windows-1252 to UTF-8 with
+CRLF preserved. The stored notice is 4,904 bytes, SHA-256
+`6ebc0ed237c74c98f10f5257b749b76caf0422481674ad86a64807570ba08355`.
+It does not cover the Chinese fonts or newer Office Times versions.
 
-The complete default download is **60,061,768 bytes** (60.1 MB; 57.3 MiB).
-The four Microsoft font payloads were downloaded and their internal identities
-verified. Their source catalog and official documentation pointers are recorded
-in the manifest; bootstrap uses fixed file URLs without downloading catalogs.
-No Windows installation ISO, FOD archive, WIM extraction, FUSE, elevated
-container privileges or running Windows system is needed. Runtime dependencies
-are Python 3.10+ and `cabextract` for the Times package only.
-
-The service's Content-Disposition names are numeric font IDs, recorded as
-`service_filename`. The four files are saved under conventional `sim*.ttf`
-names fixed in the source manifest, without modifying any bytes or internal
-font names. Imported local fonts and fonts extracted from the Times package
-retain their original basenames and case through import and TeX staging.
-The Times archive and payload checksums also match Debian's
-[msttcorefonts archive checksums](https://sources.debian.org/src/msttcorefonts/3.8.1/cabfiles.sha256sums/)
-and [installer](https://sources.debian.org/src/msttcorefonts/3.8.1/update-ms-fonts/).
-
-Downloads retry up to three times, then retain their `.part` files for HTTP Range
-continuation. Progress is reported about every 15 seconds. Completed downloads
-must match both size and SHA-256 before import. A server ignoring Range causes
-a safe restart. Successfully imported downloads are removed by default.
+## Offline tests
 
 ```sh
-python3 /opt/zufe/fonts/setup.py --cache /fonts bootstrap \
-  --media-cache /media-cache --keep-media
-```
-
-The source cache defaults to `/fonts/.media`. Direct font downloads use
-non-font `.download` suffixes so resolvers cannot accidentally select them.
-Font acquisition and imports serialize writes using a process lock. A validated
-transaction journal recovers interrupted font commits on the next bootstrap;
-unrecognized files remain errors.
-
-## Licensing and reproducibility limits
-
-The tool reads publicly available files without accepting click-through terms.
-`license_status: not-verified` remains explicit: a successful download or hash
-check does not establish independent Linux/container usage or redistribution
-rights. [Microsoft's Office page](https://support.microsoft.com/en-us/office/fonts/cloud-fonts-in-office)
-describes cloud fonts for Office applications and Microsoft 365 subscribers;
-[Microsoft's Windows endpoint documentation](https://learn.microsoft.com/en-us/windows/privacy/manage-windows-1809-endpoints#font-streaming)
-establishes the streaming source, not a broader license. Read the
-[font FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) for the
-distinction between document output, embedding and font redistribution.
-LiSu remains the existing third-party repository source with unverified
-licensing. Do not publish private font volumes or downloaded payloads.
-
-The public TeX image includes the historical Times package's
-[EULA](licenses/corefonts.txt) at `/opt/zufe/fonts/licenses/corefonts.txt`.
-[Extraction evidence](licenses/README.md) records the package and notice hashes.
-That notice is part of the EXE shell, not an extracted CAB member; it is not
-added to the font volume. Its terms do not cover modern Office Times releases
-or the five Chinese fonts. The Times package is older than modern Office
-releases; matching PostScript identities alone does not establish equivalent
-metrics across versions.
-
-The new SimSun 5.23;O365 file retains all 28,806 Unicode mappings in the
-previously tested Windows ISO SimSun 5.21 and adds 43 mappings. Decomposed
-outlines and horizontal/vertical metrics are identical for every shared
-codepoint. SimHei, KaiTi and FangSong retain all 28,522 mappings and the complete
-glyph/metrics/layout table bytes of the former Windows FOD files; metadata,
-signatures and cmap organization differ. These semantic comparisons do not
-replace full-document PDF regression. Retain a verified font cache snapshot
-when reproducing an earlier render.
-
-`manifest.json` records each face's actual filename, SHA-256, internal
-PostScript name, TTC face index and provenance. Verification rejects changed
-bytes, wrong identities, symlinks and unrecorded font files. It can also enforce
-an exact previously recorded snapshot:
-
-```sh
-python3 /opt/zufe/fonts/setup.py --cache /fonts status
-python3 /opt/zufe/fonts/setup.py --cache /fonts verify \
-  --expect-manifest-sha256 YOUR_PREVIOUSLY_RECORDED_MANIFEST_SHA256
-```
-
-Run acquisition and rendering sequentially; rendering can use a read-only font
-volume. These checks establish integrity, not font rights.
-
-## Diagnostic commands and offline tests
-
-Bootstrap is the default. A directory import and the standalone Times installer
-remain available for diagnostics; Windows media extraction is no longer part
-of this tool.
-
-```sh
-python3 /opt/zufe/fonts/setup.py --cache /fonts import /input
-python3 /opt/zufe/fonts/setup.py --cache /fonts corefonts
-python3 /opt/zufe/fonts/setup.py --cache /fonts corefonts --archive /media/times32.exe
 python3 .docker/fonts/test_setup.py
 ```
 
-`corefonts --accept-license` records the caller's statement without granting
-rights; bootstrap does not set it. The offline tests use synthetic fonts and
-an uncompressed cabinet. They cover all nine faces through the download/import
-flow, preserved filenames, invalid hashes, HTTP Range/retry behavior, Microsoft
-host/HTTPS checks, unchanged complete-cache reuse, transaction recovery,
-concurrent mutation serialization, and path/symlink safety. They require no
-real font downloads; the all-nine test uses `cabextract`.
+Tests use synthetic fonts and a small cabinet; no real fonts are downloaded.

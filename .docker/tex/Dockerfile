@@ -6,7 +6,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
     && rm /etc/apt/sources.list.d/debian.sources \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-       ca-certificates curl git python3 fontconfig poppler-utils \
+       ca-certificates python3 fontconfig poppler-utils \
        cabextract latexmk biber \
        texlive-xetex texlive-lang-chinese texlive-latex-extra \
        texlive-bibtex-extra texlive-science \
@@ -15,10 +15,11 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
     && rm -rf /var/lib/apt/lists/*
 COPY .docker/tex/fonts.conf /etc/fonts/conf.d/99-zufe-fonts.conf
 COPY LICENSE /opt/zufe/LICENSE
-COPY .docker/fonts/setup.py .docker/fonts/sources.json .docker/fonts/README.md /opt/zufe/fonts/
+COPY --chmod=755 .docker/fonts/setup.py /opt/zufe/fonts/setup.py
+COPY .docker/fonts/sources.json .docker/fonts/README.md /opt/zufe/fonts/
 COPY .docker/fonts/licenses/corefonts.txt /opt/zufe/fonts/licenses/corefonts.txt
-COPY _extensions/zufe-thesis/font_lock.py _extensions/zufe-thesis/fonts.lock.json /opt/zufe/fonts/
-COPY .docker/tex/zufe-fonts /usr/local/bin/zufe-fonts
+COPY _extensions/zufe-thesis/fonts.py /opt/zufe/fonts/
+RUN ln -s /opt/zufe/fonts/setup.py /usr/local/bin/zufe-fonts
 COPY --chmod=755 .docker/tex/zufe-run /usr/local/bin/zufe-run
 COPY .docker/tex/Dockerfile /opt/zufe/tex.Dockerfile
 RUN python3 - <<'PY'

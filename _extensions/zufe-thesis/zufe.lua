@@ -3,7 +3,6 @@
 local stringify = pandoc.utils.stringify
 local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class", "date-en"}
 local allowed_options = {}
-allowed_options["font-lock"] = true
 allowed_options["font-dir"] = true
 for _, key in ipairs(text_fields) do allowed_options[key] = true end
 for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "subtitle-enabled", "date-cn", "keywords-cn", "keywords-en"}) do
@@ -66,32 +65,18 @@ local function configure(meta)
     if not allowed_options[key] then fail("unknown zufe-thesis option: " .. key) end
   end
   local script_dir = pandoc.path.directory(PANDOC_SCRIPT_FILE)
-  local font_lock = os.getenv("ZUFE_FONT_LOCK") or (options["font-lock"] and stringify(options["font-lock"]))
-    or pandoc.path.join({script_dir, "fonts.lock.json"})
   for _, key in ipairs({"mainfont", "sansfont", "monofont", "CJKmainfont", "CJKsansfont", "CJKmonofont", "fontfamily"}) do
-    if meta[key] then fail(key .. " conflicts with font-lock; edit the lock explicitly") end
+    if meta[key] then fail(key .. " conflicts with the template's fixed fonts") end
   end
-  local function supported_python(command)
-    return pcall(pandoc.pipe, command, {"-c", "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)"}, "")
-  end
-  local executable = os.getenv("ZUFE_FONT_PYTHON")
-  if executable then
-    if not supported_python(executable) then fail("ZUFE_FONT_PYTHON must run Python 3.10+") end
-  else
-    local candidates = pandoc.system.os == "mingw32" and {"py", "python", "python3"} or {"python3", "python"}
-    for _, candidate in ipairs(candidates) do
-      if supported_python(candidate) then executable = candidate; break end
-    end
-  end
-  if not executable then fail("font-lock requires Python 3.10+ (or ZUFE_FONT_PYTHON)") end
-  local args = {pandoc.path.join({script_dir, "font_lock.py"}), "prepare", "--lock", font_lock,
+  local executable = os.getenv("ZUFE_FONT_PYTHON") or "python3"
+  local args = {pandoc.path.join({script_dir, "fonts.py"}), "prepare",
     "--report", os.getenv("ZUFE_FONT_REPORT") or ".quarto/fonts.used.json"}
   local font_dir = os.getenv("ZUFE_FONT_DIR") or (options["font-dir"] and stringify(options["font-dir"]))
-  -- 默认目录由 Python 按扩展自身位置解析，不受 QMD 入口所在目录影响。
+  -- 容器内默认使用 /fonts；显式目录仍交给加载器校验。
   if font_dir then table.insert(args, "--font-dir"); table.insert(args, font_dir) end
   if os.getenv("ZUFE_FONT_NO_SYSTEM") == "1" then table.insert(args, "--no-system") end
   local ok, output = pcall(pandoc.pipe, executable, args, "")
-  if not ok then fail("font-lock failed: " .. tostring(output)) end
+  if not ok then fail("font preparation failed: " .. tostring(output)) end
   local font_report = pandoc.json.decode(output)
   local font_tex = font_report.tex
   local degree = stringify(options.degree or "bachelor")
@@ -114,7 +99,7 @@ local function configure(meta)
     for _, option in ipairs(classoptions) do
       for name in stringify(option):gmatch("[^,]+") do
         name = name:match("^%s*(.-)%s*$")
-        if name:match("^fontset%s*=") then fail("classoption fontset conflicts with font-lock") end
+        if name:match("^fontset%s*=") then fail("classoption fontset conflicts with the template's fixed fonts") end
         if name == "bachelor" or name == "master" or name == "doctor" or name == "anony" or name == "noprovenance" then
           fail("set degree, anonymous and provenance through zufe-thesis, not classoption")
         end

@@ -37,7 +37,7 @@ ENV PATH=/opt/zufe/venv/bin:/opt/quarto/bin:$PATH \
     UV_PYTHON_DOWNLOADS=never UV_SYSTEM_CERTS=true \
     UV_CACHE_DIR=/tmp/zufe-uv-cache XDG_CACHE_HOME=/tmp/zufe-cache
 COPY scripts/verify.py scripts/verify.py.lock /opt/zufe/verification/
-RUN apt-get update && apt-get install -y --no-install-recommends unzip \
+RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
     && dpkg-query -W > /opt/zufe/quarto-debian-packages.txt \
     && rm -rf /var/lib/apt/lists/*
 # This cache belongs to BuildKit, never the runtime image or a font volume.

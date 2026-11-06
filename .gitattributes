@@ -5,18 +5,15 @@
 # Preserve vendored upstream bytes, including their original whitespace.
 _extensions/zufe-thesis/zufe-quarto.cls -whitespace
 _extensions/zufe-thesis/zufe-quarto-assets/** -whitespace
+.docker/fonts/licenses/corefonts.txt -text -whitespace
+.docker/tex/upstream-font-roles.patch -whitespace
 
 # Focus repository language stats on the extension, not maintainer tooling or test fixtures.
 scripts/** -linguist-detectable
 tests/** -linguist-detectable
 
-# README media stays in Git, but not in source or installation archives.
-docs/media export-ignore
-docs/media/** export-ignore
-
 # Private fonts and their source records never belong in source releases.
 **/zufe-quarto-assets/fonts/** export-ignore
-**/zufe-quarto-assets/fonts/.gitkeep -export-ignore
 *.[Tt][Tt][Ff] export-ignore
 *.[Oo][Tt][Ff] export-ignore
 *.[Tt][Tt][Cc] export-ignore
