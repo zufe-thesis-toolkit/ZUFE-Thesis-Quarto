@@ -387,6 +387,79 @@ class FontLockTests(unittest.TestCase):
             self.assertTrue(Path(report["report"]).is_file())
         self.assertEqual(before, self.path.read_bytes())
 
+    def test_snapshot_preserves_source_basename_and_case(self):
+        original = self.font.rename(self.local / "Timesi.TTF")
+        with contextlib.chdir(self.root):
+            result = fl.prepare(self.path, self.report, self.local, system=False)
+            snapshot = Path(result["tex"]).parent
+            self.assertEqual(result["fonts"]["song"]["staged_file"], "Timesi.TTF")
+            self.assertEqual((snapshot / original.name).read_bytes(), original.read_bytes())
+            self.assertFalse((snapshot / "song.ttf").exists())
+            self.assertIn("ItalicFont={Timesi.TTF}", Path(result["tex"]).read_text())
+
+    def test_snapshot_shares_identical_collection_and_keeps_uppercase_extension(self):
+        self.font.unlink()
+        first = sfnt(name="TestHei", offset=20)
+        second = sfnt(offset=20 + len(first))
+        collection = self.local / "Original.TTC"
+        collection.write_bytes(
+            b"ttcf" + struct.pack(">IIII", 0x10000, 2, 20, 20 + len(first))
+            + first + second
+        )
+        self.lock["fonts"]["hei"] = {"postscript_name": "TestHei", "file": "hei.ttf"}
+        self.lock["roles"]["heiti"] = "hei"
+        self.save()
+        with contextlib.chdir(self.root), patch.object(fl.shutil, "copyfile", wraps=fl.shutil.copyfile) as copy:
+            result = fl.prepare(self.path, self.report, self.local, system=False)
+            copy.assert_called_once()
+            self.assertEqual({row["staged_file"] for row in result["fonts"].values()}, {"Original.TTC"})
+            tex = Path(result["tex"]).read_text()
+            self.assertIn("FontIndex=0", tex)
+            self.assertIn("FontIndex=1", tex)
+            self.assertEqual((Path(result["tex"]).parent / collection.name).read_bytes(), collection.read_bytes())
+
+    def test_conflicting_source_basenames_fail_before_copy_and_preserve_prior_snapshot(self):
+        with contextlib.chdir(self.root):
+            prior = fl.prepare(self.path, self.report, self.local, system=False)
+            prior_files = {path: path.read_bytes() for path in Path(prior["tex"]).parent.iterdir()}
+            self.font.unlink()
+            self.lock["fonts"]["hei"] = {"postscript_name": "TestHei", "file": "hei.ttf"}
+            self.lock["roles"]["heiti"] = "hei"
+            self.save()
+            for index, filename in enumerate(("shared.ttf", "SHARED.TTF")):
+                song = self.root / str(index) / "song/shared.ttf"
+                hei = self.root / str(index) / "hei" / filename
+                for path, name in ((song, "TestSong"), (hei, "TestHei")):
+                    path.parent.mkdir(parents=True)
+                    path.write_bytes(sfnt(name))
+                with (
+                    self.subTest(filename=filename),
+                    patch.object(fl, "discover_system", return_value=[song, hei]),
+                    patch.object(fl.shutil, "copyfile") as copy,
+                    patch.object(fl, "create_render_cache") as create,
+                    self.assertRaisesRegex(fl.FontLockError, "basenames collide"),
+                ):
+                    fl.prepare(self.path, self.report, self.local)
+                copy.assert_not_called()
+                create.assert_not_called()
+                self.assertEqual({path: path.read_bytes() for path in prior_files}, prior_files)
+
+    def test_unsafe_source_basename_fails_before_snapshot_creation(self):
+        for filename in ("name with spaces.ttf", "name%.ttf", "名称.ttf", "CON.ttf"):
+            renamed = self.font.rename(self.local / filename)
+            try:
+                with (
+                    self.subTest(filename=filename),
+                    contextlib.chdir(self.root),
+                    patch.object(fl, "create_render_cache") as create,
+                    self.assertRaisesRegex(fl.FontLockError, "not safe for TeX"),
+                ):
+                    fl.prepare(self.path, self.report, self.local, system=False)
+                create.assert_not_called()
+                self.assertEqual(renamed.read_bytes(), sfnt())
+            finally:
+                renamed.rename(self.font)
+
     def test_failure_clears_success_report(self):
         with contextlib.chdir(self.root):
             fl.prepare(self.path, self.report, self.local, system=False)
@@ -1048,6 +1121,14 @@ class FontLockTests(unittest.TestCase):
             self.assertEqual(
                 lock["fonts"][lock["roles"][role]]["postscript_name"], name
             )
+        for shape, name in [
+            ("regular", "TimesNewRomanPSMT"),
+            ("bold", "TimesNewRomanPS-BoldMT"),
+            ("italic", "TimesNewRomanPS-ItalicMT"),
+            ("bold_italic", "TimesNewRomanPS-BoldItalicMT"),
+        ]:
+            identity = lock["roles"]["latin-main"][shape]
+            self.assertEqual(lock["fonts"][identity]["postscript_name"], name)
 
 
 if __name__ == "__main__":

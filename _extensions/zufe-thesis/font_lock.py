@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Resolve exact font faces: project fonts first, then the same system family.
 
-Python 3.10+, standard library only. No version/hash checks, installation or downloads.
+Python 3.10+, standard library only. No pinned versions/hashes, installation or downloads.
 """
 
 from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -792,7 +793,7 @@ def latex_bindings(lock: dict, fonts: dict, cache: Path) -> str:
     def face_options(identity):
         return (
             [f"FontIndex={fonts[identity]['face_index']}"]
-            if name(identity).endswith(".ttc")
+            if name(identity).lower().endswith(".ttc")
             else []
         )
 
@@ -911,6 +912,43 @@ def latex_bindings(lock: dict, fonts: dict, cache: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def snapshot_sources(fonts: dict) -> dict[str, Path]:
+    """Plan copies that retain original basenames without ambiguous collisions.
+
+    All names and byte comparisons are checked before a snapshot is created.
+    Multiple faces may share an identical source file. Case-only name variants
+    are rejected so the original spelling is preserved on every filesystem.
+    """
+    sources: dict[str, Path] = {}
+    names: dict[str, tuple[str, bytes]] = {}
+    for row in fonts.values():
+        source = Path(row["path"])
+        name = source.name
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_.-]+\.(ttf|otf|ttc)", name, re.IGNORECASE)
+            or len(name) > 240
+            or reserved_filename(name)
+        ):
+            raise FontLockError(f"Source font basename is not safe for TeX: {name}")
+        digest = hashlib.sha256()
+        with source.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        fingerprint = digest.digest()
+        key = name.casefold()
+        if key in names:
+            previous_name, previous_fingerprint = names[key]
+            if previous_fingerprint != fingerprint:
+                raise FontLockError(f"Source font basenames collide with different bytes: {name}")
+            if previous_name != name:
+                raise FontLockError(f"Source font basenames differ only by case: {previous_name}, {name}")
+        else:
+            names[key] = (name, fingerprint)
+            sources[name] = source
+        row["staged_file"] = name
+    return sources
+
+
 def prepare(
     lock_path: Path, report_path: Path, font_dir: Path, *, system: bool = True
 ) -> dict:
@@ -919,7 +957,8 @@ def prepare(
     Each successful call returns its own ``tex`` and ``report`` paths. Earlier
     snapshots remain valid when another document is prepared. ``report_path``
     receives a compatibility copy of the latest result; concurrent renders must
-    use their snapshot report. Relative ASCII paths avoid TeX quoting issues.
+    use their snapshot report. Source basenames and case are preserved; unsafe
+    TeX filenames and conflicting copies are rejected before snapshot creation.
     Incomplete system scans are recorded in discovery_warnings and printed to
     stderr, including when the available candidates satisfy every font role.
     """
@@ -949,28 +988,19 @@ def prepare(
                 + ", ".join(e["required"] for e in errors)
                 + f". Put matching files in {font_dir}; no other family will be substituted."
             )
+        sources = snapshot_sources(fonts)
         cache = create_render_cache()
-        for identity, row in fonts.items():
-            source = Path(row["path"])
-            with source.open("rb") as stream:
-                signature = stream.read(4)
-            suffix = (
-                ".ttc"
-                if signature == b"ttcf"
-                else ".otf"
-                if signature == b"OTTO"
-                else ".ttf"
-            )
-            row["staged_file"] = identity + suffix
+        for name, source in sources.items():
+            shutil.copyfile(source, cache / name)
+        for row in fonts.values():
             target = cache / row["staged_file"]
-            shutil.copyfile(source, target)
             copied = font_faces(target)
             if not any(
                 face["face_index"] == row["face_index"]
                 and row["postscript_name"] in face["postscript_names"]
                 for face in copied
             ):
-                raise FontLockError(f"Font identity changed while copying: {source}")
+                raise FontLockError(f"Font identity changed while copying: {row['path']}")
         tex = cache / "fonts.tex"
         tex.write_text(latex_bindings(lock, fonts, cache), encoding="utf-8")
         snapshot = cache / "fonts.used.json"

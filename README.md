@@ -17,112 +17,40 @@
 
 <p align="center">封面信息填 YAML，正文写 QMD，文献存 BibTeX，无需手写常规 LaTeX。</p>
 
-<div align="center">
-
-![从安装模板、编写 QMD 到预览论文 PDF 的 54 秒演示](docs/media/writing-demo.gif)
-
-</div>
-
 ## 一、快速开始
 
-> [!WARNING]
->
-> 本项目目前仅维护和验证 macOS；不提供 Windows、Linux 或 WSL 的支持承诺。
->
-> 这不代表其他平台一定无法使用，但用户需自行准备 XeLaTeX、TeX 宏包及配套的 BibLaTeX/Biber，并检查最终 PDF。
+宿主机只需可运行 Linux 容器的 Docker 与 Compose 2.22 或更新版本。Quarto、XeLaTeX、Biber、宏包和验证工具全部由镜像提供；原模板的五个中文字形与 Times New Roman 四个字形在运行时自动下载，无需安装或提供本机字体。
 
-> [!NOTE]
->
-> macOS 也可以使用完整 TeX Live、MacTeX 或 TinyTeX；BasicTeX 只是 TeX Live 的精简发行版。安装脚本只服务于推荐方案，使用其他方案可自行管理依赖、跳过脚本。
+### 1.1 获取项目并生成 PDF
 
-<details>
-<summary>想使用 TinyTeX 或其他 TeX 发行版？</summary>
-
-> 若选择 Quarto 管理的 TinyTeX，先执行 `quarto install tinytex`，再将论文项目 `_quarto.yml` 中的 `format` 改为下列配置（也可写入 `index.qmd` 的 YAML），覆盖扩展默认值，无需修改 `_extensions/`：
->
-> ```yaml
-> format:
->   zufe-thesis-pdf:
->     latex-tinytex: true
->     latex-auto-install: true
-> ```
->
-> 前者允许使用 TinyTeX，后者允许渲染时联网补装缺失宏包；这两个参数不会自行安装 TinyTeX。使用其他 TeX 发行版时，自行确保 XeLaTeX、宏包与 BibLaTeX/Biber 配套可用。详见 [Quarto PDF 引擎说明](https://quarto.org/docs/output-formats/pdf-engine.html)。
-
-</details>
-
-### 1.1 安装依赖工具
-
-> [!CAUTION]
-> 扩展不在线分发字体文件。首次使用请确认字体准备完毕。可参考[字体设置](docs/font.md)准备字体。注意：更新扩展前需要备份离线字体，更新后放回。
-
-以下按推荐 macOS 工作流配置：[Quarto 1.10.18+](https://quarto.org/docs/get-started/) 负责渲染，BasicTeX/MacTeX 提供 TeX 引擎，Homebrew 提供 Biber，额外宏包装入用户目录。
-
-先安装 [Homebrew](https://brew.sh/)，再安装缺少的基础软件；已有可用的 TeX Live 或 MacTeX，无论通过何种方式安装，都无需重复安装 BasicTeX：
+在 macOS、Linux 或 Windows 的 WSL 终端执行：
 
 ```sh
-brew install --cask quarto
-brew install --cask basictex
-brew install biber python
+git clone https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto.git
+cd ZUFE-Thesis-Quarto
+docker compose -f .docker/compose.yaml run --build --rm --user "$(id -u):$(id -g)" render
 ```
 
-首次安装 BasicTeX 后重新打开终端，确认环境可用：
+这条命令构建 TeX 基础镜像与 Quarto 派生镜像，自动准备字体，再渲染 `index.qmd`。输出为 `_output/index.pdf`。基础镜像也可单独供上游 LaTeX 工程使用，见 [Docker 环境](docs/docker.md)。
+
+首次字体下载约 **60.1 MB**，保存在独立的 `zufe-fonts` 数据卷中；镜像构建还需下载工具和宏包。已有完整字体缓存时只做核验，论文始终在关闭网络的容器内编译。字体不随源码、镜像或发行包分发；官方来源与私有缓存不等于已取得独立 Linux 使用许可，见[字体许可说明](docs/font-licensing-review.md)。
+
+### 1.2 日常写作
+
+修改 `index.qmd` 的封面信息和 `article/` 的正文，然后去掉首次构建参数再次渲染：
 
 ```sh
-quarto check
+docker compose -f .docker/compose.yaml run --rm --user "$(id -u):$(id -g)" render
 ```
 
-### 1.2 安装模版扩展
-
-在空目录安装最新版本的写作模板：
+指定其他入口时，在服务名后传入完整的 Quarto 命令：
 
 ```sh
-mkdir my-thesis
-cd my-thesis
-# 从最新 Release 安装（稳定版）
-quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
-# 或从 main 分支最新提交安装（开发版）
-quarto use template SeraphinaGlacia/ZUFE-Thesis-Quarto
+docker compose -f .docker/compose.yaml run --rm --user "$(id -u):$(id -g)" render \
+  quarto render other.qmd --to zufe-thesis-pdf
 ```
 
-或者，对于已有论文项目，可只安装扩展：
-
-```sh
-# 从最新 Release 安装（稳定版）
-quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
-# 或从 main 分支最新提交安装（开发版）
-quarto add SeraphinaGlacia/ZUFE-Thesis-Quarto
-```
-
-随后设置 `format: zufe-thesis-pdf`。
-
-<details>
-<summary>模板附带的 Git 忽略规则</summary>
-
-> `use template` 会附带 `.gitignore`，默认忽略预览缓存、输出 PDF、生成的 TeX 和复制的排版资源，写作源文件仍可正常提交。注意：入口改名或移动时，按[写作说明](docs/writing.md#入口改名移动与-git)修正路径。`add` 命令不会改动已有项目的 `.gitignore`。
-
-</details>
-
-> [!TIP]
-> 需要固定扩展版本以复现论文时，可以保存该 Release 的 ZIP，并改用本地路径安装。
-
-### 1.3 运行环境检查与宏包安装脚本（仅限 macOS）
-
-扩展附带适用于上述 macOS 方案的环境检查与宏包安装脚本。在首次渲染前可手动运行：
-
-```bash
-bash _extensions/zufe-thesis/install-tex.sh
-```
-
-脚本在用户目录补装缺失宏包，并按扩展的字体配置试编译。检查参数、安装位置与故障处理见[常见问题](docs/faq.md#macos-环境检查与宏包补装)。
-
-### 1.4 渲染 PDF
-
-最后渲染 PDF：
-
-```sh
-quarto render index.qmd --to zufe-thesis-pdf
-```
+写作文件、文献和图片保存在项目目录，字体缓存与镜像独立，重建镜像会复用缓存。缓存核验和固定排版基线见[字体准备](docs/font.md)。需要在已有 Quarto 项目中单独安装扩展时，可使用 Release ZIP；安装包不包含字体，运行环境须另行准备。
 
 ## 二、YAML 基本参数设置
 
@@ -305,7 +233,9 @@ $$ {#eq-mean}
 - [参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)：配置字段、内容块及匿名规则。
 - [写作示例](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/writing.md)：分章、摘要、引用、附录和高级 LaTeX。
 - [常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)：环境、日期、字体与参考文献问题。
-- [开发指南](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/CONTRIBUTING.md)：本地检查、提交与 CI 流程。
+- [Docker 环境](docs/docker.md)：镜像分层、运行参数与上游 LaTeX 工程。
+- [字体准备](docs/font.md)：原版字体获取、私有缓存与字体核验。
+- [开发指南](CONTRIBUTING.md)：容器检查、打包与 CI。
 - [CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
 新增代码使用 [AGPL-3.0](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE)；上游模板保留 [MIT](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.upstream)。

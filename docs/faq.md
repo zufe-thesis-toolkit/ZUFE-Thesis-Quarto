@@ -1,39 +1,41 @@
 # 常见问题
 
-先运行 `quarto check`；配置问题用 `quarto inspect index.qmd` 定位。修正后完整执行 `quarto render index.qmd --to zufe-thesis-pdf`。
+首次按 [README](../README.md#一快速开始) 的 Compose 命令构建并渲染，之后去掉 `--build`。输出在 `_output/`，环境与字体不安装到宿主机。
 
 | 现象 | 处理方式 |
 | --- | --- |
-| 找不到 XeLaTeX / Biber，或缺少宏包 | 按 [快速开始](../README.md#一快速开始) 准备环境；推荐 macOS 方案可使用下方脚本，其他方案自行管理依赖。 |
-| `Invalid Date` | 使用 `date: "2026-06-01"` + `date-format: "YYYY年M月"`，自由文本填 `zufe-thesis.date-cn`。 |
-| 文献为空、引用问号 | 检查 `.bib` 路径与文献键，查看 Biber 首个错误，确认 BibLaTeX/Biber 版本兼容；不要重复加载 natbib 或 BibLaTeX。 |
-| 缺字、分页不同 | 按[字体设置与报告](font.md#三使用与报告)查看实际字族、来源及缺项；字体准备和版本差异统一见该说明。 |
-| 硕博的 `report-style` 无效 | 该选项仅用于本科；实践报告须设 `degree: bachelor`。 |
-| 匿名稿仍有声明、扉页 | 这些页面按文档类型保留，详见 [匿名输出](options.md#匿名输出)；作者字段和 PDF 作者属性的处理也见该说明。 |
-| 新章节没有出现 | 在 `index.qmd` 加入对应 include，资源路径按入口组织，再渲染整篇。 |
+| 无法连接 Docker daemon | 启动可运行 Linux 容器的 Docker 引擎。 |
+| Compose 不识别 `additional_contexts` 或构建依赖 | 使用 Docker Compose 2.22 或更新版本，并确认 BuildKit 可用。 |
+| 找不到本地镜像 | 在渲染命令加入 `--build`，或先执行 `docker compose -f .docker/compose.yaml build`。 |
+| 首次字体下载中断 | 用 `docker compose -f .docker/compose.yaml logs --tail 30 tex` 查看后台准备服务的原因；恢复网络后重新运行 `tex zufe-fonts bootstrap`，已有下载可续传，无需重建镜像。全部字体下载约 60.1 MB。 |
+| 字体缓存核验失败 | 用 `tex zufe-fonts status` 查看缺项，再运行 `tex zufe-fonts bootstrap`；哈希异常时按报告定位文件，不修改清单绕过核验。 |
+| 输出目录权限不足 | 渲染命令保留 `--user "$(id -u):$(id -g)"`，并确认当前用户能写入项目目录。 |
+| 缺少宏包或 BibLaTeX/Biber 不兼容 | 修正基础镜像依赖并重建两层，不在日常容器中单独更新部分 TeX 包。 |
+| 容器找不到文件 | 项目位于 `/work`，字体位于 `/fonts`；图片和文献优先使用项目内相对路径。 |
+| `Invalid Date` | 使用 `date: "2026-06-01"` 和 `date-format: "YYYY年M月"`，自由文本填 `zufe-thesis.date-cn`。 |
+| 文献为空、引用问号 | 检查 `.bib` 路径和文献键，查看 Biber 首个错误；不要重复加载 natbib 或 BibLaTeX。 |
+| 缺字、分页不同 | 核对镜像标识、字体缓存清单与 `.quarto/fonts.used.json`，再检查 PDF；同名字体不一定是同一版本。 |
+| 硕博的 `report-style` 无效 | 该选项仅用于本科，实践报告须设 `degree: bachelor`。 |
+| 匿名稿仍有声明、扉页 | 这些页面按文档类型保留，见[匿名输出](options.md#匿名输出)。 |
+| 新章节没有出现 | 在 `index.qmd` 加入对应 include，再渲染整篇。 |
 
-## macOS 环境检查与宏包补装
-
-`install-tex.sh` 面向系统 BasicTeX/MacTeX + 用户宏包目录 + Homebrew Biber。以下路径对应 Release ZIP 安装；GitHub 简写安装需改为 `_extensions/SeraphinaGlacia/zufe-thesis/`。在论文项目根目录运行：
-
-```bash
-bash _extensions/zufe-thesis/install-tex.sh           # 补齐必要宏包并试编译
-bash _extensions/zufe-thesis/install-tex.sh --check   # 只检查、试编译，不安装
-bash _extensions/zufe-thesis/install-tex.sh --dry-run # 只列出缺项和拟执行命令
-```
-
-脚本通过 `kpsewhich` 检查实际资源，以 `tlmgr --usermode` 补装到 `TEXMFHOME`（通常为 `~/Library/texmf`），必要时生成用户 XeLaTeX 格式，再使用扩展的字体清单试编译中文、公式和文献。缺少字体时停止并列出缺项，不使用 CTeX 自动选字替代。宏包供同一用户的项目共用，不装进论文目录；可选依赖只提示。
-
-若路径不一致，确认 PATH 中 XeLaTeX 属于所选系统 TeX，Biber 来自 Homebrew。自定义系统 TeX 可用 `--tex-bin "/实际路径/bin目录"`；`TEXMFHOME` 须为系统 TeX 之外的单个绝对路径。使用 TinyTeX 或其他安装方案时跳过此脚本，配置见 [快速开始](../README.md#一快速开始)。
-
-自行更新宏包后若出现 `Mismatched LaTeX support files`，运行 `fmtutil-user --byfmt xelatex` 更新用户格式。年度仓库或版本兼容问题按日志维护对应组件。
-
-## 更新扩展
-
-先保存论文改动，并把实际扩展目录内的 `fonts/` 备份到扩展目录之外。**Quarto 更新会替换扩展并删除其中的自备字体。** 更新后放回字体，再完整渲染：
+表中的 `tex ...` 是 Compose 服务及其命令，完整示例：
 
 ```sh
-quarto update extension https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+docker compose -f .docker/compose.yaml run --rm tex zufe-fonts status
+docker compose -f .docker/compose.yaml run --rm tex zufe-fonts bootstrap
 ```
 
-也可使用已下载 ZIP 的路径。`@latest` 与省略版本均跟随 `main`，不代表最新 Release。更新会替换扩展内部文件，个人设置应写在 `_quarto.yml` 或文档 YAML 中；论文内容和配置不会自动迁移。
+## 是否需要自行安装或上传字体？
+
+不需要。工具从固定远程来源取得九个指定字形，校验大小、SHA-256 与内部名称。直接下载的四个中文字体来自微软，LiSu 沿用既有仓库，Times 来自历史 corefonts 包，不下载 Windows ISO 或 FOD。来源与许可边界见[字体许可说明](font-licensing-review.md)。
+
+完整字体缓存可以离线复用，更新镜像不会自动替换它。删除字体卷后需要重新联网准备；远程来源暂时不可用时，已有完整缓存仍可用，新环境需等待来源恢复。固定排版时保留同一套[字体文件与清单](font.md#缓存与核验)。
+
+## 更新项目与扩展
+
+更新前提交或备份论文内容与配置。独立字体卷不受重新克隆或镜像重建影响；更新后仍需核验字体并完整渲染。
+
+已有 Quarto 项目单独更新扩展时，Quarto 会替换扩展目录。不要在扩展资源目录内保存个人字体或配置；个人设置写在项目配置或入口 YAML 中。
+
+Quarto 扩展的 `@latest` 与省略版本会跟随仓库分支，不等同于最新 Release。需要固定排版基线时，保留具体版本 ZIP、镜像标识和字体清单。

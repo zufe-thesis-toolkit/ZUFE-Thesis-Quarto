@@ -1,0 +1,52 @@
+name: zufe
+
+services:
+  tex:
+    image: ${ZUFE_TEX_IMAGE:-zufe-tex:local}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: .docker/tex/Dockerfile
+    init: true
+    command: ["sh", "-c", "zufe-fonts bootstrap >/dev/null"]
+    volumes:
+      - type: volume
+        source: fonts
+        target: /fonts
+
+  render:
+    image: ${ZUFE_QUARTO_IMAGE:-zufe-quarto:local}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: .docker/quarto/Dockerfile
+      args:
+        TEX_IMAGE: tex
+      additional_contexts:
+        tex: service:tex
+    depends_on:
+      tex:
+        condition: service_completed_successfully
+    init: true
+    network_mode: none
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /work
+    environment:
+      XDG_CACHE_HOME: /tmp/zufe-cache
+      XDG_CONFIG_HOME: /tmp/zufe-config
+      ZUFE_FONT_MANIFEST_SHA256: ${ZUFE_FONT_MANIFEST_SHA256:-}
+    command: ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]
+    volumes:
+      - type: bind
+        source: ${ZUFE_PROJECT_DIR:-..}
+        target: /work
+        bind:
+          create_host_path: false
+      - type: volume
+        source: fonts
+        target: /fonts
+        read_only: true
+
+volumes:
+  fonts:
+    name: ${ZUFE_FONT_VOLUME:-zufe-fonts}

@@ -8,6 +8,8 @@
 docs/
 tests/
 scripts/
+.docker/
+zufe
 CONTRIBUTING.md
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf

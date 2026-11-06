@@ -229,15 +229,25 @@ class PackagingTests(unittest.TestCase):
         cls.addClassCleanup(cls.temporary.cleanup)
         cls.workspace = Path(cls.temporary.name).resolve()
         cls.archive = cls.workspace / "source.zip"
-        sources = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", directory=ROOT)
+        # 真实 worktree 的 .git 指针在容器内可能不可访问；源包使用明确输入集合。
+        sources = {".gitignore", ".gitattributes", ".quartoignore", ".dockerignore", "LICENSE", "README.md",
+                   "CONTRIBUTING.md", "_quarto.yml", "index.qmd", "references.bib"}
+        for directory in ("_extensions", "article", "assets", "docs", "tests", "scripts", ".docker"):
+            sources.update(path.relative_to(ROOT).as_posix()
+                           for path in (ROOT / directory).rglob("*") if path.is_file())
         with zipfile.ZipFile(cls.archive, "w", zipfile.ZIP_DEFLATED) as archive:
-            for relative in sorted(set(sources.split("\0"))):
+            for relative in sorted(sources):
                 path = ROOT / relative
+                parts = Path(relative).parts
                 if Path(relative).parts[:2] == ("docs", "media"):
                     continue
+                if any(part in {".git", ".work", ".quarto", "__pycache__", ".venv"} for part in parts):
+                    continue
+                if path.is_symlink() or path.suffix.lower() in FONT_SUFFIXES:
+                    continue
+                if "fonts" in parts and Path(relative) != FONT_PLACEHOLDER:
+                    continue
                 if relative and path.is_file():
-                    if path.suffix.lower() in FONT_SUFFIXES:
-                        raise AssertionError(f"Private font entered source selection: {relative}")
                     archive.write(path, relative)
             # 防止放行 .gitignore 时，把未知隐藏配置或同前缀文件一起带给作者。
             for name in HIDDEN_SENTINELS:
@@ -304,8 +314,8 @@ class PackagingTests(unittest.TestCase):
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):
                 for name in (
-                    "scripts", "tests", "docs", ".github", ".work", "CONTRIBUTING.md",
-                    ".gitattributes", ".quartoignore", *HIDDEN_SENTINELS,
+                    "scripts", "tests", "docs", ".docker", "zufe", ".github", ".work", "CONTRIBUTING.md",
+                    ".gitattributes", ".quartoignore", ".dockerignore", *HIDDEN_SENTINELS,
                 ):
                     self.assertFalse((project / name).exists(), name)
                 self.assertEqual((project / "index.qmd").is_file(), mode == "template")

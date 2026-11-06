@@ -131,7 +131,7 @@ class RunnerTests(unittest.TestCase):
                     pass
 
     def test_installation_archive_keeps_only_starter_and_extension_files(self):
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        # A mounted worktree or a source archive must work without .git metadata.
         keep = {
             ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
             "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.tex",
@@ -153,12 +153,14 @@ class RunnerTests(unittest.TestCase):
             "docs/media/demo.mp4", "docs/media/demo.gif", "docs/media/nested/poster.png",
             "README.md", "CONTRIBUTING.md", "SECURITY.md", ".gitattributes", ".github/workflows/check.yml",
             "scripts/check.sh", "docs/options.md", "tests/fixture.qmd", "notes/experiment.qmd",
+            ".docker/tex/Dockerfile", ".docker/fonts/setup.py", "zufe", ".dockerignore",
+            "assets/.env", "_extensions/zufe-thesis/.env", "article/.quarto/cache.txt",
         }
         for relative in keep | discard:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("" if relative in keep and path.name == ".gitkeep" else "fixture")
-        subprocess.run(["git", "add", "-f", "."], cwd=self.root, check=True)
+        (self.root / ".git").write_text("gitdir: /unavailable/host/worktree\n")
         archive = runner.installation_archive(self.root, self.root)
         with zipfile.ZipFile(archive) as package:
             self.assertEqual(set(package.namelist()), keep)

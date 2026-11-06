@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+# The public TeX image can compile upstream documents without Compose.
+# Informational commands and font diagnostics must work with an empty cache.
+check_snapshot=true
+case "${1##*/}" in
+    zufe-fonts) check_snapshot=false ;;
+    latexmk|xelatex|lualatex|pdflatex|quarto)
+        case "${2:-}" in
+            --version|-v|--help|-h) check_snapshot=false ;;
+            *)
+                zufe-fonts bootstrap >/dev/null
+                ;;
+        esac
+        ;;
+esac
+if [ "$check_snapshot" = true ] && [ -n "${ZUFE_FONT_MANIFEST_SHA256:-}" ]; then
+    zufe-fonts verify --expect-manifest-sha256 "$ZUFE_FONT_MANIFEST_SHA256" >/dev/null
+fi
+exec "$@"

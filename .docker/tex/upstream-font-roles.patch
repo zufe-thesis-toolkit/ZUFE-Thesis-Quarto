@@ -1,0 +1,13 @@
+--- a/zufe.cls
++++ b/zufe.cls
+@@ -277,6 +277,10 @@
+   \expandafter\setCJKmainfont\expandafter[\expandafter{\zufe@mainfontopts}]{\zufe@mainfont}%
+   \endgroup
+ \fi
++
++% 中文无衬线与等宽角色固定为指定字体，避免继承平台默认字体。
++\setCJKsansfont[AutoFakeBold,AutoFakeSlant]{SimHei}
++\setCJKmonofont[AutoFakeBold,AutoFakeSlant]{FangSong}
+ 
+ % 中文字体解析------------------------------------------------------------------
+ 

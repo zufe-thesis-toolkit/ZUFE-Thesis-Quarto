@@ -1,0 +1,34 @@
+# A public image needs only its build recipe and font identity checker.
+# In particular, a private font can never enter the build context.
+**
+!LICENSE
+!.docker/
+!.docker/tex/
+!.docker/tex/Dockerfile
+!.docker/tex/fonts.conf
+!.docker/tex/zufe-fonts
+!.docker/tex/zufe-run
+!.docker/quarto/
+!.docker/quarto/Dockerfile
+!.docker/fonts/
+!.docker/fonts/setup.py
+!.docker/fonts/sources.json
+!.docker/fonts/README.md
+!.docker/fonts/licenses/
+!.docker/fonts/licenses/corefonts.txt
+!_extensions/
+!_extensions/zufe-thesis/
+!_extensions/zufe-thesis/font_lock.py
+!_extensions/zufe-thesis/fonts.lock.json
+!scripts/
+!scripts/verify.py
+!scripts/verify.py.lock
+**/__pycache__/
+**/*.pyc
+**/*.[tT][tT][fF]
+**/*.[oO][tT][fF]
+**/*.[tT][tT][cC]
+**/*.iso
+**/*.cab
+**/*.wim
+**/*.esd

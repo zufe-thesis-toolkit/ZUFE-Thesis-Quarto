@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --locked --script
+#!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
@@ -204,13 +204,14 @@ def roman_number(number: int) -> str:
 
 def installation_archive(repository: Path, destination: Path) -> Path:
     """Package the thesis starter and extension, without development or private files."""
-    source_list = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=repository, stdout=subprocess.PIPE, check=True,
-    ).stdout.decode("utf-8").split("\0")
     archive = destination / "zufe-thesis.zip"
     starter_files = {".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib"}
     starter_directories = {"_extensions", "article", "assets"}
+    # 容器挂载的 worktree 可能没有可用 Git 元数据；只扫描明确的发行输入目录。
+    source_list = set(starter_files)
+    for directory in starter_directories:
+        source_list.update(path.relative_to(repository).as_posix()
+                           for path in (repository / directory).rglob("*") if path.is_file())
     cache_names = {".git", ".work", ".quarto", ".venv", "__pycache__", "_output", "output"}
     font_suffixes = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as package:
@@ -231,7 +232,11 @@ def installation_archive(repository: Path, destination: Path) -> Path:
             generated_resource = relative.parts[0] != "_extensions" and (
                 "zufe-quarto-assets" in relative.parts or relative.name == "zufe-quarto.cls")
             # 防止误 git add -f 后绕过忽略规则；上一级目录的防误提交 guard 正常分发。
-            if (set(relative.parts) & cache_names or relative.suffix.lower() in font_suffixes
+            hidden_input = any(part.startswith(".") for part in relative.parts)
+            allowed_hidden = relative_name in starter_files or font_placeholder or (
+                relative.parts[0] == "_extensions" and relative.name == ".gitignore")
+            if ((hidden_input and not allowed_hidden)
+                    or set(relative.parts) & cache_names or relative.suffix.lower() in font_suffixes
                     or (private_directory and not font_placeholder)
                     or generated_resource or source.is_symlink()):
                 continue
@@ -409,7 +414,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     pdf = paper.with_suffix(".pdf")
     require(pdf.is_file(), f"Missing rendered PDF: {pdf}")
     reader = PdfReader(pdf)
-    # PDFium correctly decodes Fandol's CMaps, which pypdf currently misreads.
+    # Decode Chinese character maps with the same PDF engine used for font-role checks.
     document = pdfium.PdfDocument(str(pdf))
     pages = []
     for page in document:

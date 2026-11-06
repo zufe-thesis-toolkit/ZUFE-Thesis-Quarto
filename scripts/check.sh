@@ -1,14 +1,14 @@
 #!/bin/bash
-# Shared contract checks for GitHub; full macOS PDF acceptance runs locally.
+# Run inside the Quarto image; the runtime is already installed and immutable.
 set -euo pipefail
 
 contracts_only=false
 case "${1:-}" in
     -h|--help)
         printf '%s\n' 'Usage: bash scripts/check.sh [--contracts]' \
-            'Full PDF checks require macOS, Quarto 1.10.18, uv 0.12.5, BasicTeX, Homebrew Biber and thesis fonts.' \
-            '--contracts runs packaging and failure-path tests without TeX or private fonts.' \
-            'Installs test packages in temporary TeX directories; keeps reports in .work/checks/.'
+            'Runs against the preinstalled Quarto, Python and TeX environment.' \
+            '--contracts checks packaging and failure paths without private fonts or PDF rendering.' \
+            'Full acceptance uses ZUFE_FONT_DIR and retains reports in .work/checks/.'
         exit 0 ;;
     --contracts) [ "$#" -eq 1 ] || exit 2; contracts_only=true ;;
     '') [ "$#" -eq 0 ] || exit 2 ;;
@@ -24,7 +24,6 @@ for variable in ZUFE_FONT_DIR ZUFE_FONT_LOCK ZUFE_FONT_PYTHON; do
     if [ "$variable" = ZUFE_FONT_PYTHON ] && [[ $value != */* ]]; then continue; fi
     case "$value" in /*) ;; *) export "$variable=$caller_directory/$value" ;; esac
 done
-# 各测试保存自己的报告，不改写作者环境指定的报告。
 unset ZUFE_FONT_REPORT
 cd "$repository"
 mkdir -p .work/checks
@@ -34,9 +33,9 @@ mkdir -p "$artifacts/logs" "$artifacts/environment"
 printf 'step\texit_code\tseconds\n' > "$artifacts/steps.tsv"
 started=$SECONDS
 scratch=
-export UV_PYTHON_PREFERENCE=only-managed UV_PYTHON=3.12.13 PYTHONIOENCODING=utf-8
+export UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never PYTHONIOENCODING=utf-8
 export ZUFE_FONT_DIR="${ZUFE_FONT_DIR:-$PWD/_extensions/zufe-thesis/zufe-quarto-assets/fonts}"
-export ZUFE_TEX_BUNDLE='BasicTeX + Homebrew Biber + isolated user TEXMF'
+export ZUFE_TEX_BUNDLE="${ZUFE_TEX_BUNDLE:-preinstalled TeX runtime}"
 
 run_step() {
     local name=$1 step_started=$SECONDS status=0
@@ -50,10 +49,11 @@ run_step() {
 record_environment() {
     local status=0 variable value
     {
-        sw_vers || status=$?
-        command -v quarto uv xelatex biber tlmgr || status=$?
+        uname -a || status=$?
+        command -v quarto uv python3 xelatex biber kpsewhich || status=$?
         quarto --version || status=$?
         uv --version || status=$?
+        python3 --version || status=$?
         xelatex --version || status=$?
         biber --version || status=$?
         for variable in TEXMFROOT TEXMFHOME TEXMFVAR TEXMFCONFIG; do
@@ -62,16 +62,14 @@ record_environment() {
         done
         kpsewhich -engine=xetex -format=fmt xelatex.fmt || status=$?
     } > "$artifacts/environment/tools.txt" 2>&1 || status=$?
-    tlmgr info --only-installed > "$artifacts/environment/system-packages.txt" 2>&1 || status=$?
-    if [ -f "$TEXMFHOME/tlpkg/texlive.tlpdb" ]; then
-        tlmgr --usermode --usertree "$TEXMFHOME" info --only-installed \
-            > "$artifacts/environment/user-packages.txt" 2>&1 || status=$?
+    if command -v dpkg-query >/dev/null; then
+        dpkg-query -W > "$artifacts/environment/packages.txt" 2>&1 || status=$?
     fi
     return "$status"
 }
 
 collect_results() {
-    local failed_status=$1 suite log relative target probe
+    local failed_status=$1 suite log relative target
     local diagnostic_names=(-name '*.log' -o -name '*.blg')
     if [ "$failed_status" -ne 0 ]; then
         diagnostic_names+=(-o -name 'paper.pdf' -o -name 'paper.tex' -o -name 'index.pdf' -o -name 'index.tex')
@@ -80,7 +78,6 @@ collect_results() {
         if [ -d "$scratch/$suite/artifacts" ]; then
             cp -R "$scratch/$suite/artifacts" "$artifacts/$suite" || return
         fi
-        # Preserve fixture logs even if the Python runner fails before its report.
         if [ -d "$scratch/$suite" ]; then
             while IFS= read -r -d '' log; do
                 relative=${log#"$scratch/$suite/"}
@@ -93,11 +90,6 @@ collect_results() {
     if [ -f "$scratch/default/lifecycle/new thesis/_output/index.pdf" ]; then
         cp "$scratch/default/lifecycle/new thesis/_output/index.pdf" "$artifacts/starter.pdf" || return
     fi
-    for probe in "$scratch/tmp"/zufe-tex-check.*; do
-        [ -d "$probe" ] || continue
-        mkdir -p "$artifacts/diagnostics/install-tex" || return
-        cp -R "$probe" "$artifacts/diagnostics/install-tex/" || return
-    done
 }
 
 finish() {
@@ -105,7 +97,6 @@ finish() {
     trap - EXIT
     set +e
     if [ -n "$scratch" ]; then
-        # Diagnostic errors must not hide the original test failure.
         record_environment > "$artifacts/environment/inventory.log" 2>&1 || inventory_status=$?
         collect_results "$status" || collection_status=$?
         rm -rf -- "$scratch" || cleanup_status=$?
@@ -129,46 +120,36 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 check_tools() {
-    local tool quarto_version uv_version
-    local required=(quarto uv)
-    if [ "$contracts_only" = false ]; then
-        [ "$(uname -s)" = Darwin ] || { printf 'Full PDF checks require macOS.\n' >&2; return 1; }
-        required+=(brew xelatex biber tlmgr kpsewhich)
-    fi
+    local tool
+    local required=(quarto uv python3 git)
+    if [ "$contracts_only" = false ]; then required+=(xelatex biber kpsewhich pdffonts); fi
     for tool in "${required[@]}"; do
-        command -v "$tool" >/dev/null || { printf 'Missing prerequisite: %s\n' "$tool" >&2; return 1; }
+        command -v "$tool" >/dev/null || { printf 'Missing prerequisite in runtime: %s\n' "$tool" >&2; return 1; }
     done
-    quarto_version=$(quarto --version)
-    [ "$quarto_version" = 1.10.18 ] || { printf 'Quarto 1.10.18 required; found %s.\n' "$quarto_version" >&2; return 1; }
-    uv_version=$(uv --version)
-    case "$uv_version" in
-        'uv 0.12.5'|'uv 0.12.5 '*) ;;
-        *) printf 'uv 0.12.5 required; found %s.\n' "$uv_version" >&2; return 1 ;;
-    esac
+}
+
+check_script_lock() {
+    uv export --offline --locked --script scripts/verify.py --format requirements.txt \
+        --output-file "$artifacts/environment/verification-requirements.txt" >/dev/null
 }
 
 run_step prerequisites check_tools
-run_step installer-mocks bash tests/test-install-tex.sh
 run_step check-mocks bash tests/test-check.sh
-run_step font-lock uv run --no-project --python "$UV_PYTHON" tests/test-font-lock.py
-run_step script-lock uv lock --check --script scripts/verify.py
-run_step verifier-mocks uv run --locked --script scripts/verify.py --self-test
-run_step packaging uv run --no-project --python "$UV_PYTHON" tests/test-packaging.py
+run_step docker-compose python3 tests/test-compose.py
+run_step runtime python3 tests/test-runtime.py
+run_step font-lock python3 tests/test-font-lock.py
+run_step font-setup python3 .docker/fonts/test_setup.py
+run_step script-lock check_script_lock
+run_step verifier-mocks python3 scripts/verify.py --self-test
+run_step packaging python3 tests/test-packaging.py
 if [ "$contracts_only" = true ]; then
-    printf 'Contract checks complete; PDF rendering is required separately with bash scripts/check.sh.\n'
+    printf 'Contract checks complete; PDF rendering requires a separate full run with private fonts.\n'
     exit 0
 fi
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
-export TEXMFHOME="$scratch/texmf" TEXMFVAR="$scratch/var" TEXMFCONFIG="$scratch/config"
-mkdir "$TEXMFHOME" "$TEXMFVAR" "$TEXMFCONFIG"
-# Also contain failure probes created by install-tex.sh.
-mkdir "$scratch/tmp"
-export TMPDIR="$scratch/tmp"
-run_step install-tex bash _extensions/zufe-thesis/install-tex.sh
-run_step check-tex bash _extensions/zufe-thesis/install-tex.sh --check
-run_step packaging-pdf uv run --no-project --python "$UV_PYTHON" tests/test-packaging.py --render
-run_step anonymity uv run --no-project --python "$UV_PYTHON" tests/test-anonymity.py --require-tex
-run_step abstract-spacing uv run --no-project --python "$UV_PYTHON" tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
-run_step default uv run --locked --script scripts/verify.py --skip-extra --work-dir "$scratch/default"
-run_step extra uv run --locked --script scripts/verify.py --skip-matrix --skip-lifecycle --work-dir "$scratch/extra"
+run_step packaging-pdf python3 tests/test-packaging.py --render
+run_step anonymity python3 tests/test-anonymity.py --require-tex
+run_step abstract-spacing python3 tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
+run_step default python3 scripts/verify.py --skip-extra --work-dir "$scratch/default"
+run_step extra python3 scripts/verify.py --skip-matrix --skip-lifecycle --work-dir "$scratch/extra"
