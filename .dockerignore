@@ -5,16 +5,12 @@
 !.docker/
 !.docker/Dockerfile
 !.docker/fonts.conf
-!.docker/zufe-run
 !.docker/fonts/
 !.docker/fonts/setup.py
 !.docker/fonts/sources.json
 !.docker/fonts/README.md
 !.docker/fonts/licenses/
 !.docker/fonts/licenses/corefonts.txt
-!_extensions/
-!_extensions/zufe-thesis/
-!_extensions/zufe-thesis/fonts.py
 !scripts/
 !scripts/verify.py
 !scripts/verify.py.lock

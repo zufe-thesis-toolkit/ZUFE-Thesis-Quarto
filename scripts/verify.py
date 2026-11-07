@@ -32,11 +32,11 @@ import threading
 import time
 import zipfile
 import zlib
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from ctypes import c_double, c_int, create_string_buffer
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import pypdfium2 as pdfium
 import yaml
@@ -221,15 +221,16 @@ def installation_archive(repository: Path, destination: Path) -> Path:
             source = repository / relative_name
             relative = Path(relative_name)
             private_directory = "fonts" in relative.parts and "zufe-quarto-assets" in relative.parts
+            font_placeholder = relative.parts[-3:] == ("zufe-quarto-assets", "fonts", ".gitkeep")
             generated_resource = relative.parts[0] != "_extensions" and (
                 "zufe-quarto-assets" in relative.parts or relative.name == "zufe-quarto.cls")
             # 防止误 git add -f 后绕过忽略规则；上一级目录的防误提交 guard 正常分发。
             hidden_input = any(part.startswith(".") for part in relative.parts)
             allowed_hidden = relative_name in starter_files or (
-                relative.parts[0] == "_extensions" and relative.name == ".gitignore")
+                relative.parts[0] == "_extensions" and (relative.name == ".gitignore" or font_placeholder))
             if ((hidden_input and not allowed_hidden)
                     or set(relative.parts) & cache_names or relative.suffix.lower() in font_suffixes
-                    or private_directory
+                    or (private_directory and not font_placeholder)
                     or generated_resource or source.is_symlink()):
                 continue
             if source.is_file():
@@ -510,7 +511,6 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(re.search(pattern, final_log) is None, f"Unresolved final LaTeX diagnostic: {pattern}")
     fonts = embedded_font_names(reader)
     require(len(fonts) >= 3, "Expected embedded Chinese and Latin fonts")
-    require(r"\def\zufeLockedFonts" in tex, "Missing exact-family font bindings")
     require(not any(name in font for font in fonts for name in ("Fandol", "STXihei", "STSongti", "STKaiti")),
             "PDF silently substituted a different Chinese font family")
     require(any("SimSun" in font for font in fonts) and any("SimHei" in font for font in fonts),
@@ -609,7 +609,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     shutil.copy2(paper.with_suffix(".log"), artifacts / f"{case.name}-latex.log")
     return {**asdict(case), "pages": len(pages), "embedded_fonts": sorted(fonts),
             "body_font_size_tex_pt": float(body_size.group(1)),
-            "font_selection": "folder-first-same-family",
+            "font_selection": "file-first-system-family",
             "font_roles": font_roles,
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
@@ -684,25 +684,11 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     print("PASS install / update / remove / starter", flush=True)
 
 
-def font_snapshot_path(tex: str, project: Path) -> Path:
-    """Recover the font input path after Pandoc's TeX escaping and line wrapping."""
-    match = re.search(r"\\def\\zufeLockedFonts\{([^}]+)\}", tex)
-    require(match is not None, "Missing font snapshot in generated TeX")
-    argument = re.sub(r"\\([_$%#&])", r"\1", match[1].replace("\n", " "))
-    snapshot = (project / argument).resolve()
-    require(snapshot.is_relative_to((project / ".quarto/zufe-fonts").resolve()),
-            "Font snapshot escaped the project cache")
-    return snapshot
-
-
 def font_integration_checks(source: str, work_dir: Path) -> None:
-    """Check installed font snapshots across later and concurrent TeX compilations.
+    """Render installed local fonts while fontconfig can see only Latin Modern.
 
-    The ZIP is installed by Quarto before recreating its GitHub-owner directory layout.
-    The two renders use only their staged fixture directory, with no remote source
-    or system-font fallback. Their sources are removed before the snapshot recompile.
-    Quarto itself opens an exclusive project database, so its front ends run in order;
-    the resulting XeLaTeX jobs then run together against their separate snapshots.
+    The namespaced extension and renamed nested entry exercise Quarto's resource
+    copying. PDF character fonts prove that all nine original faces were used.
     """
     project = work_dir / "font-integration" / "project_with spaces 中文"
     logs = work_dir / "font-integration" / "logs"
@@ -711,56 +697,57 @@ def font_integration_checks(source: str, work_dir: Path) -> None:
     if extension != namespaced:
         namespaced.parent.mkdir(parents=True, exist_ok=True)
         extension.rename(namespaced)
-    extension = namespaced
-    output = run([sys.executable, str(extension / "fonts.py"), "check",
-                  "--report", ".quarto/bootstrap-fonts.json"], project, logs / "bootstrap-fonts.log")
-    resolved = json.loads(output)
-    font_dir = extension / "zufe-quarto-assets/fonts"
+    font_dir = namespaced / "zufe-quarto-assets/fonts"
     font_dir.mkdir(exist_ok=True)
-    for row in resolved["fonts"].values():
-        source_font = Path(row["path"])
-        shutil.copy2(source_font, font_dir / source_font.name)
-    jobs = []
-    for name, marker in (("first", "并行正文甲"), ("second", "并行正文乙")):
-        metadata = case_metadata(RenderCase(name, "bachelor", report_style=1, toc=False))
-        metadata.pop("bibliography")
-        paper = project / f"{name}.qmd"
-        paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
-                         + f"---\n\n# 独立缓存验证\n\n{marker}，两份文档必须各自保留指定字体。\n", encoding="utf-8")
-        jobs.append((name, paper, marker, paper.read_bytes()))
-    (project / "_quarto.yml").write_text("project:\n  type: default\n  render: [first.qmd, second.qmd]\n", encoding="utf-8")
-    local_only = {"ZUFE_FONT_DIR": str(font_dir), "ZUFE_FONT_REPORT": None,
-                  "ZUFE_FONT_NO_SYSTEM": "1"}
-    for name, paper, _, _ in jobs:
-        run(["quarto", "render", paper.name, "--to", FORMAT], project, logs / f"{name}.log", env=local_only)
-    # 后续 TeX 编译必须完全依靠各自快照，不能再从准备阶段的目录取字体。
-    shutil.rmtree(font_dir)
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [executor.submit(run, ["xelatex", "-interaction=nonstopmode", "-halt-on-error",
-                                         "-no-mktex=tfm", paper.with_suffix(".tex").name], project,
-                                   logs / f"{name}-snapshot-recompile.log")
-                   for name, paper, _, _ in jobs]
-        for future in futures:
-            future.result()
+    samples = (
+        ("simsun.ttf", "SimSun", r"\songti", "宋体样本"),
+        ("simhei.ttf", "SimHei", r"\heiti", "黑体样本"),
+        ("simkai.ttf", "KaiTi", r"\kaishu", "楷体样本"),
+        ("simfang.ttf", "FangSong", r"\fangsong", "仿宋样本"),
+        ("simli.ttf", "LiSu", r"\lishu", "隶书样本"),
+        ("times.ttf", "TimesNewRomanPSMT", r"\rmfamily", "Times regular ABC abc"),
+        ("timesbd.ttf", "TimesNewRomanPS-BoldMT", r"\rmfamily\bfseries", "Times bold ABC abc"),
+        ("timesi.ttf", "TimesNewRomanPS-ItalicMT", r"\rmfamily\itshape", "Times italic ABC abc"),
+        ("timesbi.ttf", "TimesNewRomanPS-BoldItalicMT", r"\rmfamily\bfseries\itshape", "Times bold italic ABC abc"),
+    )
+    for filename, face, _, _ in samples:
+        selected = run(["fc-match", "--format", "%{file}\n%{postscriptname}\n", f":postscriptname={face}"],
+                       project, logs / f"source-{filename}.log").splitlines()
+        require(len(selected) == 2 and selected[1] == face, f"Missing original font: {face}")
+        shutil.copy2(selected[0], font_dir / filename)
+    lm_font = run(["kpsewhich", "lmroman10-regular.otf"], project, logs / "latin-modern.log").strip()
+    require(Path(lm_font).is_file(), "Latin Modern OpenType fonts are missing")
+    fontconfig = project / "fontconfig.xml"
+    fontconfig.write_text(
+        '<?xml version="1.0"?>\n<fontconfig>'
+        f'<dir>{escape(str(Path(lm_font).parent))}</dir>'
+        f'<cachedir>{escape(str(project / ".font-cache"))}</cachedir></fontconfig>\n', encoding="utf-8")
+    local_only = {"FONTCONFIG_FILE": str(fontconfig)}
+    visible = run(["fc-list", "--format", "%{postscriptname}\n"], project,
+                  logs / "isolated-fonts.log", env=local_only).splitlines()
+    require("LMRoman10-Regular" in visible and not {face for _, face, _, _ in samples} & set(visible),
+            "Local-font regression did not isolate original fonts from fontconfig")
+    sample_body = "\n".join("{" + command + " " + text + r"}\par" for _, _, command, text in samples)
+    entries = ("first.qmd", "papers/renamed.qmd")
+    (project / "_quarto.yml").write_text(
+        yaml.safe_dump({"project": {"type": "default", "render": list(entries)}}), encoding="utf-8")
     artifacts = work_dir / "artifacts"
     artifacts.mkdir(exist_ok=True)
-    results, snapshots = {"snapshot_recompile_without_sources": not font_dir.exists()}, set()
-    for name, paper, marker, original in jobs:
-        require(paper.read_bytes() == original, f"Concurrent rendering rewrote {paper.name}")
+    results = {}
+    for entry in entries:
+        paper = project / entry
+        paper.parent.mkdir(exist_ok=True)
+        metadata = case_metadata(RenderCase(paper.stem, "bachelor", report_style=1, toc=False))
+        metadata.pop("bibliography")
+        paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
+                         + "---\n\n# 独立字体验证\n\n```{=latex}\n" + sample_body + "\n```\n", encoding="utf-8")
+        original = paper.read_bytes()
+        run(["quarto", "render", entry, "--to", FORMAT], project, logs / f"{paper.stem}.log", env=local_only)
+        require(paper.read_bytes() == original, f"Rendering rewrote {entry}")
         pdf = paper.with_suffix(".pdf")
-        roles = inspect_font_roles(pdf, [FontExpectation("body", marker, "SimSun")])
-        tex = paper.with_suffix(".tex").read_text()
-        snapshot = font_snapshot_path(tex, project)
-        require(snapshot not in snapshots, "Concurrent documents share a mutable font snapshot")
-        snapshots.add(snapshot)
-        report = json.loads(snapshot.with_name("fonts.used.json").read_text())
-        selected = report["fonts"][report["roles"]["songti"]]
-        require(selected["postscript_name"] == "SimSun", "Snapshot report no longer describes its document")
-        require(all(row["source"] == "fonts-directory" and Path(row["path"]).is_relative_to(font_dir)
-                    for row in report["fonts"].values()), "Installed render depended on fonts outside its extension")
-        shutil.copy2(pdf, artifacts / f"font-integration-{name}.pdf")
-        results[name] = {"font_roles": roles, "snapshot": str(snapshot.relative_to(project)),
-                         "font_report": str(snapshot.with_name("fonts.used.json").relative_to(project))}
+        results[entry] = inspect_font_roles(pdf, [FontExpectation(filename, text, face)
+                                                for filename, face, _, text in samples])
+        shutil.copy2(pdf, artifacts / f"font-integration-{paper.stem}.pdf")
     shapes = (REPOSITORY / "tests/fixtures/font-shapes.tex").read_text()
     expectations = [
         FontExpectation("mono-slanted", "Slanted ABC abc", "LMMonoSlant10-Regular"),
@@ -769,16 +756,27 @@ def font_integration_checks(source: str, work_dir: Path) -> None:
         FontExpectation("sans-slanted", "Sans slanted ABC abc", "LMSans12-Oblique"),
         FontExpectation("sans-small-caps", "Sans small caps ABC abc", "LMRomanCaps10-Regular"),
     ]
-    for label, bindings in (("native", ""), ("locked", r"\input{" + resolved["tex"] + "}")):
+    for label, document_class in (("native", r"\documentclass[fontset=none]{ctexbook}"),
+                                  ("thesis", r"\documentclass[bachelor,noprovenance]{zufe-quarto}")):
         paper = project / f"font-shapes-{label}.tex"
-        paper.write_text(shapes.replace("FONT_BINDINGS", bindings))
+        paper.write_text(shapes.replace("DOCUMENT_CLASS", document_class))
         run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", "-no-mktex=tfm", paper.name],
-            project, logs / f"font-shapes-{label}.log")
+            project, logs / f"font-shapes-{label}.log", env=local_only)
         pdf = paper.with_suffix(".pdf")
         results[f"shapes-{label}"] = inspect_font_roles(pdf, expectations)
         shutil.copy2(pdf, artifacts / pdf.name)
+    (project / "zufe-quarto-assets/fonts/simkai.ttf").unlink()
+    # xeCJK 按使用加载字族；只排 Latin Modern 不会触发缺失的楷体。
+    missing_font = project / "missing-font.tex"
+    missing_font.write_text(
+        r"\documentclass[bachelor,noprovenance]{zufe-quarto}" + "\n"
+        r"\newcommand{\reportStyle}{0}\pagestyle{empty}" + "\n"
+        r"\begin{document}\kaishu 缺字体验证\end{document}" + "\n", encoding="utf-8")
+    output = run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", missing_font.name],
+                 project, logs / "missing-font.log", env=local_only, expect_failure=True)
+    require("fontspec" in output and "KaiTi" in output, "Missing font did not fail with a fontspec diagnostic")
     (artifacts / "font-integration.json").write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n")
-    print("PASS installed owner paths / local fonts / concurrent TeX snapshots / native Latin shapes", flush=True)
+    print("PASS installed owner paths / local fonts / renamed entries / native Latin shapes / missing font", flush=True)
 
 
 def native_layout_checks(source: str, work_dir: Path, *, document_figure_position: str | None = None) -> None:
@@ -988,7 +986,7 @@ def code_style_checks(source: str, work_dir: Path) -> None:
 def negative_checks(source: str, work_dir: Path) -> None:
     invalid_values = (
         ("degree", "unsupported"), ("report-style", 3),
-        ("anonymous", "sometimes"), ("anonymuos", True), ("font-lock", "removed.json"),
+        ("anonymous", "sometimes"), ("anonymuos", True),
         ("title", None), ("date", "not-a-date"), ("thesis-conclusion", None),
     )
     for name, value in invalid_values:
@@ -1011,9 +1009,7 @@ def negative_checks(source: str, work_dir: Path) -> None:
                      logs / "expected-error.log", expect_failure=True)
         expected = "only one .thesis-conclusion block" if name == "thesis-conclusion" else name
         require(expected in output.lower(), f"Invalid {name} did not produce an actionable error")
-        if name == "font-lock":
-            require("unknown zufe-thesis option" in output, "Removed custom font profiles must be rejected")
-    print("PASS invalid metadata / date / removed font profiles", flush=True)
+    print("PASS invalid metadata / date / duplicate conclusion", flush=True)
 
 
 def main() -> int:
@@ -1029,10 +1025,6 @@ def main() -> int:
     args = parser.parse_args()
     if args.package_only and args.source:
         parser.error("--package-only accepts only --work-dir")
-    # Installed fixtures receive private fonts explicitly; the archive never carries them.
-    os.environ.setdefault("ZUFE_FONT_DIR", "/fonts")
-    # 测试会切换到多个临时工程；环境路径保持调用者最初指定的含义。
-    os.environ["ZUFE_FONT_DIR"] = str(Path(os.environ["ZUFE_FONT_DIR"]).expanduser().resolve())
     work_dir = args.work_dir.resolve()
     if work_dir.exists():
         parser.error(f"Work directory already exists; choose a new --work-dir: {work_dir}")

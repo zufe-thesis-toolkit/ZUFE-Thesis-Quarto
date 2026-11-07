@@ -35,9 +35,8 @@
 | `date-cn` | 文本，默认格式化的 `date` | 中文日期原样覆盖，允许 `"20xx年6月"` |
 | `date-en` | 文本 | 英文日期，独立填写，如 `"June 2026"` |
 | `keywords-cn` / `keywords-en` | 文本或文本列表 | 中 / 英文关键词 |
-| `font-dir` | 默认容器内 `/fonts` | 优先查找的字体目录；缺少的字族通过 Fontconfig 与 TeX Live 查找，仍缺失则报错；`ZUFE_FONT_DIR` 优先于此设置 |
 
-字体角色由扩展内置映射固定，`font-dir` 只选择字体查找目录；本机准备方式见[依赖说明](dependency.md#字体与许可)。
+字体由模板直接加载；本机放置字体的方式见[依赖说明](dependency.md#字体与许可)。
 
 使用自由日期文本时可省略 `date`，直接填写 `zufe-thesis.date-cn`。关闭副标题只需设 `subtitle-enabled: false`，无需删除内容。完整配置可直接修改 [入口示例](../index.qmd)。
 

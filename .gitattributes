@@ -5,7 +5,6 @@
 # Container executables need Unix line endings, including Windows checkouts.
 *.sh text eol=lf
 *.py text eol=lf
-.docker/zufe-run text eol=lf
 
 # Preserve vendored upstream bytes, including their original whitespace.
 _extensions/zufe-thesis/zufe-quarto.cls -whitespace
@@ -18,6 +17,7 @@ tests/** -linguist-detectable
 
 # Private fonts and their source records never belong in source releases.
 **/zufe-quarto-assets/fonts/** export-ignore
+_extensions/**/zufe-quarto-assets/fonts/.gitkeep -export-ignore
 *.[Tt][Tt][Ff] export-ignore
 *.[Oo][Tt][Ff] export-ignore
 *.[Tt][Tt][Cc] export-ignore

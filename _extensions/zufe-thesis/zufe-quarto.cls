@@ -2,7 +2,7 @@
 % This is file "zufe.cls".
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
-% 上游基线见仓库 docs/docker.md；字体由 fonts.py 固定绑定。
+% 上游基线见仓库 docs/docker.md。
 \newcommand{\zufeTemplateVersion}{2.0.2}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
@@ -59,7 +59,7 @@
 \ifzufe@degreeselected\else\zufeBachelortrue\fi
 
 
-\LoadClass[UTF8,zihao=-4,oneside,openany]{ctexbook}
+\LoadClass[UTF8,zihao=-4,oneside,openany,fontset=none]{ctexbook}
 
 \RequirePackage[a4paper,left=2.5cm,right=2.5cm,top=3.5cm,bottom=2.5cm]{geometry}
 \RequirePackage{xeCJK}
@@ -119,12 +119,47 @@
 % \addbibresource{./Reference.bib}
 
 
-% 外部字体锁只接管字体初始化；页面、字号和内容命令仍由本 class 定义。
-\ifdefined\zufeLockedFonts
-  \input{\zufeLockedFonts}
-\else
-  \ClassError{zufe-quarto}{Font bindings missing}{Render through Quarto or prepare fonts with fonts.py first.}
-\fi
+% 扩展资源中的原版文件优先；没有文件时仅查找同名系统字形。
+\newcommand{\zufe@font}[3]{%
+  \IfFileExists{zufe-quarto-assets/fonts/#2}
+    {\def#1{zufe-quarto-assets/fonts/#2}}
+    {\def#1{#3}}%
+}
+\IfFileExists{zufe-quarto-assets/fonts/simsun.ttf}
+  {\zufe@font\zufe@song{simsun.ttf}{SimSun}}
+  {\zufe@font\zufe@song{simsun.ttc}{SimSun}}
+\zufe@font\zufe@hei{simhei.ttf}{SimHei}
+\zufe@font\zufe@kai{simkai.ttf}{KaiTi}
+\zufe@font\zufe@fang{simfang.ttf}{FangSong}
+\zufe@font\zufe@li{simli.ttf}{LiSu}
+\zufe@font\zufe@times{times.ttf}{TimesNewRomanPSMT}
+\zufe@font\zufe@timesbold{timesbd.ttf}{TimesNewRomanPS-BoldMT}
+\zufe@font\zufe@timesitalic{timesi.ttf}{TimesNewRomanPS-ItalicMT}
+\zufe@font\zufe@timesbolditalic{timesbi.ttf}{TimesNewRomanPS-BoldItalicMT}
+
+\newcommand{\zufe@CJKfamily}[2]{%
+  \setCJKfamilyfont{#1}[IgnoreFontspecFile,NFSSFamily=zufe#1,AutoFakeBold,AutoFakeSlant]{#2}%
+  \expandafter\providecommand\csname#1\endcsname{}%
+  \expandafter\renewcommand\csname#1\endcsname{\CJKfamily{#1}}%
+}
+\zufe@CJKfamily{songti}{\zufe@song}
+\zufe@CJKfamily{heiti}{\zufe@hei}
+\zufe@CJKfamily{kaishu}{\zufe@kai}
+\zufe@CJKfamily{fangsong}{\zufe@fang}
+\zufe@CJKfamily{lishu}{\zufe@li}
+\setCJKmainfont[IgnoreFontspecFile,NFSSFamily=zufecjkmain,AutoFakeBold,AutoFakeSlant]{\zufe@song}
+\setCJKsansfont[IgnoreFontspecFile,NFSSFamily=zufecjksans,AutoFakeBold,AutoFakeSlant]{\zufe@hei}
+\setCJKmonofont[IgnoreFontspecFile,NFSSFamily=zufecjkmono,AutoFakeBold,AutoFakeSlant]{\zufe@fang}
+\providecommand{\mystsong}{}\renewcommand{\mystsong}{\songti}
+\providecommand{\mystkaiti}{}\renewcommand{\mystkaiti}{\kaishu}
+\providecommand{\xihei}{}\renewcommand{\xihei}{\heiti}
+\setmainfont[IgnoreFontspecFile,NFSSFamily=zufemain,
+  BoldFont={\zufe@timesbold}, ItalicFont={\zufe@timesitalic},
+  BoldItalicFont={\zufe@timesbolditalic}]{\zufe@times}
+% TeX 原生 LM 定义保留光学字号、斜体、倾斜与小型大写字形。
+\renewcommand{\sfdefault}{lmss}
+\renewcommand{\ttdefault}{lmtt}
+\tracinglostchars=3
 
 \pdfstringdefDisableCommands{%
   \def\textcolor#1#2{#2}%

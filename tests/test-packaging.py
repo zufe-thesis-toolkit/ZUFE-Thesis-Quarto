@@ -7,7 +7,6 @@ All Git indexes, installations and render outputs belong to temporary projects.
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import signal
@@ -23,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 EXTENSION = Path("_extensions/zufe-thesis")
 FONT_DIRECTORY = EXTENSION / "zufe-quarto-assets/fonts"
+FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
 RENDER = "--render" in sys.argv
@@ -105,7 +105,7 @@ class PackagingTests(unittest.TestCase):
                 guard = project / FONT_GUARD
                 self.assertEqual(guard.read_bytes(), (ROOT / FONT_GUARD).read_bytes())
                 folder.mkdir(exist_ok=True)
-                self.assertEqual(list(folder.iterdir()), [])
+                self.assertEqual([path.name for path in folder.iterdir()], [".gitkeep"])
                 private = folder / "private.TTF"
                 nested = folder / "nested"
                 nested.mkdir()
@@ -120,7 +120,7 @@ class PackagingTests(unittest.TestCase):
                     self.assertIn(guard.relative_to(project).as_posix(), staged)
                     self.assertEqual(
                         [name for name in staged if name.startswith(FONT_DIRECTORY.as_posix() + "/")],
-                        [],
+                        [FONT_PLACEHOLDER.as_posix()],
                     )
                     self.assertFalse([name for name in staged if Path(name).suffix.lower() in FONT_SUFFIXES])
                     self.assertEqual((project / ".gitignore").exists(), mode == "template")
@@ -136,6 +136,7 @@ class PackagingTests(unittest.TestCase):
                 finally:
                     shutil.rmtree(folder)
                     folder.mkdir()
+                    (folder / ".gitkeep").touch()
 
     def test_installation_excludes_maintenance_files(self):
         for mode, project in self.projects.items():
@@ -152,7 +153,10 @@ class PackagingTests(unittest.TestCase):
         )
         with zipfile.ZipFile(self.archive) as archive:
             self.assertIn(FONT_GUARD.as_posix(), archive.namelist())
-            self.assertFalse(any(name.startswith(FONT_DIRECTORY.as_posix() + "/") for name in archive.namelist()))
+            self.assertEqual(
+                [name for name in archive.namelist() if name.startswith(FONT_DIRECTORY.as_posix() + "/")],
+                [FONT_PLACEHOLDER.as_posix()],
+            )
 
     def test_add_preserves_existing_gitignore(self):
         project = self.workspace / "existing thesis"
@@ -167,7 +171,7 @@ class PackagingTests(unittest.TestCase):
     def test_starter_ignores_generated_files_but_keeps_sources(self):
         project = self.projects["template"]
         generated = (
-            ".quarto/fonts.used.json", "_output/index.pdf", "_output/assets/workflow.pdf",
+            ".quarto/preview.json", "_output/index.pdf", "_output/assets/workflow.pdf",
             "index.tex", "index.pdf", "index_files/figure.pdf", "index.aux", "index.log",
             "zufe-quarto.cls", "zufe-quarto-assets/misc/cover.tex",
             "papers/zufe-quarto.cls", "papers/zufe-quarto-assets/misc/cover.tex",
@@ -223,7 +227,7 @@ class PackagingTests(unittest.TestCase):
         with zipfile.ZipFile(archive_path) as archive:
             files = {name for name in archive.namelist() if not name.endswith("/")}
         self.assertEqual(files, {
-            ".gitattributes", "docs/options.md", FONT_GUARD.as_posix(),
+            ".gitattributes", "docs/options.md", FONT_GUARD.as_posix(), FONT_PLACEHOLDER.as_posix(),
         })
 
     @unittest.skipUnless(RENDER, "Pass --render for local preview verification")
@@ -268,6 +272,8 @@ class PackagingTests(unittest.TestCase):
 
     @unittest.skipUnless(RENDER, "Pass --render for local PDF and generated-resource verification")
     def test_rendered_renamed_entries_keep_generated_files_private(self):
+        from verify import FontExpectation, inspect_font_roles
+
         for mode, project in self.projects.items():
                 # add 不替作者设置根忽略规则；在已有项目夹具中明确准备作者的配置。
             if mode == "add":
@@ -295,8 +301,10 @@ class PackagingTests(unittest.TestCase):
                     run(["quarto", "render", entry, "--to", "zufe-thesis-pdf"], project)
                     self.assertTrue(paper.with_suffix(".pdf").is_file())
                     self.assertTrue((paper.parent / "zufe-quarto-assets/.gitignore").is_file())
-                    report = json.loads((paper.parent / ".quarto/fonts.used.json").read_text(encoding="utf-8"))
-                    self.assertTrue(report["fonts"])
+                    inspect_font_roles(paper.with_suffix(".pdf"), [
+                        FontExpectation("body", "中文正文", "SimSun"),
+                        FontExpectation("latin", "English", "TimesNewRomanPSMT"),
+                    ])
                     git("add", "-A", directory=project)
                     self.assertEqual(git("ls-files", "-z", directory=project), baseline)
 

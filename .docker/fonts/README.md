@@ -1,10 +1,10 @@
 # Build-time fonts
 
-The Dockerfile installs and verifies nine original Chinese/Times faces in `/fonts`.
-[Sources](sources.json) pin each download by URL, size and SHA-256. Unchanged builds
-reuse the font layer; runtime `zufe-fonts status` / `zufe-fonts verify` never download.
+Docker installs nine original Chinese/Times faces in `/fonts`: 60,061,768 bytes
+from the fixed [sources](sources.json), checked by size, SHA-256 and `fc-scan`.
+Unchanged builds reuse the font layer; failed downloads retry up to three times.
 The image and exported build caches contain fonts and must not be published.
-See [dependencies and font-use limits](../../docs/dependency.md#字体与许可).
+Download integrity does not establish additional [usage rights](../../docs/dependency.md#字体与许可).
 
 ## License notice
 

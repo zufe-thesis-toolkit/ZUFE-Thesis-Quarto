@@ -1,9 +1,5 @@
 % ZUFE-Thesis Quarto adapter. Upstream page layout remains in zufe-quarto.cls.
 $passoptions.latex()$
-$if(zufe.locked-fonts)$
-\PassOptionsToClass{fontset=none}{ctexbook}
-\def\zufeLockedFonts{$zufe.locked-fonts$}
-$endif$
 \documentclass[$zufe.degree$$if(zufe.anonymous)$,anony$endif$$if(zufe.provenance)$$else$,noprovenance$endif$$for(classoption)$,$classoption$$endfor$]{zufe-quarto}
 \let\zufeOriginalContentsName\contentsname
 \usepackage{iftex}

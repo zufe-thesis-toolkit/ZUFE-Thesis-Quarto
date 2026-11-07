@@ -117,15 +117,15 @@ class RunnerTests(unittest.TestCase):
             "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/LICENSE.upstream",
             "_extensions/zufe-thesis/_extension.yml",
             "_extensions/zufe-thesis/zufe-quarto-assets/.gitignore",
+            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/.gitkeep",
+            "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/zufe-quarto-assets/InitFile/school.png",
         }
         discard = {
-            "_extensions/zufe-thesis/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/private.ttf",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/SOURCES.json",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/renamed-font.bin",
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/nested/.gitkeep",
-            "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "assets/renamed.TtF", "assets/alternate.WOFF2", "assets/old.dfont",
             ".work/private.otf", "papers/.quarto/font-cache.txt", "_output/thesis.pdf",
             "papers/zufe-quarto-assets/misc/cover.tex", "papers/zufe-quarto.cls",
@@ -216,16 +216,6 @@ class RunnerTests(unittest.TestCase):
         ):
             with self.subTest(message=message), self.assertRaisesRegex(AssertionError, message):
                 runner.inspect_font_roles(pdf, expectations)
-
-    def test_snapshot_path_recovers_escaped_underscores_and_wrapped_spaces(self):
-        relative_tex = r"\def\zufeLockedFonts{.quarto/zufe-fonts/run-old\_name/fonts.tex}"
-        self.assertEqual(runner.font_snapshot_path(relative_tex, self.root),
-                         self.root.resolve() / ".quarto/zufe-fonts/run-old_name/fonts.tex")
-        project = self.root / "thesis_with spaces"
-        expected = project / ".quarto/zufe-fonts/run-abc/fonts.tex"
-        argument = str(expected).replace("_", r"\_").replace("with spaces", "with\nspaces")
-        self.assertEqual(runner.font_snapshot_path(r"\def\zufeLockedFonts{" + argument + "}", project),
-                         expected.resolve())
 
 
 if __name__ == "__main__":

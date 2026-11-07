@@ -24,7 +24,7 @@
 以下为直接使用 Quarto 的流程。
 
 > [!CAUTION]
-> 请先准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX/Biber、Python 3.10+、所需宏包，以及中易宋体／黑体／楷体／仿宋、隶书和 Times New Roman 四字形。模板不会在本机自动安装依赖或下载字体，详见[依赖说明](docs/dependency.md)。
+> 请先准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX/Biber、所需宏包，以及中易宋体／黑体／楷体／仿宋、隶书和 Times New Roman 四字形。字体可直接放入扩展的 `zufe-quarto-assets/fonts/` 文件夹，详见[依赖说明](docs/dependency.md)。
 
 ### 1.1 安装写作模板
 

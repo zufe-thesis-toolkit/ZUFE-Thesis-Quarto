@@ -8,23 +8,14 @@ case "${1:-}" in
         printf '%s\n' 'Usage: bash scripts/check.sh [--contracts]' \
             'Runs against the preinstalled Quarto, Python and TeX environment.' \
             '--contracts checks packaging and failure paths without PDF rendering.' \
-            'Full acceptance uses ZUFE_FONT_DIR and retains reports in .work/checks/.'
+            'Full acceptance uses the image fonts and retains reports in .work/checks/.'
         exit 0 ;;
     --contracts) [ "$#" -eq 1 ] || exit 2; contracts_only=true ;;
     '') [ "$#" -eq 0 ] || exit 2 ;;
     *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
 esac
 
-caller_directory=$PWD
 repository=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-# 子测试会切换到临时工程，先固定用户环境路径在调用位置的含义。
-for variable in ZUFE_FONT_DIR ZUFE_FONT_PYTHON; do
-    value=${!variable-}
-    [ -n "$value" ] || continue
-    if [ "$variable" = ZUFE_FONT_PYTHON ] && [[ $value != */* ]]; then continue; fi
-    case "$value" in /*) ;; *) export "$variable=$caller_directory/$value" ;; esac
-done
-unset ZUFE_FONT_REPORT
 cd "$repository"
 mkdir -p .work/checks
 run_dir=$(mktemp -d "$repository/.work/checks/run.XXXXXX")
@@ -34,7 +25,6 @@ printf 'step\texit_code\tseconds\n' > "$artifacts/steps.tsv"
 started=$SECONDS
 scratch=
 export UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never PYTHONIOENCODING=utf-8
-export ZUFE_FONT_DIR="${ZUFE_FONT_DIR:-/fonts}"
 
 run_step() {
     local name=$1 step_started=$SECONDS status=0
@@ -93,7 +83,6 @@ trap 'exit 143' TERM
 run_step environment cp /opt/zufe/runtime.json "$artifacts/environment/"
 run_step check-mocks bash tests/test-check.sh
 run_step runtime python3 tests/test-runtime.py
-run_step fonts python3 tests/test-fonts.py
 run_step font-setup python3 tests/test-font-setup.py
 run_step script-lock uv export --offline --locked --script scripts/verify.py --format requirements.txt \
     --output-file "$artifacts/environment/verification-requirements.txt"

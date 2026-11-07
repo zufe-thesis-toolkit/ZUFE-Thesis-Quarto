@@ -47,18 +47,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
     && dpkg-query -W > /opt/zufe/debian-packages.txt \
     && rm -rf /var/lib/apt/lists/*
 # Only font preparation sources invalidate this layer; document and test edits do not.
-ENV PYTHONDONTWRITEBYTECODE=1 ZUFE_FONT_DIR=/fonts
+ENV PYTHONDONTWRITEBYTECODE=1
 COPY .docker/fonts.conf /etc/fonts/conf.d/99-zufe-fonts.conf
-COPY --chmod=755 .docker/fonts/setup.py /opt/zufe/fonts/setup.py
 COPY .docker/fonts/sources.json /opt/zufe/fonts/sources.json
-COPY _extensions/zufe-thesis/fonts.py /opt/zufe/fonts/fonts.py
-RUN python3 /opt/zufe/fonts/setup.py bootstrap >/dev/null \
-    && python3 /opt/zufe/fonts/setup.py verify >/dev/null \
-    && rm /fonts/.setup.lock \
-    && find /fonts -type f -exec chmod 0444 {} + \
+RUN --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/zufe-font-setup.py,readonly \
+    python3 /tmp/zufe-font-setup.py --sources /opt/zufe/fonts/sources.json --destination /fonts \
     && chmod 0555 /fonts \
     && fc-cache -f /fonts
-RUN ln -s /opt/zufe/fonts/setup.py /usr/local/bin/zufe-fonts
 
 COPY --from=tools /opt/quarto /opt/quarto
 COPY --from=tools /usr/local/bin/uv /usr/local/bin/uvx /usr/local/bin/
@@ -76,7 +71,6 @@ RUN --mount=type=cache,id=zufe-verification-uv,target=/tmp/zufe-build-uv-cache,s
 COPY LICENSE /opt/zufe/LICENSE
 COPY .docker/fonts/README.md /opt/zufe/fonts/README.md
 COPY .docker/fonts/licenses/corefonts.txt /opt/zufe/fonts/licenses/corefonts.txt
-COPY --chmod=755 .docker/zufe-run /usr/local/bin/zufe-run
 COPY .docker/Dockerfile /opt/zufe/Dockerfile
 RUN python3 - <<'PYBUILD'
 import hashlib
@@ -88,8 +82,7 @@ Path = pathlib.Path
 root = Path('/opt/zufe')
 paths = [root / name for name in ('Dockerfile', 'debian-packages.txt', 'tool-downloads.json',
                                   'verification/verify.py', 'verification/verify.py.lock')]
-paths += [Path('/etc/fonts/conf.d/99-zufe-fonts.conf'), Path('/usr/local/bin/zufe-run'),
-          Path('/usr/local/bin/zufe-fonts')]
+paths.append(Path('/etc/fonts/conf.d/99-zufe-fonts.conf'))
 paths.extend(path for folder in (root / 'fonts', Path('/fonts'))
              for path in folder.rglob('*') if path.is_file() and '__pycache__' not in path.parts)
 receipt = {
@@ -104,5 +97,4 @@ receipt = {
 PYBUILD
 USER vscode
 WORKDIR /work
-ENTRYPOINT ["zufe-run"]
 CMD ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]

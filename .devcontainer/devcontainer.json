@@ -1,26 +1,18 @@
 {
   "name": "ZUFE Thesis",
   "image": "zufe-quarto:local",
-  "initializeCommand": [
-    "docker", "build",
-    "--file", "${localWorkspaceFolder}/.docker/Dockerfile",
-    "--tag", "zufe-quarto:local",
-    "${localWorkspaceFolder}"
-  ],
+  "initializeCommand": ["docker", "build", "--file", "${localWorkspaceFolder}/.docker/Dockerfile", "--tag", "zufe-quarto:local", "${localWorkspaceFolder}"],
   "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
   "workspaceFolder": "/work",
   "containerEnv": {
     "XDG_CACHE_HOME": "/tmp/zufe-cache",
-    "XDG_CONFIG_HOME": "/tmp/zufe-config",
-    "ZUFE_FONT_MANIFEST_SHA256": "${localEnv:ZUFE_FONT_MANIFEST_SHA256:}"
+    "XDG_CONFIG_HOME": "/tmp/zufe-config"
   },
   "init": true,
   "remoteUser": "vscode",
   "userEnvProbe": "none",
   "overrideCommand": true,
   "shutdownAction": "stopContainer",
-  "postStartCommand": ["zufe-run", "true"],
-  "waitFor": "postStartCommand",
   "customizations": {
     "vscode": {
       "extensions": ["quarto.quarto"],

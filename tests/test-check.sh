@@ -23,7 +23,6 @@ case "$name" in
         [ "${ZUFE_CHECK_TEST_FAILURE:-}" != environment ] || exit 72
         printf '{}\n' > "$2/runtime.json" ;;
     python3|uv)
-        printf '%s\n' "${ZUFE_FONT_DIR:-}" "${ZUFE_FONT_PYTHON:-}" > "$ZUFE_CHECK_TEST_STATE/font-environment"
         case "$*" in
             'export --offline --locked --script scripts/verify.py '*|*test-*.py*) exit 0 ;;
             *scripts/verify.py*)
@@ -102,8 +101,3 @@ run_check '' 0 --contracts
 ! grep -q 'tests/test-packaging.py --render$' "$state/calls" || fail 'contracts ran PDF checks'
 grep -q 'Contract checks complete' "$state/output" || fail 'contract scope not reported'
 printf 'PASS shared check: contract mode excludes font-dependent renders\n'
-export ZUFE_FONT_DIR='relative fonts' ZUFE_FONT_PYTHON='runtime/python'
-run_check '' 0 --contracts
-[ "$(sed -n '1p' "$state/font-environment")" = "$work/outside/relative fonts" ] || fail 'font directory changed meaning'
-[ "$(sed -n '2p' "$state/font-environment")" = "$work/outside/runtime/python" ] || fail 'font Python changed meaning'
-printf 'PASS shared check: caller-relative font paths survive project changes\n'

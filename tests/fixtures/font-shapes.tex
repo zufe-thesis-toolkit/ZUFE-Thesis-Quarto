@@ -1,8 +1,8 @@
 % The native template inherits these Latin Modern NFSS shapes unchanged.
-% The regression runner replaces FONT_BINDINGS with nothing or the locked loader.
-\documentclass[fontset=none]{ctexart}
+% The regression runner compares ctexbook with the thesis class.
+DOCUMENT_CLASS
+\newcommand{\reportStyle}{0}
 \pagestyle{empty}
-FONT_BINDINGS
 \begin{document}
 \fontsize{12}{16}\selectfont
 \noindent{\ttfamily\slshape Slanted ABC abc}\par
