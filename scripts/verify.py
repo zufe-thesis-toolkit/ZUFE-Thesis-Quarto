@@ -415,13 +415,14 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         text_page.close()
         page.close()
     document.close()
-    text = normalize("\n".join(pages))
+    page_texts = [normalize(page) for page in pages]
+    text = "".join(page_texts)
     pdf_metadata = normalize(json.dumps(dict(reader.metadata or {}), ensure_ascii=False))
     tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
     aux = paper.with_suffix(".aux").read_text(encoding="utf-8")
     final_log = paper.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
     require(len(pages) >= 6, "The complete fixture unexpectedly lost major sections")
-    conclusion_pages = [i for i, page in enumerate(pages) if "CONCLUSIONMARK" in normalize(page)]
+    conclusion_pages = [i for i, page in enumerate(page_texts) if "CONCLUSIONMARK" in page]
     require(len(conclusion_pages) == 1, "Conclusion must appear exactly once")
     conclusion_page = pages[conclusion_pages[0]]
     require(re.search(r"(?m)^结\s*论\s*$", conclusion_page) is not None,
@@ -451,9 +452,9 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         for token in ("摘要独立标题验证", "Completethesisrenderingverification", "排版", "reproducibility"):
             require(token in text, f"Missing configured abstract metadata: {token}")
         require(text.count("这是用于验证完整排版链的中文摘要") == 1, "Chinese abstract was duplicated")
-        cn_page = next(i for i, page in enumerate(pages) if "这是用于验证完整排版链的中文摘要" in normalize(page))
-        en_page = next(i for i, page in enumerate(pages) if "Thisabstractchecks" in normalize(page))
-        body_page = next(i for i, page in enumerate(pages) if "本章验证引用" in normalize(page))
+        cn_page = next(i for i, page in enumerate(page_texts) if "这是用于验证完整排版链的中文摘要" in page)
+        en_page = next(i for i, page in enumerate(page_texts) if "Thisabstractchecks" in page)
+        body_page = next(i for i, page in enumerate(page_texts) if "本章验证引用" in page)
         # PDF 页标签和实际印刷页脚都需连续；仅检查标签会漏掉错误的页脚重置。
         roman_pages = reader.page_labels[cn_page:body_page]
         require(roman_pages == [roman_number(i + 1) for i in range(len(roman_pages))],
@@ -486,7 +487,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             require(destination is not None, f"Missing appendix table link target: {target}")
             target_page = reader.get_destination_page_number(destination)
             marker = "APPENDIXALPHA" if letter == "A" else "APPENDIXBETA"
-            require(marker in normalize(pages[target_page]),
+            require(marker in page_texts[target_page],
                     f"{target} jumps to a different appendix or body table")
             links = [annotation.get_object().get("/A", {}).get("/D")
                      for annotation in reader.pages[target_page].get("/Annots", [])]
@@ -496,8 +497,8 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require("附录A附录" not in text and "附录B附录" not in text,
                 "Legacy appendix title prefix was duplicated")
     for first, last in (("LONGTABLEFIRST", "LONGTABLELAST"), ("ALGORITHMFIRST", "ALGORITHMLAST")):
-        first_pages = [index for index, page in enumerate(pages) if first in normalize(page)]
-        last_pages = [index for index, page in enumerate(pages) if last in normalize(page)]
+        first_pages = [index for index, page in enumerate(page_texts) if first in page]
+        last_pages = [index for index, page in enumerate(page_texts) if last in page]
         require(bool(first_pages) and bool(last_pages) and first_pages[0] < last_pages[-1],
                 f"Expected {first} through {last} to survive across page boundaries")
     for label, number in (("fig-first", "1.1"), ("tbl-first", "1.1"), ("eq-first", "1.1"),
@@ -535,7 +536,6 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             FontExpectation("english-abstract", "This abstract checks", "TimesNewRomanPSMT"),
         ])
     font_roles = inspect_font_roles(pdf, expected_roles)
-    font_selection = "folder-first-same-family"
     acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)
     require(("ACKIDENTITYX" in text) == acknowledgement_expected, "Acknowledgement inclusion is incorrect")
     if acknowledgement_expected:
@@ -548,7 +548,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             require(normalize(identity) not in text, f"Anonymous template page exposes {identity}")
         require("zufe" not in pdf_metadata.lower(), "Anonymous PDF exposes institutional provenance")
         if case.degree != "bachelor":
-            cover_text = normalize(pages[0])
+            cover_text = page_texts[0]
             require("XXXXX" in cover_text, "Anonymous graduate cover lacks upstream school-code placeholder")
             require(cover_text.count("匿名") >= 4, "Anonymous graduate cover lacks personal-field placeholders")
     else:
@@ -574,7 +574,6 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require("研究生学位论文原创性声明" in text and "研究生学位论文使用授权书" in text,
                 "Graduate declaration/authorization pages are missing")
         # Identify dedicated title pages by their own content, allowing blank pages.
-        page_texts = [normalize(page) for page in pages]
         degree_cn = "硕士" if case.degree == "master" else "博士"
         chinese_title_pages = [i for i, page in enumerate(page_texts)
                                if degree_cn + "学位论文" in page
@@ -610,7 +609,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     shutil.copy2(paper.with_suffix(".log"), artifacts / f"{case.name}-latex.log")
     return {**asdict(case), "pages": len(pages), "embedded_fonts": sorted(fonts),
             "body_font_size_tex_pt": float(body_size.group(1)),
-            "font_selection": font_selection,
+            "font_selection": "folder-first-same-family",
             "font_roles": font_roles,
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
@@ -990,47 +989,30 @@ def negative_checks(source: str, work_dir: Path) -> None:
     invalid_values = (
         ("degree", "unsupported"), ("report-style", 3),
         ("anonymous", "sometimes"), ("anonymuos", True), ("font-lock", "removed.json"),
+        ("title", None), ("date", "not-a-date"), ("thesis-conclusion", None),
     )
     for name, value in invalid_values:
         project = work_dir / f"invalid-{name}"
         logs = project / "logs"
         install(source, project, logs)
         metadata = case_metadata(CASES[0])
-        metadata["zufe-thesis"][name] = value
-        prepare_fixture(project, metadata)
+        if name == "title":
+            del metadata["title"]
+        elif name == "date":
+            metadata["date"] = value
+            del metadata["zufe-thesis"]["date-cn"]
+        elif name != "thesis-conclusion":
+            metadata["zufe-thesis"][name] = value
+        paper, _ = prepare_fixture(project, metadata)
+        if name == "thesis-conclusion":
+            with paper.open("a", encoding="utf-8") as stream:
+                stream.write("\n::: {.thesis-conclusion}\nDuplicate conclusion.\n:::\n")
         output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
                      logs / "expected-error.log", expect_failure=True)
-        require(name in output, f"Invalid {name} did not produce an actionable field-specific error")
+        expected = "only one .thesis-conclusion block" if name == "thesis-conclusion" else name
+        require(expected in output.lower(), f"Invalid {name} did not produce an actionable error")
         if name == "font-lock":
             require("unknown zufe-thesis option" in output, "Removed custom font profiles must be rejected")
-    project = work_dir / "invalid-missing-title"
-    logs = project / "logs"
-    install(source, project, logs)
-    metadata = case_metadata(CASES[0])
-    del metadata["title"]
-    prepare_fixture(project, metadata)
-    output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
-                 logs / "expected-error.log", expect_failure=True)
-    require("title" in output, "Missing title did not produce an actionable error")
-    project = work_dir / "invalid-date"
-    logs = project / "logs"
-    install(source, project, logs)
-    metadata = case_metadata(CASES[0])
-    metadata["date"] = "not-a-date"
-    del metadata["zufe-thesis"]["date-cn"]
-    prepare_fixture(project, metadata)
-    output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
-                 logs / "expected-error.log", expect_failure=True)
-    require("date" in output.lower(), "Invalid date did not produce an actionable error")
-    project = work_dir / "duplicate-conclusion"
-    logs = project / "logs"
-    install(source, project, logs)
-    paper, _ = prepare_fixture(project, case_metadata(CASES[0]))
-    with paper.open("a", encoding="utf-8") as stream:
-        stream.write("\n::: {.thesis-conclusion}\nDuplicate conclusion.\n:::\n")
-    output = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project,
-                 logs / "expected-error.log", expect_failure=True)
-    require("only one .thesis-conclusion block" in output, "Duplicate conclusions must produce a clear error")
     print("PASS invalid metadata / date / removed font profiles", flush=True)
 
 
@@ -1064,12 +1046,9 @@ def main() -> int:
     selected = [] if args.only else [case for case in CASES if args.case is None or case.name in args.case]
     full_run = args.case is None and args.only is None
     summary = {"platform": platform.platform(), "python": platform.python_version(), "source": args.source or Path(source).name,
-               "tex_bundle": os.environ.get("ZUFE_TEX_BUNDLE", "system TeX installation"),
                "cases": [], "status": "running"}
     summary_path = work_dir / "artifacts" / "summary.json"
     summary_path.parent.mkdir(parents=True, exist_ok=True)
-    if inventory_path := os.environ.get("ZUFE_TEX_PACKAGE_INVENTORY"):
-        shutil.copy2(inventory_path, summary_path.parent / "tex-packages.txt")
     try:
         summary["quarto"] = run(["quarto", "--version"], REPOSITORY, work_dir / "quarto-version.log").strip()
         for case in selected:

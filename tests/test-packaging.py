@@ -1,7 +1,7 @@
 """Check real Quarto installation and Git protection without TeX or private fonts.
 
 Requires Git and Quarto. Optional --render also verifies renamed-entry PDFs
-and starter preview using the container runtime and its font volume.
+and starter preview using the container runtime and its bundled fonts.
 All Git indexes, installations and render outputs belong to temporary projects.
 """
 
@@ -26,7 +26,10 @@ FONT_DIRECTORY = EXTENSION / "zufe-quarto-assets/fonts"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
 RENDER = "--render" in sys.argv
-HIDDEN_SENTINELS = (".env", ".gitignore.local", ".gitignore-private/secret", ".private/secret")
+HIDDEN_SENTINELS = (
+    ".env", ".gitignore.local", ".gitignore-private/secret", ".private/secret",
+    ".devcontainer/devcontainer.json", ".vscode/extensions.json",
+)
 if RENDER:
     sys.argv.remove("--render")
 
@@ -84,7 +87,7 @@ class PackagingTests(unittest.TestCase):
         with zipfile.ZipFile(cls.archive, "a") as archive:
             for name in ("README.md", ".gitattributes", ".dockerignore", "CONTRIBUTING.md",
                          "scripts/private.py", "tests/private.py", "docs/options.md",
-                         ".docker/tex/Dockerfile", ".github/workflows/check.yml", *HIDDEN_SENTINELS):
+                         ".docker/Dockerfile", ".github/workflows/check.yml", *HIDDEN_SENTINELS):
                 archive.writestr(name, "maintenance sentinel\n")
         cls.projects = {}
         for mode in ("template", "add"):

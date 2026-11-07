@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+# Fonts are installed by the image build; runtime checks never acquire them.
+check_fonts=false
+case "${1##*/}" in
+    zufe-fonts) exec "$@" ;;
+    latexmk|xelatex|lualatex|pdflatex|quarto)
+        case "${2:-}" in
+            --version|-v|--help|-h) exec "$@" ;;
+            *) check_fonts=true ;;
+        esac
+        ;;
+esac
+if [ -n "${ZUFE_FONT_MANIFEST_SHA256:-}" ]; then
+    zufe-fonts verify --expect-manifest-sha256 "$ZUFE_FONT_MANIFEST_SHA256" >/dev/null
+elif [ "$check_fonts" = true ]; then
+    zufe-fonts verify >/dev/null
+fi
+exec "$@"

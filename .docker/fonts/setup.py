@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Prepare original thesis fonts in a private runtime volume, never in an image.
+"""Install pinned original thesis fonts during a local Docker image build.
 
-Bootstrap fetches pinned sources into a private runtime volume. It records
-provenance without making any assertion of font licensing rights. A cache
-manifest records exact bytes; verify detects later changes without any network.
+Bootstrap records provenance and exact bytes without asserting licensing rights.
+Runtime status and verification are read-only and never access the network.
 Python 3.10+, standard library; the Times archive additionally needs cabextract.
 """
 from __future__ import annotations
@@ -367,7 +366,7 @@ def main() -> int:
     parser.add_argument("--cache", type=Path, default=Path(os.environ.get("ZUFE_FONT_DIR", "/fonts")))
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("status")
-    commands.add_parser("bootstrap", help="Fetch missing fonts from pinned remote sources")
+    commands.add_parser("bootstrap", help="Build-time installation from pinned remote sources")
     check = commands.add_parser("verify")
     check.add_argument("--expect-manifest-sha256")
     args = parser.parse_args()

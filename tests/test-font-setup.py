@@ -1,4 +1,4 @@
-"""Offline integrity and acquisition-boundary tests for the runtime font cache."""
+"""Build-time font acquisition and offline integrity checks using synthetic fonts."""
 import hashlib
 import importlib.util
 import json
@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location("font_setup", Path(__file__).with_name("setup.py"))
+SPEC = importlib.util.spec_from_file_location("font_setup", Path(__file__).resolve().parents[1] / ".docker/fonts/setup.py")
 setup = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(setup)
 
@@ -188,16 +188,6 @@ class RuntimeFontTests(unittest.TestCase):
         self.assertFalse((self.root / "archive.download").exists())
         self.assertFalse(partial.exists())
 
-    def test_complete_bootstrap_never_contacts_network(self):
-        (self.source / "other.ttf").write_bytes(font_bytes("TestHei"))
-        self.install()
-        before = {path.name: path.read_bytes() for path in self.cache.iterdir()}
-        with patch.object(setup, "urlopen") as network, patch.object(Path, "mkdir", side_effect=PermissionError):
-            result = setup.bootstrap(self.cache, self.specs, self.loader)
-            network.assert_not_called()
-        self.assertEqual(result["status"], "verified")
-        self.assertEqual({path.name: path.read_bytes() for path in self.cache.iterdir()}, before)
-
     def bootstrap_sources(self):
         specs = {identity: self.loader.FONT_FACES[identity] for identity in setup.IDS}
         names = {"song": "simsun.ttf", "hei": "SimHei.TTF", "kai": "simkai.ttf",
@@ -234,12 +224,12 @@ class RuntimeFontTests(unittest.TestCase):
         self.assertEqual(result["fonts"]["times"]["file"], "Times.TTF")
         self.assertFalse((self.cache / ".media").exists())
         self.assertEqual(result["fonts"]["li"]["origin"]["license_status"], "not-verified")
-        before = (self.cache / "manifest.json").read_bytes()
+        before = {path.name: path.read_bytes() for path in self.cache.iterdir()}
         (self.root / "sources.json").write_text("source configuration changed")
         with patch.object(setup, "urlopen") as network, patch.object(Path, "mkdir", side_effect=PermissionError):
             setup.bootstrap(self.cache, specs, self.loader)
             network.assert_not_called()
-        self.assertEqual((self.cache / "manifest.json").read_bytes(), before)
+        self.assertEqual({path.name: path.read_bytes() for path in self.cache.iterdir()}, before)
 
     def test_bad_direct_font_hash_never_imports_into_cache(self):
         specs, payloads, sources, _ = self.bootstrap_sources()

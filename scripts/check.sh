@@ -7,7 +7,7 @@ case "${1:-}" in
     -h|--help)
         printf '%s\n' 'Usage: bash scripts/check.sh [--contracts]' \
             'Runs against the preinstalled Quarto, Python and TeX environment.' \
-            '--contracts checks packaging and failure paths without private fonts or PDF rendering.' \
+            '--contracts checks packaging and failure paths without PDF rendering.' \
             'Full acceptance uses ZUFE_FONT_DIR and retains reports in .work/checks/.'
         exit 0 ;;
     --contracts) [ "$#" -eq 1 ] || exit 2; contracts_only=true ;;
@@ -35,7 +35,6 @@ started=$SECONDS
 scratch=
 export UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never PYTHONIOENCODING=utf-8
 export ZUFE_FONT_DIR="${ZUFE_FONT_DIR:-/fonts}"
-export ZUFE_TEX_BUNDLE="${ZUFE_TEX_BUNDLE:-preinstalled TeX runtime}"
 
 run_step() {
     local name=$1 step_started=$SECONDS status=0
@@ -90,22 +89,18 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-check_script_lock() {
-    uv export --offline --locked --script scripts/verify.py --format requirements.txt \
-        --output-file "$artifacts/environment/verification-requirements.txt" >/dev/null
-}
-
 # 镜像清单已包含工具版本和依赖摘要，runtime 测试负责核对实物。
-run_step environment cp /opt/zufe/tex-build.json /opt/zufe/quarto-build.json "$artifacts/environment/"
+run_step environment cp /opt/zufe/runtime.json "$artifacts/environment/"
 run_step check-mocks bash tests/test-check.sh
 run_step runtime python3 tests/test-runtime.py
 run_step fonts python3 tests/test-fonts.py
-run_step font-setup python3 .docker/fonts/test_setup.py
-run_step script-lock check_script_lock
+run_step font-setup python3 tests/test-font-setup.py
+run_step script-lock uv export --offline --locked --script scripts/verify.py --format requirements.txt \
+    --output-file "$artifacts/environment/verification-requirements.txt"
 run_step verifier-mocks python3 tests/test-verify.py
 if [ "$contracts_only" = true ]; then
     run_step packaging python3 tests/test-packaging.py
-    printf 'Contract checks complete; PDF rendering requires a separate full run with private fonts.\n'
+    printf 'Contract checks complete; PDF rendering requires a separate full run.\n'
     exit 0
 fi
 

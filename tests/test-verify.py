@@ -23,9 +23,7 @@ SPEC.loader.exec_module(runner)
 
 class RunnerTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="zufe runner 空格 ")
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="zufe runner 空格 ")))
 
     def test_command_failure_keeps_output_and_exit_status(self):
         log = self.root / "nested/run.log"
@@ -134,7 +132,8 @@ class RunnerTests(unittest.TestCase):
             "docs/media/demo.mp4", "docs/media/demo.gif", "docs/media/nested/poster.png",
             "README.md", "CONTRIBUTING.md", "SECURITY.md", ".gitattributes", ".github/workflows/check.yml",
             "scripts/check.sh", "docs/options.md", "tests/fixture.qmd", "notes/experiment.qmd",
-            ".docker/tex/Dockerfile", ".docker/fonts/setup.py", "zufe", ".dockerignore",
+            ".docker/Dockerfile", ".docker/fonts/setup.py", "zufe", ".dockerignore",
+            ".devcontainer/devcontainer.json", ".vscode/extensions.json",
             "assets/.env", "_extensions/zufe-thesis/.env", "article/.quarto/cache.txt",
         }
         for relative in keep | discard:
@@ -207,15 +206,16 @@ class RunnerTests(unittest.TestCase):
         contents.set_data(b"BT /F1 12 Tf 40 100 Td (ROLEBODY) Tj ET")
         page[NameObject("/Contents")] = writer._add_object(contents)
         writer.write(pdf)
-        found = runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ROLEBODY", "Helvetica")])
+        valid = runner.FontExpectation("body", "ROLEBODY", "Helvetica")
+        found = runner.inspect_font_roles(pdf, [valid])
         self.assertEqual(found["body"][0]["fonts"], ["Helvetica"])
-        with self.assertRaisesRegex(AssertionError, "Wrong body font"):
-            runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ROLEBODY", "Times-Roman")])
-        with self.assertRaisesRegex(AssertionError, "Missing font-role anchor"):
-            runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ABSENT", "Helvetica")])
-        with self.assertRaisesRegex(AssertionError, "must be unique"):
-            runner.inspect_font_roles(pdf, [runner.FontExpectation("body", "ROLEBODY", "Helvetica"),
-                                            runner.FontExpectation("body", "ABSENT", "Helvetica")])
+        for message, expectations in (
+            ("Wrong body font", [runner.FontExpectation("body", "ROLEBODY", "Times-Roman")]),
+            ("Missing font-role anchor", [runner.FontExpectation("body", "ABSENT", "Helvetica")]),
+            ("must be unique", [valid, valid]),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(AssertionError, message):
+                runner.inspect_font_roles(pdf, expectations)
 
     def test_snapshot_path_recovers_escaped_underscores_and_wrapped_spaces(self):
         relative_tex = r"\def\zufeLockedFonts{.quarto/zufe-fonts/run-old\_name/fonts.tex}"

@@ -1,25 +1,11 @@
 # 开发与验收
 
-在仓库根目录构建镜像，并执行无需私有字体的契约检查：
+在 [Docker 开发容器](docs/docker.md)的项目根目录执行：
 
 ```sh
-docker compose -f .docker/compose.yaml build
-docker compose -f .docker/compose.yaml run --rm --no-deps --user "$(id -u):$(id -g)" render \
-  bash scripts/check.sh --contracts
+bash scripts/check.sh --contracts  # 契约检查
+bash scripts/check.sh              # 完整 PDF 与扩展生命周期验收
+python3 scripts/verify.py --package-only --work-dir .work/release
 ```
 
-完整验收会先准备字体，再断网检查实际 PDF 与扩展生命周期；报告在 `.work/checks/run.*/artifacts/`，代表性 PDF 仍需目视检查：
-
-```sh
-docker compose -f .docker/compose.yaml run --rm --user "$(id -u):$(id -g)" render \
-  bash scripts/check.sh
-```
-
-生成写作模板 ZIP，目标目录须尚不存在：
-
-```sh
-docker compose -f .docker/compose.yaml run --rm --no-deps --user "$(id -u):$(id -g)" render \
-  python3 scripts/verify.py --package-only --work-dir .work/release
-```
-
-提交变更时说明实际验证范围；TeX 层变更同时检查上游，字体获取变更检查空卷启动与离线复用，依赖变更同步 `scripts/verify.py.lock`，私有字体及包含它们的缓存不得进入 Git、镜像或发行包。
+打包目标目录须尚不存在；报告在 `.work/checks/run.*/artifacts/`，代表性 PDF 需目视检查。依赖变更同步 `scripts/verify.py.lock` 并重建镜像；字体获取变更检查首次构建和[断网渲染](docs/docker.md#断网验收)。提交时说明验证范围，不将字体及其缓存放入 Git 或源码包，不发布含字体的镜像及构建缓存。CI 仅在临时 runner 构建和检查。

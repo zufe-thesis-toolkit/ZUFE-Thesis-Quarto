@@ -11,27 +11,21 @@ state="$work/state"
 mkdir -p "$fixture/scripts" "$fixture/tests" "$commands" "$state" "$work/tmp" "$work/outside"
 cp "$repository/scripts/check.sh" "$fixture/scripts/check.sh"
 printf '#!/bin/bash\nexit 0\n' > "$fixture/tests/test-check.sh"
-for name in test-anonymity.py test-abstract-spacing.py test-fonts.py test-packaging.py test-runtime.py test-verify.py; do
-    : > "$fixture/tests/$name"
-done
-: > "$fixture/scripts/verify.py"
 cat > "$work/mock-tool" <<'MOCK'
 #!/bin/bash
 set -euo pipefail
 name=${0##*/}
 printf '%s %s\n' "$name" "$*" >> "$ZUFE_CHECK_TEST_STATE/calls"
 [ "${TEXMFHOME:-}" = "$ZUFE_CHECK_TEST_ORIGINAL_TREE" ] || exit 95
-if [ "${1:-}" = --version ]; then printf '%s mock version\n' "$name"; exit 0; fi
 case "$name" in
     cp)
-        if [ "${1:-}" != /opt/zufe/tex-build.json ]; then exec /bin/cp "$@"; fi
+        if [ "${1:-}" != /opt/zufe/runtime.json ]; then exec /bin/cp "$@"; fi
         [ "${ZUFE_CHECK_TEST_FAILURE:-}" != environment ] || exit 72
-        printf '{}\n' > "$3/tex-build.json"
-        printf '{}\n' > "$3/quarto-build.json" ;;
+        printf '{}\n' > "$2/runtime.json" ;;
     python3|uv)
         printf '%s\n' "${ZUFE_FONT_DIR:-}" "${ZUFE_FONT_PYTHON:-}" > "$ZUFE_CHECK_TEST_STATE/font-environment"
         case "$*" in
-            'export --offline --locked --script scripts/verify.py '*|*test-*.py*|*test_setup.py*) exit 0 ;;
+            'export --offline --locked --script scripts/verify.py '*|*test-*.py*) exit 0 ;;
             *scripts/verify.py*)
                 render_dir=
                 for argument in "$@"; do
@@ -90,7 +84,7 @@ set -- "$fixture/.work/checks"/run.*/artifacts
 for artifacts in "$@"; do
     [ -f "$artifacts/summary.txt" ] && [ -f "$artifacts/steps.tsv" ] || fail 'run reports missing'
     [ -f "$artifacts/starter.pdf" ] || fail 'starter PDF not retained'
-    [ -f "$artifacts/environment/quarto-build.json" ] || fail 'runtime record not retained'
+    [ -f "$artifacts/environment/runtime.json" ] || fail 'runtime record not retained'
 done
 [ "$(grep -c '^render-complete$' "$state/calls")" = 1 ] || fail 'full regression did not run exactly once'
 printf 'PASS shared check: independent runs preserve the preinstalled runtime\n'

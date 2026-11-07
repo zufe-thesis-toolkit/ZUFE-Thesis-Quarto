@@ -1,66 +1,40 @@
-# Docker 环境与上游复用
+# Docker 使用
 
-项目使用 Linux 双镜像，宿主机只需 Docker、BuildKit 和 Compose 2.22 或更新版本。Docker 固定工具环境，正文与标题等字体角色仍由模板和扩展显式绑定。
+一个本地镜像 `zufe-quarto:local` 包含 Quarto、TeX、宏包、检查工具与指定字体，无需字体卷或宿主机字体。首次构建需要联网，字体下载约 60.1 MB；未变化的构建层会复用。**镜像、镜像归档及导出的构建缓存含字体，仅供本地使用，不得发布或分享。** 来源与许可见[依赖说明](dependency.md#字体与许可)。
 
-| 对象 | 职责 |
-| --- | --- |
-| `zufe-tex:local`／服务 `tex` | XeLaTeX、Biber、latexmk、上游宏包、字体准备与 PDF 检查工具 |
-| `zufe-quarto:local`／服务 `render` | 继承 TeX 层，加入 Quarto 与验证依赖 |
-| `zufe-fonts` 数据卷 | 运行时取得的字体及来源清单；不进入镜像 |
+## VS Code 预览
 
-Compose 的 `additional_contexts: service:tex` 将实际构建的 TeX 结果提供给 Quarto 的 `FROM`，遵循 [Docker 官方用法](https://docs.docker.com/compose/how-tos/dependent-images/)。当前镜像在本机构建，未发布公共镜像。
+1. 安装并启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。Linux 也可使用 Docker Engine。
+2. 获取包含 Docker 配置的完整仓库分支或源码 ZIP，打开含 `.devcontainer/` 和 `.docker/` 的目录；扩展 Release ZIP 不含这些配置。
+3. 运行 **Dev Containers: Reopen in Container**，等待镜像构建与 `quarto.quarto` 扩展安装完成。
+4. 打开 `index.qmd`，点击 **Preview**。侧边显示 PDF，文件同时生成在 `_output/index.pdf`；不需要额外 PDF 插件。
 
-## 构建与运行
+日常修改论文无需重建。修改 Dockerfile 或依赖后运行 **Dev Containers: Rebuild Container**；关闭对应 VS Code 窗口会停止容器。字体已内置，启动不再下载；开发容器仍可联网，`vscode` 卷只保存编辑器组件缓存。
 
-在仓库根目录的 macOS、Linux 或 WSL 终端执行：
+## 命令行
 
-```sh
-docker compose -f .docker/compose.yaml run --build --rm --user "$(id -u):$(id -g)" render
-```
-
-首次构建并准备字体，日常渲染去掉 `--build`。`tex` 服务核验成功后才启动 `render`；后者将项目挂载到 `/work`，只读挂载 `/fonts`，在关闭网络的容器中生成 `_output/index.pdf`。其他入口可在服务名后追加 `quarto render other.qmd --to zufe-thesis-pdf`。字体来源、缓存核验与许可说明见[字体文档](font.md)。
-
-`ZUFE_PROJECT_DIR` 可指定写作目录，`ZUFE_FONT_VOLUME` 可指定字体卷，`ZUFE_TEX_IMAGE`、`ZUFE_QUARTO_IMAGE` 可指定已有本地镜像。`run --rm` 删除本次渲染容器；清理已停止的准备容器和网络时执行：
+在仓库根目录执行，日常可去掉 `--build`：
 
 ```sh
-docker compose -f .docker/compose.yaml down
+docker compose -f .docker/compose.yaml run --build --rm render
 ```
 
-镜像与字体卷仍保留；附加 `--volumes` 会删除字体缓存。
+其他入口可在服务名后追加 `quarto render other.qmd --to zufe-thesis-pdf`。`ZUFE_PROJECT_DIR` 指定写作目录，`ZUFE_QUARTO_IMAGE` 指定 CLI 镜像名。`run --rm` 删除本次容器，保留项目、PDF 和镜像。原生 Linux 非 UID 1000 的用户建议使用开发容器自动匹配 UID；容器终端直接运行 `quarto render index.qmd`。
 
-Dockerfile 固定 Debian 基础摘要、软件包快照和 Quarto／uv 下载哈希。归档论文时保留源文件、两个镜像的 `docker image inspect` 结果、镜像内 `/opt/zufe/tex-build.json` 与 `/opt/zufe/quarto-build.json`，以及字体清单。构建记录可用 `docker run --rm <镜像> cat <路径>` 读取。修改基础层后应重建 Quarto 层并检查实际 PDF。
+### 断网验收
 
-## 编译上游 LaTeX 模板
-
-本项目对应上游 [sqsssq/ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89)，基线提交 **`02095c182db4d356538eb7ac5dad36e133b4ce89`**。入口为 `main.tex`，`latexmkrc` 调用 XeLaTeX 和 Biber。
-
-上游可独立使用 TeX 层，无需 Quarto 或 Compose。在本仓库构建：
+已有镜像可关闭网络渲染，远程字体来源不可用不影响它：
 
 ```sh
-docker build -f .docker/tex/Dockerfile -t zufe-tex:local .
+docker run --rm --init --network none \
+  --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local
 ```
 
-然后进入上游工程，准备字体并离线编译：
+## 维护与排错
 
-```sh
-cd /absolute/path/to/ZUFE-Thesis
-docker run --rm --init --mount type=volume,source=zufe-fonts,target=/fonts \
-  zufe-tex:local zufe-fonts bootstrap
-docker run --rm --init --network none --user "$(id -u):$(id -g)" \
-  --mount type=volume,source=zufe-fonts,target=/fonts,readonly \
-  --mount "type=bind,source=$PWD,target=/work" \
-  zufe-tex:local
-```
+- 首次下载失败：恢复网络后重新构建；失败步骤中的部分下载不会跨构建保留。字体异常先运行 `zufe-fonts verify`，检查是否有额外挂载覆盖 `/fonts`。
+- 本机找不到 Quarto 或字体：确认 VS Code 已进入容器。Git worktree 的 `.git` 若指向宿主绝对路径，容器内源控可能不可用；完整源控建议普通 clone，专用 worktree 需自行挂载共享 Git 目录。
+- 配置以固定镜像名启动，当前 macOS 不生成 `vsc-…` 标签；Linux UID 匹配或新增 Features 可能产生派生镜像。`initializeCommand` 每次检查构建缓存；完全重装须手动执行 `docker build --no-cache -f .docker/Dockerfile -t zufe-quarto:local .` 后重建容器。
+- 归档排版基线时保留源码、镜像标识、镜像内 `/opt/zufe/runtime.json` 和 `/fonts/manifest.json`。可设 `ZUFE_FONT_MANIFEST_SHA256` 在启动时核对清单；检查不安装字体。
 
-默认执行 `latexmk -pdfxe main.tex`，含遇错中止选项，输出 `main.pdf`。向上游移植构建配置时，须一并提供 Dockerfile 引用的共享文件。
-
-### 对齐上游字体角色
-
-上游 `v2.0.2` 保留 CTeX 的中文无衬线和等宽默认角色，在 Linux 中可能使用 FandolHei、FandolFang；安装指定字体本身不会改写这些角色。项目的[两角色补丁](../.docker/tex/upstream-font-roles.patch)显式指定 `SimHei`、`FangSong`，并采用与 Quarto 相同的合成粗体／斜体选项。在上游目录应用：
-
-```sh
-git apply --check /absolute/path/to/ZUFE-Thesis-Quarto/.docker/tex/upstream-font-roles.patch
-git apply /absolute/path/to/ZUFE-Thesis-Quarto/.docker/tex/upstream-font-roles.patch
-```
-
-补丁仅对齐这两个字体角色，不改正文或其他版式。重新编译时可在镜像名后追加 `latexmk -gg -pdfxe main.tex`；最终效果仍须结合相同内容、字体文件和实际 PDF 检查。
+对应上游 [ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89)，提交 `02095c182db4d356538eb7ac5dad36e133b4ce89`。Docker 固定环境，字体角色仍由扩展绑定；模板或内容不同不保证逐像素一致。开发检查见 [CONTRIBUTING](../CONTRIBUTING.md)。

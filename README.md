@@ -19,38 +19,40 @@
 
 ## 一、快速开始
 
-宿主机只需可运行 Linux 容器的 Docker 与 Compose 2.22 或更新版本。Quarto、XeLaTeX、Biber、宏包和验证工具全部由镜像提供；原模板的五个中文字形与 Times New Roman 四个字形在运行时自动下载，无需安装或提供本机字体。
+> 推荐使用 [Docker 环境](docs/docker.md)：工具与指定字体在镜像中统一准备，宿主机无需安装 Quarto、TeX 或字体。
 
-### 1.1 获取项目并生成 PDF
+以下为直接使用 Quarto 的流程。
 
-在 macOS、Linux 或 Windows 的 WSL 终端执行：
+> [!CAUTION]
+> 请先准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX/Biber、Python 3.10+、所需宏包，以及中易宋体／黑体／楷体／仿宋、隶书和 Times New Roman 四字形。模板不会在本机自动安装依赖或下载字体，详见[依赖说明](docs/dependency.md)。
 
-```sh
-git clone https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto.git
-cd ZUFE-Thesis-Quarto
-docker compose -f .docker/compose.yaml run --build --rm --user "$(id -u):$(id -g)" render
-```
+### 1.1 安装写作模板
 
-这条命令构建 TeX 基础镜像与 Quarto 派生镜像，自动准备字体，再渲染 `index.qmd`。输出为 `_output/index.pdf`。基础镜像也可单独供上游 LaTeX 工程使用，见 [Docker 环境](docs/docker.md)。
-
-首次字体下载约 **60.1 MB**，保存在独立的 `zufe-fonts` 数据卷中；镜像构建还需下载工具和宏包。已有完整字体缓存时只做核验，论文始终在关闭网络的容器内编译。字体不随源码、镜像或发行包分发；官方来源与私有缓存不等于已取得独立 Linux 使用许可，见[字体来源与许可说明](docs/font.md#使用许可)。
-
-### 1.2 日常写作
-
-修改 `index.qmd` 的封面信息和 `article/` 的正文，然后去掉首次构建参数再次渲染：
+在空目录执行：
 
 ```sh
-docker compose -f .docker/compose.yaml run --rm --user "$(id -u):$(id -g)" render
+mkdir my-thesis
+cd my-thesis
+quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-指定其他入口时，在服务名后传入完整的 Quarto 命令：
+已有论文项目只需安装扩展，再设置 `format: zufe-thesis-pdf`：
 
 ```sh
-docker compose -f .docker/compose.yaml run --rm --user "$(id -u):$(id -g)" render \
-  quarto render other.qmd --to zufe-thesis-pdf
+quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-写作文件、文献和图片保存在项目目录，字体缓存与镜像独立，重建镜像会复用缓存。缓存核验和固定排版基线见[字体准备](docs/font.md)。需要在已有 Quarto 项目中单独安装扩展时，可使用 Release ZIP；安装包不包含字体，运行环境须另行准备。
+开发版可将上述 ZIP 地址换成 `SeraphinaGlacia/ZUFE-Thesis-Quarto`，它跟随仓库默认分支。需要复现固定版本时，保存对应 Release ZIP 并用本地路径安装。
+
+### 1.2 写作与渲染
+
+修改 `index.qmd` 顶部的封面信息，在 `article/` 写正文，在 `references.bib` 保存文献，然后渲染：
+
+```sh
+quarto render index.qmd --to zufe-thesis-pdf
+```
+
+模板项目输出为 `_output/index.pdf`。更新扩展前保存论文改动，更新后完整渲染；个人配置写在项目 YAML 中，不放进会被替换的 `_extensions/`。
 
 ## 二、YAML 基本参数设置
 
@@ -104,7 +106,7 @@ zufe-thesis:
 > [!TIP]
 > `article/` 只是存放正文源文件的示例目录，文件名和拆分方式不受限制，扩展中的样式仅为示例。
 >
-> 用户可以按章节、较大的内容单元或协作分工拆成多个 `.qmd` 文件，再在 `index.qmd` 中按需要的阅读顺序引入；普通正文会按该顺序排列；但摘要、结论、附录和致谢等特殊内容仍由扩展放在固定位置。
+> 用户可以按章节、较大的内容单元或协作分工拆成多个 `.qmd` 文件，再在 `index.qmd` 中按需要的阅读顺序引入；普通正文会按该顺序排列；但摘要、附录和致谢等特殊内容仍由扩展放在固定位置。
 >
 > 文献条目统一维护在 `references.bib`，可以包含多篇文献；在正文中按文献键引用即可，无需在 `index.qmd` 中逐篇引入文献。
 
@@ -119,17 +121,13 @@ zufe-thesis:
 {{< include article/introduction.qmd >}}
 {{< include article/method.qmd >}}
 {{< include article/results.qmd >}}
-{{< include article/conclusion.qmd >}}
 {{< include article/appendix.qmd >}}
 {{< include article/acknowledgements.qmd >}}
 ```
 
 详情可见 [`index.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/index.qmd#L26-L36)
 
-### 3.2 双语摘要
-
-> [!WARNING]
-> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
+### 3.2 配置双语摘要
 
 **双语摘要**写在 `article/abstract.qmd`，两个内容块并列，不需要另加摘要标题：
 
@@ -180,25 +178,7 @@ $$ {#eq-mean}
 >
 > 本扩展按原 LaTeX 模板要求，把图注排在图下、表题排在表上。
 
-### 3.4 结论
-
-> [!WARNING]
-> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
-
-**结论**写入 `article/conclusion.qmd`。扩展会将其置于普通正文之后、参考文献之前，单独起页、不加章号，并进入目录：
-
-```markdown
-::: {.thesis-conclusion}
-这里总结研究结果、创新点与展望。
-:::
-```
-
-只允许一个结论块，不需要另写 `# 结论`。
-
-### 3.5 附录
-
-> [!WARNING]
-> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
+### 3.4 附录
 
 **附录**写入 `article/appendix.qmd`，`title` 只写名称，扩展按顺序生成附录 A、B……及各附录内的图表公式编号：
 
@@ -210,10 +190,7 @@ $$ {#eq-mean}
 
 详情可见 [`article/appendix.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/appendix.qmd#L1-L61)
 
-### 3.6 致谢
-
-> [!WARNING]
-> 该章节为特殊章节，会由扩展自动确定其在 PDF 中的位置。
+### 3.5 致谢
 
 **致谢**写入 `article/acknowledgements.qmd`：
 
@@ -226,19 +203,16 @@ $$ {#eq-mean}
 详情可见 [`article/acknowledgements.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/acknowledgements.qmd#L1-L5)
 
 > [!NOTE]
-> 正如上文所述，在渲染时，普通正文按 `index.qmd` 中的 include 顺序排列，但摘要、结论、附录和致谢由扩展放置到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
+> 普通正文按 include 顺序排列；摘要、附录和致谢由扩展放到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
 
 ## 四、相关文档
 
-- [参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)：配置字段、内容块及匿名规则。
-- [写作示例](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/writing.md)：分章、摘要、引用、附录和高级 LaTeX。
-- [常见问题](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/faq.md)：环境、日期、字体与参考文献问题。
-- [Docker 环境](docs/docker.md)：镜像分层、运行参数与上游 LaTeX 工程。
-- [字体准备](docs/font.md)：原版字体获取、私有缓存与字体核验。
-- [开发指南](CONTRIBUTING.md)：容器检查与打包。
-- [CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
+- [Docker 使用](docs/docker.md)：构建、VS Code 预览和命令行渲染。
+- [依赖说明](docs/dependency.md)：本机工具、宏包、字体来源与许可。
+- [参数参考](docs/options.md)与[写作指南](docs/writing.md)：配置、正文组织和排版示例。
+- [开发与验收](CONTRIBUTING.md)、[CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
-新增代码使用 [AGPL-3.0](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE)；上游模板保留 [MIT](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/_extensions/zufe-thesis/LICENSE.upstream)。
+新增代码使用 [AGPL-3.0](LICENSE)；上游模板保留 [MIT](_extensions/zufe-thesis/LICENSE.upstream)。
 
 ---
 

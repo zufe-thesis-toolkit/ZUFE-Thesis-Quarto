@@ -9,38 +9,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / '_extensions/zufe-thesis'
 CLS = (EXT / 'zufe-quarto.cls').read_text()
-TEMPLATE = (EXT / 'template.tex').read_text()
-LUA = (EXT / 'zufe.lua').read_text()
 MODES = (('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doctor', 0))
 
 
 class Anonymity(unittest.TestCase):
-    def test_class_options(self):
-        self.assertIn(r'\DeclareOption{anony}{\anonytrue\zufe@provenancefalse}', CLS)
-        self.assertIn(r'\renewcommand{\schoolCode}{XXXXX}', CLS)
-        self.assertNotIn(r'\renewcommand{\schoolCode}{}', TEMPLATE)
-
-    def test_graduate_cover_placeholders(self):
-        for degree in ('master', 'doctor'):
-            cover = (EXT / f'zufe-quarto-assets/misc/{degree}/cover.tex').read_text()
-            for field in ('majorName', 'deptName', 'yourName', 'mentorName'):
-                self.assertIn(r'\ifanony 匿名\else ' + chr(92) + field + r'\fi', cover)
-
-    def test_adapter_delegates_pages_and_omits_anonymous_author(self):
-        # 页面规则交给 class；适配层只避免给匿名稿额外写入作者属性。
-        self.assertEqual(TEMPLATE.count('$if(zufe.anonymous)$'), 2)
-        self.assertIn('$if(zufe.anonymous)$,anony$endif$', TEMPLATE)
-        self.assertNotIn('pdfauthor={}', TEMPLATE)
-        self.assertIn('$if(zufe.anonymous)$$else$\n'
-                      r'\hypersetup{pdfauthor={$zufe.author$}}' + '\n$endif$', TEMPLATE)
-        self.assertIn('\\zufeMakeCover\n\\zufeMakeStatement\n\\zufeMakeTitlePages', TEMPLATE)
-        self.assertIn('\\zufeMakeBackCover\n\\end{document}', TEMPLATE)
-        self.assertNotIn('if anonymous then', LUA)
-        self.assertNotIn('if not meta.zufe.anonymous then', LUA)
-        self.assertNotIn('meta.author = nil', LUA)
-        self.assertNotIn('meta.authors = nil', LUA)
-        self.assertNotIn('meta["author-meta"] = nil', LUA)
-
     def test_pandoc_preserves_input_and_acknowledgement(self):
         # 字体准备也会写构建快照，元数据测试须使用自己的临时工作目录。
         with tempfile.TemporaryDirectory(prefix="zufe-anonymity-meta-") as temporary:

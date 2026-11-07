@@ -1,14 +1,11 @@
-# A public image needs only its build recipe and font identity checker.
-# In particular, a private font can never enter the build context.
+# Only build sources enter the context; fonts are downloaded during the build.
+# The resulting image contains fonts and must remain local.
 **
 !LICENSE
 !.docker/
-!.docker/tex/
-!.docker/tex/Dockerfile
-!.docker/tex/fonts.conf
-!.docker/tex/zufe-run
-!.docker/quarto/
-!.docker/quarto/Dockerfile
+!.docker/Dockerfile
+!.docker/fonts.conf
+!.docker/zufe-run
 !.docker/fonts/
 !.docker/fonts/setup.py
 !.docker/fonts/sources.json
