@@ -8,7 +8,8 @@ services:
       context: ..
       dockerfile: .docker/Dockerfile
     init: true
-    user: vscode
+    # Native Linux: set ZUFE_USER="$(id -u):$(id -g)" for the workspace owner.
+    user: ${ZUFE_USER:-vscode}
     working_dir: /work
     environment:
       XDG_CACHE_HOME: /tmp/zufe-cache
