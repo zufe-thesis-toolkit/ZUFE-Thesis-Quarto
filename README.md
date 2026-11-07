@@ -19,12 +19,13 @@
 
 ## 一、快速开始
 
+> [!NOTE]
 > 推荐使用 [Docker 环境](docs/docker.md)：工具与指定字体在镜像中统一准备，宿主机无需安装 Quarto、TeX 或字体。
 
 以下为直接使用 Quarto 的流程。
 
 > [!CAUTION]
-> 请先准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX/Biber、所需宏包，以及中易宋体／黑体／楷体／仿宋、隶书和 Times New Roman 四字形。字体可直接放入扩展的 `zufe-quarto-assets/fonts/` 文件夹，详见[依赖说明](docs/dependency.md)。
+> 为了使扩展正常工作，请先准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX/Biber、所需宏包，以及中易宋体／黑体／楷体／仿宋、隶书和 Times New Roman 四字形。字体可直接放入扩展的 `zufe-quarto-assets/fonts/` 文件夹，详见[依赖说明](docs/dependency.md)。
 
 ### 1.1 安装写作模板
 
@@ -36,13 +37,13 @@ cd my-thesis
 quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-已有论文项目只需安装扩展，再设置 `format: zufe-thesis-pdf`：
+若已有论文项目，只需安装扩展，再设置 `format: zufe-thesis-pdf`：
 
 ```sh
 quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-开发版可将上述 ZIP 地址换成 `SeraphinaGlacia/ZUFE-Thesis-Quarto`，它跟随仓库默认分支。需要复现固定版本时，保存对应 Release ZIP 并用本地路径安装。
+开发版可将上述 ZIP 地址换成 `SeraphinaGlacia/ZUFE-Thesis-Quarto`，它跟随仓库默认分支的最新提交。
 
 ### 1.2 写作与渲染
 
@@ -52,35 +53,35 @@ quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
-模板项目输出为 `_output/index.pdf`。更新扩展前保存论文改动，更新后完整渲染；个人配置写在项目 YAML 中，不放进会被替换的 `_extensions/`。
+模板项目输出为 `_output/index.pdf`。
 
-## 二、YAML 基本参数设置
+## 二、`index.qmd` 中 YAML 基本参数设置
 
-修改 `index.qmd` 顶部 YAML。下面保留常用字段；输出格式已由 starter 的 `_quarto.yml` 配置：
+修改 `index.qmd` 顶部 YAML。下面保留常用字段（输出格式已由 starter 的 `_quarto.yml` 配置）：
 
 ```yaml
 ---
-title: "基于 Quarto 的论文写作方法"
-author: "张同学"
-date: "2026-06-01"
-date-format: "YYYY年M月"
-bibliography: references.bib
-zufe-thesis:
-  degree: bachelor
-  report-style: 0
-  anonymous: false
-  title-en: "Thesis Writing with Quarto"
-  subtitle-enabled: true
-  subtitle: "从源文件到 PDF"
-  subtitle-en: "From Source Files to PDF"
-  department: "金融学院"
-  major: "金融学"
-  student-id: "202200000001"
-  supervisor: "李老师"
-  class: "金融学2201"
-  date-en: "June 2026"
-  keywords-cn: [论文写作, 协作, 可复现]
-  keywords-en: [Thesis writing, Collaboration, Reproducibility]
+title: "基于 Quarto 的论文写作方法"  # 中文封面题目
+author: "张同学"  # 作者姓名
+date: "2026-06-01"  # 完成日期，使用 YYYY-MM-DD 格式
+date-format: "YYYY年M月"  # 中文日期的显示格式
+bibliography: references.bib  # 参考文献的 BibTeX 文件路径
+zufe-thesis:  # 论文模板的专用设置
+  degree: bachelor  # 学位类型：bachelor 本科、master 硕士、doctor 博士占位模板
+  report-style: 0  # 本科类型：0 毕业论文，1 / 2 专业实践；硕博无需设置
+  anonymous: false  # 是否生成匿名稿，true 开启、false 关闭
+  title-en: "Thesis Writing with Quarto"  # 英文题目
+  subtitle-enabled: true  # 是否显示副标题
+  subtitle: "从源文件到 PDF"  # 中文副标题
+  subtitle-en: "From Source Files to PDF"  # 英文副标题
+  department: "金融学院"  # 所在学院
+  major: "金融学"  # 专业名称
+  student-id: "202200000001"  # 学号，保留引号以免丢失前导零
+  supervisor: "李老师"  # 指导教师姓名
+  class: "金融学2201"  # 班级名称
+  date-en: "June 2026"  # 英文完成日期，需独立填写
+  keywords-cn: [论文写作, 协作, 可复现]  # 中文关键词列表
+  keywords-en: [Thesis writing, Collaboration, Reproducibility]  # 英文关键词列表
 ---
 ```
 
@@ -95,7 +96,7 @@ zufe-thesis:
 
 没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板来源元数据。
 
-`anonymous: true` 会替换封面身份信息、省略致谢和封底、关闭模板来源元数据；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性；正文、图片和自行设置的元数据仍需检查。
+`anonymous: true` 会替换封面身份信息、省略致谢和封底、关闭模板来源元数据；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性。
 
 博士页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
 
@@ -127,7 +128,7 @@ zufe-thesis:
 
 详情可见 [`index.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/index.qmd#L26-L36)
 
-### 3.2 配置双语摘要
+### 3.2 双语摘要
 
 **双语摘要**写在 `article/abstract.qmd`，两个内容块并列，不需要另加摘要标题：
 
