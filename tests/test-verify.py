@@ -109,7 +109,7 @@ class RunnerTests(unittest.TestCase):
                 except ProcessLookupError:
                     pass
 
-    def test_installation_archive_keeps_only_starter_and_extension_files(self):
+    def test_installation_archive_excludes_maintainer_and_private_files(self):
         # A mounted worktree or a source archive must work without .git metadata.
         keep = {
             ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
@@ -120,6 +120,9 @@ class RunnerTests(unittest.TestCase):
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/zufe-quarto-assets/InitFile/school.png",
+            ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
+            ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
+            ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
         }
         discard = {
             "_extensions/zufe-thesis/zufe-quarto-assets/fonts/private.ttf",
@@ -132,8 +135,8 @@ class RunnerTests(unittest.TestCase):
             "docs/media/demo.mp4", "docs/media/demo.gif", "docs/media/nested/poster.png",
             "README.md", "CONTRIBUTING.md", "SECURITY.md", ".gitattributes", ".github/workflows/check.yml",
             "scripts/check.sh", "docs/options.md", "tests/fixture.qmd", "notes/experiment.qmd",
-            ".docker/Dockerfile", ".docker/fonts/setup.py", "zufe", ".dockerignore",
-            ".devcontainer/devcontainer.json", ".vscode/extensions.json",
+            ".docker/Dockerfile", ".docker/private.env", ".docker/fonts/private.ttf", "zufe",
+            ".devcontainer/private.json", ".vscode/extensions.json",
             "assets/.env", "_extensions/zufe-thesis/.env", "article/.quarto/cache.txt",
         }
         for relative in keep | discard:

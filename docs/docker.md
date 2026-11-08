@@ -8,7 +8,7 @@ Docker 自动拉取固定摘要的公共基础镜像（Quarto、TeX、宏包与�
 ## 一、VS Code 预览
 
 1. 安装并启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。Linux 也可使用 Docker Engine。
-2. 获取包含 Docker 配置的完整仓库内容”，打开含 `.devcontainer/` 和 `.docker/` 的目录。
+2. 解压 Release 的 `zufe-thesis.zip`，或获取完整仓库，打开含 `.devcontainer/` 和 `.docker/` 的目录。
 3. 运行 `Dev Containers: Reopen in Container`，等待镜像构建与 `quarto.quarto` 扩展安装完成。
 4. 打开 `index.qmd`，点击 **Preview**。侧边显示 PDF，文件同时生成在 `_output/index.pdf`。
 

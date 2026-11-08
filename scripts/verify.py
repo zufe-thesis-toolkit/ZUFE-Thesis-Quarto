@@ -205,9 +205,14 @@ def roman_number(number: int) -> str:
 
 
 def installation_archive(repository: Path, destination: Path) -> Path:
-    """Package the thesis starter and extension, without development or private files."""
+    """Package the starter, extension and consumer Docker configuration."""
     archive = destination / "zufe-thesis.zip"
-    starter_files = {".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib"}
+    starter_files = {
+        ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
+        ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
+        ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
+        ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
+    }
     starter_directories = {"_extensions", "article", "assets"}
     # 容器挂载的 worktree 可能没有可用 Git 元数据；只扫描明确的发行输入目录。
     source_list = set(starter_files)

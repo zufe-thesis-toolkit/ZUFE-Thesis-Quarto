@@ -28,8 +28,13 @@ FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".
 RENDER = "--render" in sys.argv
 HIDDEN_SENTINELS = (
     ".env", ".gitignore.local", ".gitignore-private/secret", ".private/secret",
-    ".devcontainer/devcontainer.json", ".vscode/extensions.json",
+    ".devcontainer/private.json", ".vscode/extensions.json",
 )
+CONSUMER_DOCKER_FILES = {
+    ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
+    ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
+    ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
+}
 if RENDER:
     sys.argv.remove("--render")
 
@@ -85,7 +90,8 @@ class PackagingTests(unittest.TestCase):
         cls.archive = installation_archive(ROOT, cls.workspace)
         # 将维护文件重新注入发行包，独立检验 Quarto 安装时的过滤规则。
         with zipfile.ZipFile(cls.archive, "a") as archive:
-            for name in ("README.md", ".gitattributes", ".dockerignore", "CONTRIBUTING.md",
+            cls.release_files = set(archive.namelist())
+            for name in ("README.md", ".gitattributes", "CONTRIBUTING.md",
                          "scripts/private.py", "tests/private.py", "docs/options.md",
                          ".docker/Dockerfile", ".github/workflows/check.yml", *HIDDEN_SENTINELS):
                 archive.writestr(name, "maintenance sentinel\n")
@@ -139,10 +145,15 @@ class PackagingTests(unittest.TestCase):
                     (folder / ".gitkeep").touch()
 
     def test_installation_excludes_maintenance_files(self):
+        self.assertEqual({name for name in self.release_files
+                          if name == ".dockerignore" or name.startswith((".docker/", ".devcontainer/"))},
+                         CONSUMER_DOCKER_FILES)
+        self.assertFalse({name for name in self.release_files
+                          if Path(name).parts[0] in {"scripts", "tests", "docs", ".github", "CONTRIBUTING.md"}})
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):
                 for name in (
-                    "scripts", "tests", "docs", ".docker", ".github", ".work", "CONTRIBUTING.md",
+                    "scripts", "tests", "docs", ".docker", ".devcontainer", ".github", ".work", "CONTRIBUTING.md",
                     ".gitattributes", ".quartoignore", ".dockerignore", *HIDDEN_SENTINELS,
                 ):
                     self.assertFalse((project / name).exists(), name)

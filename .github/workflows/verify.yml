@@ -16,7 +16,7 @@ jobs:
   contracts:
     name: Build and validate / Linux
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - name: Check out sources
@@ -27,6 +27,13 @@ jobs:
       # Fonts stay on this runner: do not push the image or export its build cache.
       - name: Build local project image
         run: docker compose -f .docker/compose.yaml build
+
+      - name: Build from the standalone Release ZIP
+        run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" --volume "$PWD:/work" \
+            zufe-quarto:local python3 scripts/verify.py --package-only --work-dir .work/release
+          unzip -q .work/release/zufe-thesis.zip -d .work/release/unpacked
+          docker compose -f .work/release/unpacked/.docker/compose.yaml build
 
       - name: Check Compose with a non-default workspace owner
         run: |
@@ -39,17 +46,19 @@ jobs:
             sh -c 'mkdir .quarto && touch .quarto/write-check'
           test "$(stat -c '%u:%g' "$probe_dir/.quarto/write-check")" = 12345:23456
 
-      - name: Run contracts without network
+      - name: Run checks without network
         run: |
+          check_args=()
+          if [ "${{ github.event_name }}" != workflow_dispatch ]; then check_args+=(--contracts); fi
           docker run --rm --init --network none \
             --user "$(id -u):$(id -g)" --volume "$PWD:/work" \
-            zufe-quarto:local bash scripts/check.sh --contracts
+            zufe-quarto:local bash scripts/check.sh "${check_args[@]}"
 
-      - name: Retain contract validation report
+      - name: Retain validation report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: thesis-contracts-linux-container
+          name: thesis-checks-linux-container
           path: .work/checks/*/artifacts/
           include-hidden-files: true
           if-no-files-found: ignore
