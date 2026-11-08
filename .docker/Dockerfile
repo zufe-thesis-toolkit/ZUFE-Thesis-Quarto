@@ -27,33 +27,40 @@ RUN case "$TARGETARCH" in \
        "$TARGETARCH" "$QUARTO_VERSION" "$quarto_sha" "$UV_VERSION" "$uv_sha" > /opt/zufe/tool-downloads.json \
     && rm /tmp/quarto.tar.gz /tmp/uv.tar.gz
 
-FROM debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS runtime
+FROM debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS base
 ARG DEBIAN_SNAPSHOT=20261101T000000Z
+ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
-RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/%s/ trixie main\ndeb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/%s/ trixie-security main\n' "$DEBIAN_SNAPSHOT" "$DEBIAN_SNAPSHOT" > /etc/apt/sources.list \
+# 列出完整下载清单，逐包校验缓存，只并行下载缺失或损坏的包。
+RUN --mount=type=cache,id=zufe-apt-archives-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=zufe-apt-lists-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/lib/apt/lists,sharing=locked \
+    printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/%s/ trixie main\ndeb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/%s/ trixie-security main\n' "$DEBIAN_SNAPSHOT" "$DEBIAN_SNAPSHOT" > /etc/apt/sources.list \
     && rm /etc/apt/sources.list.d/debian.sources \
+    && rm /etc/apt/apt.conf.d/docker-clean \
+    && printf 'Binary::apt::APT::Keep-Downloaded-Packages "true";\n' > /etc/apt/apt.conf.d/keep-cache \
     && apt-get update \
-    && apt-get install -y --no-install-recommends \
-       ca-certificates python3 fontconfig poppler-utils \
+    && set -- \
+       ca-certificates python3 fontconfig poppler-utils git unzip \
        cabextract latexmk biber \
        texlive-xetex texlive-lang-chinese texlive-latex-extra \
        texlive-bibtex-extra texlive-science \
+    && mkdir -p /var/cache/apt/archives/partial /tmp/zufe-apt-empty/partial \
+    && chown _apt:root /var/cache/apt/archives/partial \
+    && apt-get -o Acquire::ForceHash=SHA256 -o Dir::Cache::archives=/tmp/zufe-apt-empty \
+       --print-uris --download-only --no-install-recommends -y install "$@" > /tmp/zufe-apt-uris \
+    && awk '/^\047/ { if (NF != 4 || $4 !~ /^SHA256:[0-9a-f]{64}$/ || $2 ~ /\//) exit 1; print substr($1, 2, length($1)-2), $2, $4 }' \
+       /tmp/zufe-apt-uris > /tmp/zufe-apt-downloads \
+    && xargs -r -n3 -P4 sh -c 'file="/var/cache/apt/archives/$2"; partial="/var/cache/apt/archives/partial/$2"; \
+       printf "%s  %s\n" "${3#SHA256:}" "$file" | sha256sum --check --status 2>/dev/null || \
+       { rm -f "$file" "$partial"; /usr/lib/apt/apt-helper -o Acquire::Retries=3 download-file "$1" "$partial" "$3" \
+         && mv "$partial" "$file" && chown root:root "$file"; }' \
+       -- < /tmp/zufe-apt-downloads \
+    && apt-get install -y --no-install-recommends "$@" \
+    && rm -rf /tmp/zufe-apt-empty /tmp/zufe-apt-uris /tmp/zufe-apt-downloads \
     && mkdir -p /opt/zufe /fonts /work \
-    && dpkg-query -W > /opt/zufe/debian-packages.txt \
-    && rm -rf /var/lib/apt/lists/*
-RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
     && useradd --create-home --shell /bin/bash --uid 1000 vscode \
-    && dpkg-query -W > /opt/zufe/debian-packages.txt \
-    && rm -rf /var/lib/apt/lists/*
-# Only font preparation sources invalidate this layer; document and test edits do not.
+    && dpkg-query -W > /opt/zufe/debian-packages.txt
 ENV PYTHONDONTWRITEBYTECODE=1
-COPY .docker/fonts.conf /etc/fonts/conf.d/99-zufe-fonts.conf
-COPY .docker/fonts/sources.json /opt/zufe/fonts/sources.json
-RUN --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/zufe-font-setup.py,readonly \
-    python3 /tmp/zufe-font-setup.py --sources /opt/zufe/fonts/sources.json --destination /fonts \
-    && chmod 0555 /fonts \
-    && fc-cache -f /fonts
-
 COPY --from=tools /opt/quarto /opt/quarto
 COPY --from=tools /usr/local/bin/uv /usr/local/bin/uvx /usr/local/bin/
 COPY --from=tools /opt/zufe/tool-downloads.json /opt/zufe/tool-downloads.json
@@ -61,13 +68,26 @@ ENV PATH=/opt/zufe/venv/bin:/opt/quarto/bin:$PATH \
     UV_PYTHON_DOWNLOADS=never UV_SYSTEM_CERTS=true \
     UV_CACHE_DIR=/tmp/zufe-uv-cache XDG_CACHE_HOME=/tmp/zufe-cache
 COPY scripts/verify.py scripts/verify.py.lock /opt/zufe/verification/
-RUN --mount=type=cache,id=zufe-verification-uv,target=/tmp/zufe-build-uv-cache,sharing=locked \
+RUN --mount=type=cache,id=zufe-verification-uv-${TARGETARCH},target=/tmp/zufe-build-uv-cache,sharing=locked \
     UV_CACHE_DIR=/tmp/zufe-build-uv-cache uv export --offline --script /opt/zufe/verification/verify.py --locked --format requirements.txt -o /tmp/verify-requirements.txt \
     && uv venv --python /usr/bin/python3 /opt/zufe/venv \
     && UV_CACHE_DIR=/tmp/zufe-build-uv-cache uv pip install --link-mode=copy --python /opt/zufe/venv/bin/python --require-hashes -r /tmp/verify-requirements.txt \
     && rm /tmp/verify-requirements.txt \
     && rm -rf /tmp/zufe-uv-cache
 COPY LICENSE /opt/zufe/LICENSE
+USER vscode
+WORKDIR /work
+CMD ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]
+
+# 字体阶段留在本机构建，字体来源变化不再重装验证依赖。
+FROM base AS runtime
+USER root
+COPY .docker/fonts.conf /etc/fonts/conf.d/99-zufe-fonts.conf
+COPY .docker/fonts/sources.json /opt/zufe/fonts/sources.json
+RUN --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/zufe-font-setup.py,readonly \
+    python3 /tmp/zufe-font-setup.py --sources /opt/zufe/fonts/sources.json --destination /fonts \
+    && chmod 0555 /fonts \
+    && fc-cache -f /fonts
 COPY .docker/fonts/README.md /opt/zufe/fonts/README.md
 COPY .docker/fonts/licenses/corefonts.txt /opt/zufe/fonts/licenses/corefonts.txt
 COPY .docker/Dockerfile /opt/zufe/Dockerfile
@@ -95,5 +115,3 @@ receipt = {
 (root / 'runtime.json').write_text(json.dumps(receipt, sort_keys=True, indent=2) + '\n')
 PYBUILD
 USER vscode
-WORKDIR /work
-CMD ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]

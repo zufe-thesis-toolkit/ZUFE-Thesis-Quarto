@@ -79,6 +79,10 @@ class RuntimeMetadataTests(unittest.TestCase):
         inventory = RUNTIME / "debian-packages.txt"
         actual = subprocess.check_output(["dpkg-query", "-W"])
         self.assertEqual(actual, inventory.read_bytes())
+        self.assertFalse(list(Path("/var/cache/apt/archives").glob("*.deb")),
+                         "Downloaded packages must stay outside the runtime image")
+        self.assertFalse(list(Path("/var/lib/apt/lists").glob("*_Packages*")),
+                         "APT indexes must stay outside the runtime image")
 
 
 class ComposeBoundaryTests(unittest.TestCase):
