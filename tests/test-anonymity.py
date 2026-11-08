@@ -14,12 +14,10 @@ MODES = (('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doc
 
 class Anonymity(unittest.TestCase):
     def test_pandoc_preserves_input_and_acknowledgement(self):
-        # 字体准备也会写构建快照，元数据测试须使用自己的临时工作目录。
-        with tempfile.TemporaryDirectory(prefix="zufe-anonymity-meta-") as temporary:
-            for degree, report in MODES:
-                for anonymous in (False, True):
-                    with self.subTest(degree=degree, report=report, anonymous=anonymous):
-                        source = f"""---
+        for degree, report in MODES:
+            for anonymous in (False, True):
+                with self.subTest(degree=degree, report=report, anonymous=anonymous):
+                    source = f"""---
 title: Test
 author: AuthorSentinel
 author-meta: MetadataSentinel
@@ -38,17 +36,17 @@ zufe-thesis:
 AcknowledgementSentinel
 :::
 """
-                        result = subprocess.run(['quarto', 'pandoc', '--from=markdown', '--to=json', '--lua-filter=' + str(EXT / 'zufe.lua')], input=source, capture_output=True, text=True, cwd=temporary)
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                        doc = json.loads(result.stdout)
-                        meta = doc['meta']; mapped = meta['zufe']['c']
-                        self.assertEqual(mapped['anonymous']['c'], anonymous)
-                        for field, value in [('author', 'AuthorSentinel'), ('department', 'DepartmentSentinel'), ('major', 'MajorSentinel'), ('student-id', 'StudentSentinel'), ('supervisor', 'SupervisorSentinel'), ('class', 'ClassSentinel')]:
-                            self.assertIn(value, json.dumps(mapped[field]))
-                        self.assertIn('AuthorSentinel', json.dumps(meta['author']))
-                        self.assertIn('MetadataSentinel', json.dumps(meta['author-meta']))
-                        self.assertIn('AcknowledgementSentinel', json.dumps(mapped['acknowledgements']))
-                        self.assertNotIn('AcknowledgementSentinel', json.dumps(doc['blocks']))
+                    result = subprocess.run(['quarto', 'pandoc', '--from=markdown', '--to=json', '--lua-filter=' + str(EXT / 'zufe.lua')], input=source, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    doc = json.loads(result.stdout)
+                    meta = doc['meta']; mapped = meta['zufe']['c']
+                    self.assertEqual(mapped['anonymous']['c'], anonymous)
+                    for field, value in [('author', 'AuthorSentinel'), ('department', 'DepartmentSentinel'), ('major', 'MajorSentinel'), ('student-id', 'StudentSentinel'), ('supervisor', 'SupervisorSentinel'), ('class', 'ClassSentinel')]:
+                        self.assertIn(value, json.dumps(mapped[field]))
+                    self.assertIn('AuthorSentinel', json.dumps(meta['author']))
+                    self.assertIn('MetadataSentinel', json.dumps(meta['author-meta']))
+                    self.assertIn('AcknowledgementSentinel', json.dumps(mapped['acknowledgements']))
+                    self.assertNotIn('AcknowledgementSentinel', json.dumps(doc['blocks']))
 
     def test_isolated_backcover_acknowledgement_ten_modes(self):
         # Extract the actual macro definitions; article is only a minimal execution

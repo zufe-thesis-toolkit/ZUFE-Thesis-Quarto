@@ -162,11 +162,9 @@ elif args[0] != 'compose':
         self.workspace = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="zufe registry 空格 ")))
         docker_files = self.workspace / ".docker"
         docker_files.mkdir()
-        for name in ("build.cmd", "build.sh", "Dockerfile.local"):
+        for name in ("build.cmd", "build.sh", "Dockerfile.local", "registries.txt"):
             shutil.copy2(ROOT / ".docker" / name, docker_files / name)
-        (docker_files / "registries.txt").write_text("\n".join(self.REGISTRIES) + "\n", encoding="utf-8")
         self.entry = docker_files / "build.cmd"
-        self.entry.chmod(0o755)
         self.base = next(line.removeprefix("ARG BASE_IMAGE=")
                          for line in (docker_files / "Dockerfile.local").read_text().splitlines()
                          if line.startswith("ARG BASE_IMAGE="))
