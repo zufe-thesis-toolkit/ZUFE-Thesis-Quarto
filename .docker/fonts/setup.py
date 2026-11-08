@@ -8,6 +8,7 @@ names before any font is installed.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from http.client import HTTPException
 import json
@@ -101,12 +102,17 @@ def install(sources: dict, destination: Path) -> None:
         raise ValueError(f"Font installation directory must be empty: {destination}")
     with tempfile.TemporaryDirectory(prefix="zufe-build-fonts-") as temporary:
         scratch, fonts = Path(temporary), []
-        for source_id, source in sources.items():
+        paths = []
+        for source in sources.values():
             filename = source["filename"]
             if Path(filename).name != filename or filename in ("", ".", ".."):
                 raise ValueError(f"Invalid source filename: {filename}")
-            path = scratch / filename
-            download(source, path)
+            paths.append(scratch / filename)
+        if len({path.name.casefold() for path in paths}) != len(paths):
+            raise ValueError("Source filenames collide")
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            list(executor.map(download, sources.values(), paths))
+        for (source_id, source), path in zip(sources.items(), paths):
             if source_id == "corefonts":
                 fonts.extend(extract_times(path, scratch / "times"))
             else:

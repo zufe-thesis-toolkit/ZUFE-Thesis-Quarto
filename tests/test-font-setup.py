@@ -8,6 +8,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 
@@ -116,6 +117,38 @@ class FontInstallerTests(unittest.TestCase):
         with patch.object(setup, "urlopen", return_value=Response(self.payload)):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 setup.install({"song": {**self.source, "sha256": "0" * 64}}, self.destination)
+        self.assertFalse(self.destination.exists())
+
+    def test_concurrent_download_failure_never_installs_or_leaves_scratch(self):
+        sources = {name: source(name, self.payload, postscript_name=name)
+                   for name in ("bad.ttf", "good.ttf")}
+        started, paths = Barrier(2), []
+
+        def fetch(candidate, path):
+            paths.append(path)
+            started.wait(timeout=5)
+            path.write_bytes(self.payload)
+            if candidate["filename"] == "bad.ttf":
+                raise ValueError("bad checksum")
+
+        with patch.object(setup, "download", side_effect=fetch), patch.object(
+            setup, "check_font"
+        ) as scan, patch.object(setup.shutil, "copyfile") as install:
+            with self.assertRaisesRegex(ValueError, "bad checksum"):
+                setup.install(sources, self.destination)
+        self.assertEqual(len(paths), 2)
+        self.assertFalse(self.destination.exists())
+        self.assertTrue(all(not path.parent.exists() for path in paths))
+        scan.assert_not_called()
+        install.assert_not_called()
+
+    def test_source_filename_collisions_are_rejected_before_download(self):
+        sources = {name: source(name, self.payload, postscript_name=name)
+                   for name in ("shared.ttf", "SHARED.TTF")}
+        with patch.object(setup, "download") as download:
+            with self.assertRaisesRegex(ValueError, "Source filenames collide"):
+                setup.install(sources, self.destination)
+        download.assert_not_called()
         self.assertFalse(self.destination.exists())
 
     def test_fontconfig_checks_internal_name_and_rejects_invalid_files(self):
