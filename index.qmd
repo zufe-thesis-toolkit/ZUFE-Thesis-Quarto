@@ -31,6 +31,8 @@ zufe-thesis:
 
 {{< include article/results.qmd >}}
 
+{{< include article/conclusion.qmd >}}
+
 {{< include article/appendix.qmd >}}
 
 {{< include article/acknowledgements.qmd >}}

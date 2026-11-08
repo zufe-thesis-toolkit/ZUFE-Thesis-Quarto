@@ -1,0 +1,13 @@
+% The native template inherits these Latin Modern NFSS shapes unchanged.
+% The regression runner compares ctexbook with the thesis class.
+DOCUMENT_CLASS
+\newcommand{\reportStyle}{0}
+\pagestyle{empty}
+\begin{document}
+\fontsize{12}{16}\selectfont
+\noindent{\ttfamily\slshape Slanted ABC abc}\par
+\noindent{\ttfamily\scshape Small caps ABC abc}\par
+\noindent{\ttfamily\scshape\slshape Small caps slanted ABC abc}\par
+\noindent{\sffamily\slshape Sans slanted ABC abc}\par
+\noindent{\sffamily\scshape Sans small caps ABC abc}
+\end{document}

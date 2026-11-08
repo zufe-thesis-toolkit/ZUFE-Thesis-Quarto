@@ -1,0 +1,26 @@
+{
+  "name": "ZUFE Thesis",
+  "image": "zufe-quarto:local",
+  "initializeCommand": "\"${localWorkspaceFolder}/.docker/build.cmd\" --editor",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
+  "workspaceFolder": "/work",
+  "containerEnv": {
+    "XDG_CACHE_HOME": "/tmp/zufe-cache",
+    "XDG_CONFIG_HOME": "/tmp/zufe-config"
+  },
+  "init": true,
+  "remoteUser": "vscode",
+  "userEnvProbe": "none",
+  "overrideCommand": true,
+  "shutdownAction": "stopContainer",
+  "customizations": {
+    "vscode": {
+      "extensions": ["quarto.quarto"],
+      "settings": {
+        "quarto.path": "/opt/quarto/bin/quarto",
+        "quarto.render.previewType": "internal",
+        "quarto.lua.provideTypes": false
+      }
+    }
+  }
+}

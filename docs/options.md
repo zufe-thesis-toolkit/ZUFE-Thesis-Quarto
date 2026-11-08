@@ -2,7 +2,7 @@
 
 格式名称为 `zufe-thesis-pdf`。配置写在 `_quarto.yml` 或 `index.qmd` 的 YAML 中；文档设置覆盖项目默认值。只有 `title` 必填，其余文本默认留空。
 
-## Quarto 字段
+## 一、Quarto 字段
 
 | 字段 | 用途与要求 |
 | --- | --- |
@@ -12,10 +12,10 @@
 | `date-format` | 如 `"YYYY年M月"`；自由文本改用下表 `date-cn` |
 | `bibliography` | `.bib` 路径或路径列表，相对于论文入口 |
 | `format` | `zufe-thesis-pdf`，使用 XeLaTeX 生成 PDF |
-| `classoption` | 其他 ctexbook 选项，如 `twoside`、`fontset=fandol` |
+| `classoption` | 其他 ctexbook 选项，如 `twoside`；不能用 `fontset` 覆盖内置字体映射 |
 | `include-in-header` | 高级 LaTeX 导言区 `.tex` 文件 |
 
-## `zufe-thesis` 字段
+## 二、`zufe-thesis` 字段
 
 学位、匿名和来源开关通过下表配置，不要重复写入 `classoption`。未知字段和无效枚举、布尔值会报错；例如把 `anonymous` 拼错不会静默生成具名稿。
 
@@ -36,6 +36,8 @@
 | `date-en` | 文本 | 英文日期，独立填写，如 `"June 2026"` |
 | `keywords-cn` / `keywords-en` | 文本或文本列表 | 中 / 英文关键词 |
 
+字体由模板直接加载；本机放置字体的方式见[依赖说明](dependency.md#二字体与许可)。
+
 使用自由日期文本时可省略 `date`，直接填写 `zufe-thesis.date-cn`。关闭副标题只需设 `subtitle-enabled: false`，无需删除内容。完整配置可直接修改 [入口示例](../index.qmd)。
 
 封面题目需断行时可用 Markdown 硬换行，摘要题目单独设置：
@@ -48,17 +50,18 @@ zufe-thesis:
   abstract-title: "数字金融与企业创新：基于上市公司数据的研究"
 ```
 
-## 内容块与页序
+## 三、特殊内容块与页序
 
-| QMD 内容块 | 用途 |
+| 特殊 QMD 内容块 | 用途 |
 | --- | --- |
 | `.abstract-cn` / `.abstract-en` | 中 / 英文摘要，各一个 |
-| `.thesis-appendix` | 可多个，自动编号为附录 A、B……；`title` 只写名称，可省略 |
-| `.acknowledgements` | 一个，`title` 默认“致谢” |
+| `.thesis-conclusion` | 一个，固定在普通正文后、文献前；`title` 默认“结论”（字间四个不换行空格） |
+| `.thesis-appendix` | 可多个，按照 include 顺序自动编号为附录 A、B……；`title` 只写名称，可省略 |
+| `.acknowledgements` | 一个，`title` 默认“致谢”；自定义标题按原文输出 |
 
-写法见 [写作示例](writing.md)。页序为封面 → 声明 → 硕博扉页 → 双语摘要 → 目录 → 正文 → 参考文献 → 附录 → 致谢 → 硕博封底。本科实践省略声明和致谢；未提供的附录、致谢不输出。
+写法见 [写作示例](writing.md)。页序为封面 → 声明 → 硕博扉页 → 双语摘要 → 目录 → 普通正文 → 结论 → 参考文献 → 附录 → 致谢 → 硕博封底。本科实践省略声明和致谢，未提供的结论、附录、致谢不输出。
 
-## 匿名输出
+## 四、匿名输出
 
 设置 `anonymous: true` 后：
 

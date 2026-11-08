@@ -63,6 +63,9 @@ local function configure(meta)
   for key in pairs(options) do
     if not allowed_options[key] then fail("unknown zufe-thesis option: " .. key) end
   end
+  for _, key in ipairs({"mainfont", "sansfont", "monofont", "CJKmainfont", "CJKsansfont", "CJKmonofont", "fontfamily"}) do
+    if meta[key] then fail(key .. " conflicts with the template's fixed fonts") end
+  end
   local degree = stringify(options.degree or "bachelor")
   if degree ~= "bachelor" and degree ~= "master" and degree ~= "doctor" then
     fail("zufe-thesis.degree must be bachelor, master, or doctor")
@@ -77,14 +80,13 @@ local function configure(meta)
     fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording")
   end
   -- Keep ctex class options, but prevent a second degree/anonymity source.
-  local explicit_fontset = false
   if meta.classoption then
     local classoptions = meta.classoption
     if pandoc.utils.type(classoptions) ~= "List" then classoptions = {classoptions} end
     for _, option in ipairs(classoptions) do
       for name in stringify(option):gmatch("[^,]+") do
         name = name:match("^%s*(.-)%s*$")
-        if name:match("^fontset%s*=") then explicit_fontset = true end
+        if name:match("^fontset%s*=") then fail("classoption fontset conflicts with the template's fixed fonts") end
         if name == "bachelor" or name == "master" or name == "doctor" or name == "anony" or name == "noprovenance" then
           fail("set degree, anonymous and provenance through zufe-thesis, not classoption")
         end
@@ -96,7 +98,6 @@ local function configure(meta)
     ["report-style"] = pandoc.MetaString(report),
     anonymous = anonymous,
     provenance = provenance,
-    ["check-windows-fonts"] = pandoc.system.os == "mingw32" and not explicit_fontset,
     ["subtitle-enabled"] = boolean(options, "subtitle-enabled", false),
     author = author_name(meta),
     date = options["date-cn"] or meta.date or pandoc.MetaInlines({}),
@@ -116,7 +117,7 @@ local function arrange(doc)
   local seen = {}
   doc = doc:walk({Div = function(div)
     local kind
-    for _, name in ipairs({"abstract-cn", "abstract-en", "thesis-appendix", "acknowledgements"}) do
+    for _, name in ipairs({"abstract-cn", "abstract-en", "thesis-conclusion", "thesis-appendix", "acknowledgements"}) do
       if div.classes:includes(name) then kind = name; break end
     end
     if not kind then return nil end
@@ -134,9 +135,15 @@ local function arrange(doc)
       meta.zufe.appendices:insert(pandoc.MetaMap({
         title = pandoc.MetaString(title), content = blocks,
       }))
+    elseif kind == "thesis-conclusion" then
+      meta.zufe.conclusion = blocks
+      local title = div.attributes.title or ("结" .. string.rep(utf8.char(160), 4) .. "论")
+      meta.zufe["conclusion-title"] = pandoc.MetaString(title)
     elseif kind == "acknowledgements" then
       meta.zufe.acknowledgements = blocks
-      meta.zufe["acknowledgements-title"] = pandoc.MetaString(div.attributes.title or "致谢")
+      -- 默认标题保留原示例“致~~~~谢”的四个不换行空格；自定义标题按原文输出。
+      local title = div.attributes.title or ("致" .. string.rep(utf8.char(160), 4) .. "谢")
+      meta.zufe["acknowledgements-title"] = pandoc.MetaString(title)
     else
       meta.zufe[kind] = blocks
       meta.zufe["has-abstract"] = true

@@ -1,5 +1,6 @@
 .work/
 .quarto/
+/.quarto/
 .venv/
 __pycache__/
 *.pyc
@@ -19,9 +20,17 @@ _output/
 /index.tex
 /index.pdf
 /index_files/
-/zufe-quarto.cls
-/zufe-quarto-assets/
+# Render copies can appear beside an entry in any directory.
+**/zufe-quarto.cls
+**/zufe-quarto-assets/
+# Keep the actual extension sources, including GitHub owner namespaces.
+!/_extensions/**/zufe-quarto.cls
+!/_extensions/**/zufe-quarto-assets/
 
 **/*.quarto_ipynb
 
 /.luarc.json
+
+# Private fonts in the extension and copied render resources stay local.
+**/zufe-quarto-assets/fonts/*
+!/_extensions/**/zufe-quarto-assets/fonts/.gitkeep

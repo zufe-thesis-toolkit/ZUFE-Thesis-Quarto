@@ -1,7 +1,6 @@
 #!/bin/bash
-# Exercise the shared check entry point without using real TeX or the network.
+# Check report retention, failure propagation and immutable-runtime behavior.
 set -euo pipefail
-
 repository=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/zufe check tests.XXXXXX")
 work=$(cd "$work" && pwd -P)
@@ -9,91 +8,23 @@ trap 'rm -rf "$work"' EXIT
 fixture="$work/repository with spaces"
 commands="$work/mock commands"
 state="$work/state"
-mkdir -p "$fixture/scripts" "$fixture/tests" "$fixture/_extensions/zufe-thesis" \
-    "$commands" "$state" "$work/tmp" "$work/original user tree" "$work/outside"
+mkdir -p "$fixture/scripts" "$fixture/tests" "$commands" "$state" "$work/tmp" "$work/outside"
 cp "$repository/scripts/check.sh" "$fixture/scripts/check.sh"
-printf 'keep original user packages\n' > "$work/original user tree/sentinel"
-
-# These tests are stubs inside the fixture so the shared entry point cannot recurse.
-for test in test-install-tex.sh test-check.sh; do
-    printf '#!/bin/bash\nprintf "mock source checks passed\\n"\n' > "$fixture/tests/$test"
-done
-: > "$fixture/tests/test-upstream-anonymity.py"
-: > "$fixture/tests/test-abstract-spacing.py"
-: > "$fixture/tests/test-check-upstream.py"
-: > "$fixture/scripts/verify.py"
-
-cat > "$fixture/_extensions/zufe-thesis/install-tex.sh" <<'INSTALLER'
-#!/bin/bash
-set -euo pipefail
-case "$TEXMFHOME/" in "$ZUFE_CHECK_TEST_SANDBOX/"*) ;; *) exit 95 ;; esac
-[ "$TEXMFHOME" != "$ZUFE_CHECK_TEST_ORIGINAL_TREE" ] || exit 96
-[ -d "$TEXMFHOME" ] && [ -d "$TEXMFVAR" ] && [ -d "$TEXMFCONFIG" ] || exit 97
-printf '%s\n' "$TEXMFHOME" "$TEXMFVAR" "$TEXMFCONFIG" >> "$ZUFE_CHECK_TEST_STATE/temporary-trees"
-printf 'installer %s\n' "$*" >> "$ZUFE_CHECK_TEST_STATE/calls"
-if [ "${ZUFE_CHECK_TEST_FAILURE:-}" = install ] && [ "$#" = 0 ]; then
-    mkdir -p "$TMPDIR/zufe-tex-check.mock"
-    printf 'failed TeX probe detail\n' > "$TMPDIR/zufe-tex-check.mock/check.log"
-    printf 'failed Biber probe detail\n' > "$TMPDIR/zufe-tex-check.mock/probe.blg"
-    printf 'intentional installer failure\n' >&2
-    exit 41
-fi
-mkdir -p "$TEXMFHOME/tlpkg"
-: > "$TEXMFHOME/tlpkg/texlive.tlpdb"
-printf 'mock installer passed\n'
-INSTALLER
-
+printf '#!/bin/bash\nexit 0\n' > "$fixture/tests/test-check.sh"
 cat > "$work/mock-tool" <<'MOCK'
 #!/bin/bash
 set -euo pipefail
 name=${0##*/}
 printf '%s %s\n' "$name" "$*" >> "$ZUFE_CHECK_TEST_STATE/calls"
-if [ "${1:-}" = --version ]; then
-    case "$name" in
-        uv) printf 'uv 0.12.5\n' ;;
-        quarto) printf '1.10.18\n' ;;
-        *) printf '%s mock version\n' "$name" ;;
-    esac
-    exit 0
-fi
+[ "${TEXMFHOME:-}" = "$ZUFE_CHECK_TEST_ORIGINAL_TREE" ] || exit 95
 case "$name" in
-    uname) printf 'Darwin\n' ;;
-    sw_vers) printf 'ProductName: macOS mock\n' ;;
-    brew)
-        [ "$*" = '--prefix biber' ] || exit 94
-        printf '%s\n' "$ZUFE_CHECK_TEST_BREW_PREFIX"
-        ;;
-    kpsewhich)
+    cp)
+        if [ "${1:-}" != /opt/zufe/runtime.json ]; then exec /bin/cp "$@"; fi
+        [ "${ZUFE_CHECK_TEST_FAILURE:-}" != environment ] || exit 72
+        printf '{}\n' > "$2/runtime.json" ;;
+    python3|uv)
         case "$*" in
-            -var-value=TEXMFROOT) printf '%s/system\n' "$ZUFE_CHECK_TEST_SANDBOX" ;;
-            -var-value=TEXMFHOME) printf '%s\n' "$TEXMFHOME" ;;
-            -var-value=TEXMFVAR) printf '%s\n' "$TEXMFVAR" ;;
-            -var-value=TEXMFCONFIG) printf '%s\n' "$TEXMFCONFIG" ;;
-            '-engine=xetex -format=fmt xelatex.fmt') printf '%s/xelatex.fmt\n' "$TEXMFVAR" ;;
-            *) exit 94 ;;
-        esac
-        ;;
-    tlmgr)
-        if [ "${1:-}" = --usermode ]; then
-            [ "${2:-}" = --usertree ] && [ "${3:-}" = "$TEXMFHOME" ] || exit 93
-            shift 3
-        fi
-        case "$*" in
-            'install fandol') printf 'font-install\n' >> "$ZUFE_CHECK_TEST_STATE/calls" ;;
-            'info --only-installed')
-                case "${ZUFE_CHECK_TEST_FAILURE:-}" in install|inventory) exit 72 ;; esac
-                printf 'mock installed package\n'
-                ;;
-            *) exit 94 ;;
-        esac
-        ;;
-    uv)
-        case "$*" in
-            'lock --check --script scripts/verify.py') exit 0 ;;
-            *test-upstream-anonymity.py*) printf 'mock anonymity passed\n'; exit 0 ;;
-            *test-abstract-spacing.py*) printf 'mock abstract spacing passed\n'; exit 0 ;;
-            *test-check-upstream.py*) printf 'mock upstream checks passed\n'; exit 0 ;;
-            *'python --version') printf 'Python 3.12.13\n'; exit 0 ;;
+            'export --offline --locked --script scripts/verify.py '*|*test-*.py*) exit 0 ;;
             *scripts/verify.py*)
                 render_dir=
                 for argument in "$@"; do
@@ -101,6 +32,7 @@ case "$name" in
                     previous=$argument
                 done
                 [ -n "$render_dir" ] || exit 92
+                printf '%s\n' "$render_dir" >> "$ZUFE_CHECK_TEST_STATE/temporary-projects"
                 mkdir -p "$render_dir/artifacts"
                 if [ "${ZUFE_CHECK_TEST_FAILURE:-}" = render ]; then
                     mkdir -p "$render_dir/failed-case/papers"
@@ -112,81 +44,60 @@ case "$name" in
                 fi
                 printf '{"status":"passed"}\n' > "$render_dir/artifacts/summary.json"
                 printf 'mock PDF\n' > "$render_dir/artifacts/example.pdf"
-                case "$*" in
-                    *--skip-extra*)
-                        printf 'default-render\n' >> "$ZUFE_CHECK_TEST_STATE/calls"
-                        mkdir -p "$render_dir/lifecycle/new thesis/_output"
-                        printf 'mock starter PDF\n' > "$render_dir/lifecycle/new thesis/_output/index.pdf"
-                        ;;
-                    *) printf 'extra-render\n' >> "$ZUFE_CHECK_TEST_STATE/calls" ;;
-                esac
-                ;;
-            *) printf 'Unexpected uv command: %s\n' "$*" >&2; exit 94 ;;
-        esac
-        ;;
-    *) printf 'Unexpected command: %s %s\n' "$name" "$*" >&2; exit 94 ;;
+                printf 'render-complete\n' >> "$ZUFE_CHECK_TEST_STATE/calls"
+                mkdir -p "$render_dir/lifecycle/new thesis/_output"
+                printf 'mock starter PDF\n' > "$render_dir/lifecycle/new thesis/_output/index.pdf" ;;
+            *) printf 'Unexpected command: %s %s\n' "$name" "$*" >&2; exit 94 ;;
+        esac ;;
+    *) printf 'Runtime mutation or unexpected command: %s %s\n' "$name" "$*" >&2; exit 94 ;;
 esac
 MOCK
 chmod +x "$work/mock-tool"
-for tool in uname sw_vers brew uv quarto xelatex biber tlmgr kpsewhich; do
+for tool in cp uv python3 brew tlmgr sudo; do
     ln -s "$work/mock-tool" "$commands/$tool"
 done
-
 fail() { printf 'FAIL shared check: %s\n' "$*" >&2; exit 1; }
 run_check() {
     local failure=$1 expected=$2 actual=0
+    shift 2
     : > "$state/calls"
-    : > "$state/temporary-trees"
+    : > "$state/temporary-projects"
     (
         cd "$work/outside"
         export PATH="$commands:$PATH" TMPDIR="$work/tmp"
-        export TEXMFHOME="$work/original user tree"
-        export TEXMFVAR="$TEXMFHOME" TEXMFCONFIG="$TEXMFHOME"
-        export ZUFE_CHECK_TEST_SANDBOX="$work" ZUFE_CHECK_TEST_STATE="$state"
-        export ZUFE_CHECK_TEST_ORIGINAL_TREE="$TEXMFHOME" ZUFE_CHECK_TEST_FAILURE="$failure"
-        export ZUFE_CHECK_TEST_BREW_PREFIX="$work"
-        bash "$fixture/scripts/check.sh"
+        export TEXMFHOME="$work/existing TeX tree"
+        export ZUFE_CHECK_TEST_ORIGINAL_TREE="$TEXMFHOME"
+        export ZUFE_CHECK_TEST_STATE="$state" ZUFE_CHECK_TEST_FAILURE="$failure"
+        bash "$fixture/scripts/check.sh" "$@"
     ) > "$state/output" 2>&1 || actual=$?
-    if [ "$actual" != "$expected" ]; then
-        cat "$state/output" >&2
-        fail "expected exit $expected, got $actual ($failure)"
-    fi
-    [ "$(cat "$work/original user tree/sentinel")" = 'keep original user packages' ] || fail 'original tree changed'
-    [ -s "$state/temporary-trees" ] || fail 'installer did not receive isolated directories'
-    while IFS= read -r tree; do
-        [ ! -e "$tree" ] || fail "temporary tree retained: $tree"
-    done < "$state/temporary-trees"
+    if [ "$actual" != "$expected" ]; then cat "$state/output" >&2; fail "expected $expected, got $actual ($failure)"; fi
+    ! grep -Eq '^(brew|tlmgr|sudo) ' "$state/calls" || fail 'runtime was mutated'
+    while IFS= read -r project; do
+        [ ! -e "$project" ] || fail "temporary project retained: $project"
+    done < "$state/temporary-projects"
 }
-
 run_check '' 0
-grep -q '^extra-render$' "$state/calls" || fail 'extra regression did not run'
 run_check '' 0
 set -- "$fixture/.work/checks"/run.*/artifacts
-[ "$#" = 2 ] || fail 'repeated runs did not use independent result directories'
+[ "$#" = 2 ] || fail 'repeated runs shared a result directory'
 for artifacts in "$@"; do
-    [ -f "$artifacts/summary.txt" ] || fail 'missing run summary'
-    [ -f "$artifacts/steps.tsv" ] || fail 'missing step timings'
-    find "$artifacts" -name '*.pdf' -print | grep -q . || fail 'PDF artifacts were not retained'
+    [ -f "$artifacts/summary.txt" ] && [ -f "$artifacts/steps.tsv" ] || fail 'run reports missing'
+    [ -f "$artifacts/starter.pdf" ] || fail 'starter PDF not retained'
+    [ -f "$artifacts/environment/runtime.json" ] || fail 'runtime record not retained'
 done
-printf 'PASS shared check: isolated success and repeat runs\n'
-
-run_check install 41
-grep -q 'intentional installer failure' "$state/output" || fail 'installer error was hidden by tee'
-! grep -q 'test-upstream-anonymity.py' "$state/calls" || fail 'continued after installer failure'
-grep -r -q 'intentional installer failure' "$fixture/.work/checks" || fail 'installer failure log missing'
-grep -r -q 'failed TeX probe detail' "$fixture/.work/checks" || fail 'TeX probe log was lost during cleanup'
-grep -r -q 'failed Biber probe detail' "$fixture/.work/checks" || fail 'Biber probe log was lost during cleanup'
-printf 'PASS shared check: installer failure and diagnostic errors preserve exit status\n'
-
+[ "$(grep -c '^render-complete$' "$state/calls")" = 1 ] || fail 'full regression did not run exactly once'
+printf 'PASS shared check: independent runs preserve the preinstalled runtime\n'
 run_check render 42
-grep -q 'intentional render failure' "$state/output" || fail 'render error was hidden by tee'
-! grep -q '^font-install$' "$state/calls" || fail 'continued after rendering failure'
-grep -r -q 'intentional render failure' "$fixture/.work/checks" || fail 'render failure log missing'
-grep -r -q 'failed PDF for inspection' "$fixture/.work/checks" || fail 'failed PDF was lost during cleanup'
-grep -r -q 'failed TeX for inspection' "$fixture/.work/checks" || fail 'failed TeX was lost during cleanup'
-printf 'PASS shared check: render failure keeps logs and cleans temporary trees\n'
-
-run_check inventory 72
-grep -q '^extra-render$' "$state/calls" || fail 'inventory test did not complete the regression'
-grep -r -q '^inventory_exit_code=72$' "$fixture/.work/checks" || fail 'inventory failure was not recorded'
-printf 'PASS shared check: inventory failure cannot report a successful run\n'
+grep -q 'intentional render failure' "$state/output" || fail 'tee hid the render error'
+! grep -q '^render-complete$' "$state/calls" || fail 'continued after failure'
+grep -r -q 'failed PDF for inspection' "$fixture/.work/checks" || fail 'failed PDF lost'
+grep -r -q 'failed TeX for inspection' "$fixture/.work/checks" || fail 'failed TeX lost'
+printf 'PASS shared check: failure propagates and retains diagnostics before cleanup\n'
+run_check environment 72
+! grep -q '^python3 ' "$state/calls" || fail 'continued without runtime records'
+printf 'PASS shared check: runtime record failure cannot report success\n'
+run_check '' 0 --contracts
+! grep -q '^render-complete$' "$state/calls" || fail 'contracts rendered PDFs'
+! grep -q 'tests/test-packaging.py --render$' "$state/calls" || fail 'contracts ran PDF checks'
+grep -q 'Contract checks complete' "$state/output" || fail 'contract scope not reported'
+printf 'PASS shared check: contract mode excludes font-dependent renders\n'

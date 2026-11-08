@@ -1,0 +1,331 @@
+"""Check real Quarto installation and Git protection without TeX or private fonts.
+
+Requires Git and Quarto. Optional --render also verifies renamed-entry PDFs
+and starter preview using the container runtime and its bundled fonts.
+All Git indexes, installations and render outputs belong to temporary projects.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+EXTENSION = Path("_extensions/zufe-thesis")
+FONT_DIRECTORY = EXTENSION / "zufe-quarto-assets/fonts"
+FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
+FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
+FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
+RENDER = "--render" in sys.argv
+HIDDEN_SENTINELS = (
+    ".env", ".gitignore.local", ".gitignore-private/secret", ".private/secret",
+    ".devcontainer/private.json", ".vscode/extensions.json",
+)
+CONSUMER_DOCKER_FILES = {
+    ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
+    ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
+    ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
+    ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
+}
+if RENDER:
+    sys.argv.remove("--render")
+
+CANCELLED_SIGNAL = signal.SIGINT
+MINIMAL_PAPER = (
+    "---\ntitle: 生成文件保护\nauthor: 测试作者\nformat:\n"
+    "  zufe-thesis-pdf:\n    toc: false\nzufe-thesis:\n  report-style: 1\n---\n\n"
+    "# 检查\n\n中文正文与 English。\n"
+)
+
+
+def run(command: list[str], directory: Path, *, env: dict[str, str] | None = None,
+        timeout: float = 180) -> str:
+    """Use the verifier's process cleanup and preserve diagnostics before temp cleanup."""
+    from verify import run as run_logged
+
+    # 此接口的 env 表示完整环境；共享执行器的 None 值用于删除继承变量。
+    overrides = None if env is None else {**dict.fromkeys(os.environ.keys() - env.keys()), **env}
+    with tempfile.TemporaryDirectory(prefix="zufe packaging command ") as temporary:
+        log = Path(temporary) / "command.log"
+        try:
+            return run_logged(command, directory, log, env=overrides, timeout=timeout)
+        except BaseException:
+            if log.exists():
+                print(log.read_text(encoding="utf-8", errors="replace"), file=sys.stderr)
+            raise
+
+
+def interrupt(number, _frame):
+    # unittest 会将 SystemExit 当成单项错误后继续；KeyboardInterrupt 才会停止整个测试进程。
+    global CANCELLED_SIGNAL
+    CANCELLED_SIGNAL = number
+    raise KeyboardInterrupt
+
+
+def git(*arguments: str, directory: Path) -> str:
+    # 避免开发者的全局 ignore、签名、hook 掩盖安装项目自身的防护行为。
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    return run(["git", *arguments], directory, env=env)
+
+
+class PackagingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        for tool in ("git", "quarto"):
+            if not shutil.which(tool):
+                raise RuntimeError(f"Packaging checks require {tool} on PATH")
+        cls.temporary = tempfile.TemporaryDirectory(prefix="zufe packaging 空格 ")
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.workspace = Path(cls.temporary.name).resolve()
+        from verify import installation_archive
+
+        cls.archive = installation_archive(ROOT, cls.workspace)
+        # 将维护文件重新注入发行包，独立检验 Quarto 安装时的过滤规则。
+        with zipfile.ZipFile(cls.archive, "a") as archive:
+            cls.release_files = set(archive.namelist())
+            for name in ("README.md", ".gitattributes", "CONTRIBUTING.md",
+                         "scripts/private.py", "tests/private.py", "docs/options.md",
+                         ".docker/Dockerfile", ".github/workflows/check.yml", *HIDDEN_SENTINELS):
+                archive.writestr(name, "maintenance sentinel\n")
+        cls.projects = {}
+        for mode in ("template", "add"):
+            project = cls.workspace / mode
+            project.mkdir()
+            command = ["quarto", "use", "template"] if mode == "template" else ["quarto", "add"]
+            run([*command, str(cls.archive), "--no-prompt"], project)
+            git("init", "--quiet", directory=project)
+            cls.projects[mode] = project
+
+    def test_installed_guards_protect_private_sources(self):
+        for mode, project in self.projects.items():
+            with self.subTest(mode=mode):
+                folder = project / FONT_DIRECTORY
+                guard = project / FONT_GUARD
+                self.assertEqual(guard.read_bytes(), (ROOT / FONT_GUARD).read_bytes())
+                folder.mkdir(exist_ok=True)
+                self.assertEqual([path.name for path in folder.iterdir()], [".gitkeep"])
+                private = folder / "private.TTF"
+                nested = folder / "nested"
+                nested.mkdir()
+                nested_font = nested / "private.otf"
+                private.write_bytes(b"private font sentinel")
+                nested_font.write_bytes(b"private nested font sentinel")
+                for name in ("collection.TTC", "renamed-font.bin", "SOURCES.json", "README.md", "nested/.gitkeep"):
+                    (folder / name).write_bytes(b"private contents sentinel")
+                try:
+                    git("add", "-A", directory=project)
+                    staged = git("ls-files", "-z", directory=project).split("\0")
+                    self.assertIn(guard.relative_to(project).as_posix(), staged)
+                    self.assertEqual(
+                        [name for name in staged if name.startswith(FONT_DIRECTORY.as_posix() + "/")],
+                        [FONT_PLACEHOLDER.as_posix()],
+                    )
+                    self.assertFalse([name for name in staged if Path(name).suffix.lower() in FONT_SUFFIXES])
+                    self.assertEqual((project / ".gitignore").exists(), mode == "template")
+                    replacement = self.workspace / f"USB fonts {mode}"
+                    replacement.mkdir()
+                    (replacement / "replacement.ttf").write_bytes(b"replacement font sentinel")
+                    shutil.rmtree(folder)
+                    shutil.copytree(replacement, folder)
+                    self.assertTrue(guard.is_file(), "Replacing fonts removed the directory guard")
+                    git("add", "-A", directory=project)
+                    staged = git("ls-files", "-z", directory=project).split("\0")
+                    self.assertFalse([name for name in staged if Path(name).suffix.lower() in FONT_SUFFIXES])
+                finally:
+                    shutil.rmtree(folder)
+                    folder.mkdir()
+                    (folder / ".gitkeep").touch()
+
+    def test_installation_excludes_maintenance_files(self):
+        self.assertEqual({name for name in self.release_files
+                          if name == ".dockerignore" or name.startswith((".docker/", ".devcontainer/"))},
+                         CONSUMER_DOCKER_FILES)
+        self.assertFalse({name for name in self.release_files
+                          if Path(name).parts[0] in {"scripts", "tests", "docs", ".github", "CONTRIBUTING.md"}})
+        for mode, project in self.projects.items():
+            with self.subTest(mode=mode):
+                for name in (
+                    "scripts", "tests", "docs", ".docker", ".devcontainer", ".github", ".work", "CONTRIBUTING.md",
+                    ".gitattributes", ".quartoignore", ".dockerignore", *HIDDEN_SENTINELS,
+                ):
+                    self.assertFalse((project / name).exists(), name)
+                self.assertEqual((project / "index.qmd").is_file(), mode == "template")
+        self.assertEqual(
+            (self.projects["template"] / ".gitignore").read_bytes(),
+            (ROOT / ".gitignore").read_bytes(),
+        )
+        with zipfile.ZipFile(self.archive) as archive:
+            self.assertIn(FONT_GUARD.as_posix(), archive.namelist())
+            self.assertEqual(
+                [name for name in archive.namelist() if name.startswith(FONT_DIRECTORY.as_posix() + "/")],
+                [FONT_PLACEHOLDER.as_posix()],
+            )
+
+    def test_add_preserves_existing_gitignore(self):
+        project = self.workspace / "existing thesis"
+        project.mkdir()
+        guard = project / ".gitignore"
+        original = b"# Author's rules\r\n/private-notes/\r\n"
+        guard.write_bytes(original)
+        git("init", "--quiet", directory=project)
+        run(["quarto", "add", str(self.archive), "--no-prompt"], project)
+        self.assertEqual(guard.read_bytes(), original)
+
+    def test_starter_ignores_generated_files_but_keeps_sources(self):
+        project = self.projects["template"]
+        generated = (
+            ".quarto/preview.json", "_output/index.pdf", "_output/assets/workflow.pdf",
+            "index.tex", "index.pdf", "index_files/figure.pdf", "index.aux", "index.log",
+            "zufe-quarto.cls", "zufe-quarto-assets/misc/cover.tex",
+            "papers/zufe-quarto.cls", "papers/zufe-quarto-assets/misc/cover.tex",
+        )
+        # 即使尚未 preview、甚至尚未创建输出，Git 也应能识别这些路径。
+        ignored = git("check-ignore", "--no-index", *generated, directory=project).splitlines()
+        self.assertEqual(set(ignored), set(generated))
+        namespaced = project / "_extensions/Example/zufe-thesis"
+        (namespaced / "zufe-quarto-assets/misc").mkdir(parents=True)
+        shutil.copy2(ROOT / EXTENSION / "zufe-quarto.cls", namespaced / "zufe-quarto.cls")
+        shutil.copy2(ROOT / EXTENSION / "zufe-quarto-assets/misc/abstract.tex",
+                     namespaced / "zufe-quarto-assets/misc/abstract.tex")
+        for suffix in (".tex", ".pdf"):
+            shutil.copy2(ROOT / "assets" / f"workflow{suffix}", project / "assets" / f"index{suffix}")
+        git("add", "-A", directory=project)
+        staged = git("ls-files", "-z", directory=project).split("\0")
+        for name in (
+            ".gitignore", "index.qmd", "_quarto.yml", "assets/workflow.tex", "assets/workflow.pdf",
+            "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/zufe-quarto.cls",
+            "_extensions/Example/zufe-thesis/zufe-quarto.cls",
+            "_extensions/Example/zufe-thesis/zufe-quarto-assets/misc/abstract.tex",
+        ):
+            self.assertIn(name, staged)
+
+    def test_git_archive_excludes_forced_private_fonts(self):
+        repository = self.workspace / "forced fonts"
+        repository.mkdir()
+        shutil.copy2(ROOT / ".gitattributes", repository / ".gitattributes")
+        folder = repository / FONT_DIRECTORY
+        folder.mkdir(parents=True)
+        shutil.copy2(ROOT / FONT_GUARD, repository / FONT_GUARD)
+        (folder / "README.md").write_text("Private origin record", encoding="utf-8")
+        (folder / ".gitkeep").write_bytes(b"")
+        (folder / "renamed-font.bin").write_bytes(b"private data")
+        (folder / "nested").mkdir()
+        (folder / "nested/private.ttf").write_bytes(b"private data")
+        (folder / "nested/.gitkeep").write_bytes(b"private data")
+        elsewhere = repository / "other assets"
+        elsewhere.mkdir()
+        for suffix in FONT_SUFFIXES:
+            (elsewhere / f"private{suffix.upper()}").write_bytes(b"private data")
+        (repository / "docs").mkdir()
+        (repository / "docs/options.md").write_text("Keep parameter documentation", encoding="utf-8")
+        git("init", "--quiet", directory=repository)
+        git("add", "--force", ".", directory=repository)
+        git(
+            "-c", "user.name=Packaging test", "-c", "user.email=packaging@example.invalid",
+            "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Test archive exclusions",
+            directory=repository,
+        )
+        archive_path = self.workspace / "git-source.zip"
+        git("archive", "--format=zip", "--output", str(archive_path), "HEAD", directory=repository)
+        with zipfile.ZipFile(archive_path) as archive:
+            files = {name for name in archive.namelist() if not name.endswith("/")}
+        self.assertEqual(files, {
+            ".gitattributes", "docs/options.md", FONT_GUARD.as_posix(), FONT_PLACEHOLDER.as_posix(),
+        })
+
+    @unittest.skipUnless(RENDER, "Pass --render for local preview verification")
+    def test_preview_adds_no_generated_files_to_git(self):
+        from verify import stop_process_tree
+
+        project = self.workspace / "preview thesis"
+        project.mkdir()
+        run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        # 完整 starter 已由 lifecycle 检查；preview 只需触发真实生成文件与常驻服务。
+        (project / "index.qmd").write_text(MINIMAL_PAPER, encoding="utf-8")
+        git("init", "--quiet", directory=project)
+        git("add", "-A", directory=project)
+        baseline = git("ls-files", "-z", directory=project)
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        log_path = self.workspace / "preview.log"
+        with log_path.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(
+                ["quarto", "preview", "index.qmd", "--no-browser", "--no-watch-inputs"],
+                cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+            try:
+                deadline = time.monotonic() + 180
+                while True:
+                    output = log_path.read_text(encoding="utf-8", errors="replace")
+                    if "Listening on http://" in output:
+                        break
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        self.fail(f"Preview did not become ready:\n{output}")
+                    time.sleep(0.2)
+                for name in ("_output/index.pdf", "index.tex", "zufe-quarto.cls", "zufe-quarto-assets/misc"):
+                    self.assertTrue((project / name).exists(), name)
+                git("add", "-A", directory=project)
+                self.assertEqual(git("ls-files", "-z", directory=project), baseline)
+                self.assertEqual(
+                    (project / ".gitignore").read_bytes(), (ROOT / ".gitignore").read_bytes(),
+                    "Preview unexpectedly changed the supplied Git rules",
+                )
+            finally:
+                # preview 是常驻服务；测试无论成功或失败都要结束整个进程组。
+                stop_process_tree(process)
+
+    @unittest.skipUnless(RENDER, "Pass --render for local PDF and generated-resource verification")
+    def test_rendered_renamed_entries_keep_generated_files_private(self):
+        from verify import FontExpectation, inspect_font_roles
+
+        for mode, project in self.projects.items():
+                # add 不替作者设置根忽略规则；在已有项目夹具中明确准备作者的配置。
+            if mode == "add":
+                shutil.copy2(ROOT / ".gitignore", project / ".gitignore")
+            (project / "assets").mkdir(exist_ok=True)
+            for suffix in (".tex", ".pdf"):
+                shutil.copy2(ROOT / "assets" / f"workflow{suffix}", project / "assets" / f"index{suffix}")
+            shutil.copy2(ROOT / "references.bib", project / "references.bib")
+            for entry in ("thesis.qmd", "papers/index.qmd", "papers/thesis.qmd"):
+                with self.subTest(mode=mode, entry=entry):
+                    paper = project / entry
+                    paper.parent.mkdir(parents=True, exist_ok=True)
+                    paper.write_text(MINIMAL_PAPER, encoding="utf-8")
+                    # 还覆盖取消 output-dir、将 PDF 输出到源文件旁的用法。
+                    (project / "_quarto.yml").write_text(
+                        f"project:\n  type: default\n  render: [{entry}]\n", encoding="utf-8",
+                    )
+                    stem = Path(entry).with_suffix("").as_posix()
+                    with (project / ".gitignore").open("a", encoding="utf-8") as guard:
+                        guard.write(f"\n/{stem}.tex\n/{stem}.pdf\n/{stem}_files/\n")
+                    git("add", "-A", directory=project)
+                    baseline = git("ls-files", "-z", directory=project)
+                    for name in (entry, "references.bib", "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/zufe-quarto.cls"):
+                        self.assertIn(name, baseline.split("\0"))
+                    run(["quarto", "render", entry, "--to", "zufe-thesis-pdf"], project)
+                    self.assertTrue(paper.with_suffix(".pdf").is_file())
+                    self.assertTrue((paper.parent / "zufe-quarto-assets/.gitignore").is_file())
+                    inspect_font_roles(paper.with_suffix(".pdf"), [
+                        FontExpectation("body", "中文正文", "SimSun"),
+                        FontExpectation("latin", "English", "TimesNewRomanPSMT"),
+                    ])
+                    git("add", "-A", directory=project)
+                    self.assertEqual(git("ls-files", "-z", directory=project), baseline)
+
+
+if __name__ == "__main__":
+    previous_term_handler = signal.signal(signal.SIGTERM, interrupt)
+    try:
+        unittest.main()
+    except KeyboardInterrupt:
+        raise SystemExit(128 + CANCELLED_SIGNAL) from None
+    finally:
+        signal.signal(signal.SIGTERM, previous_term_handler)

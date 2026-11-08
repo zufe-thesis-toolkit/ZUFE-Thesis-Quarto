@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "song": {
+    "url": "https://fs.microsoft.com/fs/4.42/rawguids/42382297726",
+    "sha256": "7a3d5f07a4f19150dd666d4680566a4e97d993595d4c6fb470106ba5dddf3de8",
+    "filename": "simsun.ttf",
+    "service_filename": "42382297726",
+    "postscript_name": "SimSun",
+    "bytes": 18058324,
+    "kind": "microsoft-office-cloud-font",
+    "version": "5.23;O365",
+    "official_microsoft_source": true,
+    "catalog_url": "https://fs.microsoft.com/fs/4.42/flatFontAssets.pkg",
+    "documentation_url": "https://support.microsoft.com/en-us/office/fonts/cloud-fonts-in-office",
+    "license_status": "not-verified"
+  },
+  "hei": {
+    "url": "https://fs.microsoft.com/fs/windows/fonts/1752973205",
+    "sha256": "239732dc801fcb5af27adc7725cca6b3010e16bad3114fa532aad117ea566548",
+    "filename": "simhei.ttf",
+    "service_filename": "1752973205",
+    "postscript_name": "SimHei",
+    "bytes": 9753284,
+    "kind": "microsoft-windows-font-streaming",
+    "version": "5.03",
+    "official_microsoft_source": true,
+    "catalog_url": "https://fs.microsoft.com/fs/windows/fontset-2017-04.json",
+    "documentation_url": "https://learn.microsoft.com/en-us/windows/privacy/manage-windows-1809-endpoints#font-streaming",
+    "license_status": "not-verified"
+  },
+  "kai": {
+    "url": "https://fs.microsoft.com/fs/windows/fonts/1413167895",
+    "sha256": "0b918d19b68f268d4e3ef50ff0039aa612059933104fe53fdbcb2790ed118ccb",
+    "filename": "simkai.ttf",
+    "service_filename": "1413167895",
+    "postscript_name": "KaiTi",
+    "bytes": 11787224,
+    "kind": "microsoft-windows-font-streaming",
+    "version": "5.01",
+    "official_microsoft_source": true,
+    "catalog_url": "https://fs.microsoft.com/fs/windows/fontset-2017-04.json",
+    "documentation_url": "https://learn.microsoft.com/en-us/windows/privacy/manage-windows-1809-endpoints#font-streaming",
+    "license_status": "not-verified"
+  },
+  "fs": {
+    "url": "https://fs.microsoft.com/fs/windows/fonts/4292453589",
+    "sha256": "5066d605bdafcba7e62a4c2bf5ef57d74b2d3a392efa0562080e617be42c3cd9",
+    "filename": "simfang.ttf",
+    "service_filename": "4292453589",
+    "postscript_name": "FangSong",
+    "bytes": 10578048,
+    "kind": "microsoft-windows-font-streaming",
+    "version": "5.01",
+    "official_microsoft_source": true,
+    "catalog_url": "https://fs.microsoft.com/fs/windows/fontset-2017-04.json",
+    "documentation_url": "https://learn.microsoft.com/en-us/windows/privacy/manage-windows-1809-endpoints#font-streaming",
+    "license_status": "not-verified"
+  },
+  "lisu": {
+    "url": "https://raw.githubusercontent.com/wuhongyi/fonts/e8383f638f73a30263ad48511b13f10fb468bdc1/simli.ttf",
+    "sha256": "e5a3a1e2e2cb6fee66d1e7f821b5c04f3ad7792f1e5b3cac545c2e52173e908d",
+    "filename": "simli.ttf",
+    "bytes": 9223160,
+    "kind": "existing-project-font-repository",
+    "official_microsoft_source": false,
+    "license_status": "not-verified",
+    "postscript_name": "LiSu"
+  },
+  "corefonts": {
+    "url": "https://downloads.sourceforge.net/corefonts/times32.exe",
+    "sha256": "db56595ec6ef5d3de5c24994f001f03b2a13e37cee27bc25c58f6f43e8f807ab",
+    "filename": "times32.exe",
+    "bytes": 661728,
+    "kind": "microsoft-corefonts-sourceforge",
+    "license_url": "https://corefonts.sourceforge.net/eula.htm",
+    "license_status": "not-verified"
+  }
+}

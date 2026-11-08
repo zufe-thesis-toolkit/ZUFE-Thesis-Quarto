@@ -2,10 +2,29 @@
 *.png binary
 *.pdf binary
 
+# Container executables need Unix line endings, including Windows checkouts.
+*.sh text eol=lf
+*.cmd text eol=lf
+*.py text eol=lf
+
 # Preserve vendored upstream bytes, including their original whitespace.
 _extensions/zufe-thesis/zufe-quarto.cls -whitespace
 _extensions/zufe-thesis/zufe-quarto-assets/** -whitespace
+.docker/fonts/licenses/corefonts.txt -text -whitespace
 
 # Focus repository language stats on the extension, not maintainer tooling or test fixtures.
 scripts/** -linguist-detectable
 tests/** -linguist-detectable
+
+# Private fonts and their source records never belong in source releases.
+**/zufe-quarto-assets/fonts/** export-ignore
+_extensions/**/zufe-quarto-assets/fonts/.gitkeep -export-ignore
+*.[Tt][Tt][Ff] export-ignore
+*.[Oo][Tt][Ff] export-ignore
+*.[Tt][Tt][Cc] export-ignore
+*.[Oo][Tt][Cc] export-ignore
+*.[Ww][Oo][Ff][Ff] export-ignore
+*.[Ww][Oo][Ff][Ff]2 export-ignore
+*.[Dd][Ff][Oo][Nn][Tt] export-ignore
+*.[Pp][Ff][Aa] export-ignore
+*.[Pp][Ff][Bb] export-ignore

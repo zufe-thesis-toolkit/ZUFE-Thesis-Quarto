@@ -1,0 +1,3 @@
+ghcr.io
+ghcr.nju.edu.cn
+m.daocloud.io/ghcr.io

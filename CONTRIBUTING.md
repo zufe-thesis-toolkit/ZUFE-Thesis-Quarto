@@ -1,35 +1,17 @@
-# 开发指南
+# 开发与验收
 
-## 一、本地检查
+在 [Docker 开发容器](docs/docker.md)的项目根目录执行：
 
-维护扩展时，在本仓库根目录运行与 CI 相同的完整检查：
-
-```bash
-bash scripts/check.sh
+```sh
+bash scripts/check.sh --contracts  # 契约检查
+bash scripts/check.sh              # 完整 PDF 与扩展生命周期验收
+python3 scripts/verify.py --package-only --work-dir .work/release
 ```
 
-验收环境为 macOS、Quarto 1.10.18、uv 0.12.5、BasicTeX 和 Homebrew Biber；Python 3.12.13 由 uv 按需准备。基础软件安装见 [README 快速开始](README.md#一快速开始)。
+打包目标目录须尚不存在；报告在 `.work/checks/run.*/artifacts/`，PDF 需目视检查。依赖变更同步 `scripts/verify.py.lock`，发布新基础镜像并更新 `.docker/Dockerfile.local` 中的摘要。字体获取变更检查首次构建和[断网渲染](docs/docker.md#三离线渲染)。
 
-每次检查会新建临时空白用户宏包目录，运行依赖安装、模拟测试、匿名检查、全部 PDF 回归及扩展安装、更新和移除验证；不修改原有 TeX 宏包目录。
+Release ZIP 仅包含写作模板、扩展和用户所需的 Docker 配置；`quarto use template` 会再排除 Docker 配置。CI 会从解压后的 ZIP 实际构建：PR 在 AMD64 运行契约检查；手动运行可选择基础镜像入口，默认在 ARM64 执行完整 PDF 验收，也可关闭 `full` 仅检查构建与契约。
 
-PDF、日志和耗时保存在 `.work/checks/run.*/artifacts/`，临时环境在结束后清理。检查通过后，还应查看代表性 PDF 的页面、编号和匿名结果。
+提交时说明验证范围，**不要将指定字体及其缓存放入 Git 或源码包，不要发布含指定字体的镜像及构建缓存**。验证 CI 仅在临时 runner 构建含指定字体的本地镜像。
 
-## 二、提交与 CI
-
-在开发分支上修改，先完成本地检查并提交，再将准备审查的改动推送到 GitHub、创建 PR。PR 说明写清改动目的和验证结果。
-
-- 未创建正式 PR 的分支 push 和草稿 PR 不运行完整 CI。
-- 创建、重新打开或更新正式 PR，以及将草稿转为 Ready 时，运行完整 CI；也支持手动触发。
-- 合并后的 `main` 更新不重复运行 CI。合并前确认最新提交的检查通过，并检查 PDF 产物。
-
-CI 会先通过 Apple 接口下载 CTeX 所需的可下载系统字体，避免无桌面会话的运行器停在字体下载提示上；这不改变扩展的字体选择规则。
-
-## 三、上游版本检查
-
-扩展内的 [`upstream.json`](_extensions/zufe-thesis/upstream.json) 记录已适配的上游正式版本、对应提交和保留的差异。更新它之前，先对照源码并完成 PDF 回归，不能只修改版本号。
-
-```bash
-python3 scripts/check-upstream.py
-```
-
-`Check upstream release` 每周一北京时间 09:17（GitHub 调度可能延迟）检查一次，也可在 Actions 手动运行。它只查询最新正式 Release，不安装 TeX、不渲染、不自动更新。发现不同版本时检查失败并在运行摘要提示；返回码 `0` 表示版本一致，`1` 表示需要评估新版本，`2` 表示配置或网络检查失败。此检查独立于 PR 的 PDF 验收。
+公共基础镜像使用 `.docker/Dockerfile`。推送 `docker-base-*` 标签会触发发布工作流：分别检查 AMD64、ARM64 不含指定字体，再上传 GHCR 并生成多架构摘要。将该摘要填入 `.docker/Dockerfile.local`，先验证渲染再提交；普通论文修改不需要发布基础镜像。

@@ -2,7 +2,7 @@
 % This is file "zufe.cls".
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
-% 排版基线见 upstream.json；字体机制单独保留上游 v1.2.4 的实现。
+% 上游基线见仓库 docs/docker.md。
 \newcommand{\zufeTemplateVersion}{2.0.2}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
@@ -59,7 +59,7 @@
 \ifzufe@degreeselected\else\zufeBachelortrue\fi
 
 
-\LoadClass[UTF8,zihao=-4,oneside,openany]{ctexbook}
+\LoadClass[UTF8,zihao=-4,oneside,openany,fontset=none]{ctexbook}
 
 \RequirePackage[a4paper,left=2.5cm,right=2.5cm,top=3.5cm,bottom=2.5cm]{geometry}
 \RequirePackage{xeCJK}
@@ -119,49 +119,47 @@
 % \addbibresource{./Reference.bib}
 
 
-\IfFontExistsTF{Times New Roman}
-  {\setmainfont{Times New Roman}}
-  {\setmainfont{TeX Gyre Termes}}
-% \setCJKfamilyfont{xihei}[AutoFakeBold,AutoFakeSlant]{[simhei.TTF]} % 若希望使用本机字体，也可以用 {STXihei} 来调用
-\setCJKfamilyfont{xihei}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{simhei}
-\newcommand{\xihei}{\CJKfamily{xihei}}
+% 扩展资源中的原版文件优先；没有文件时仅查找同名系统字形。
+\newcommand{\zufe@font}[3]{%
+  \IfFileExists{zufe-quarto-assets/fonts/#2}
+    {\def#1{zufe-quarto-assets/fonts/#2}}
+    {\def#1{#3}}%
+}
+\IfFileExists{zufe-quarto-assets/fonts/simsun.ttf}
+  {\zufe@font\zufe@song{simsun.ttf}{SimSun}}
+  {\zufe@font\zufe@song{simsun.ttc}{SimSun}}
+\zufe@font\zufe@hei{simhei.ttf}{SimHei}
+\zufe@font\zufe@kai{simkai.ttf}{KaiTi}
+\zufe@font\zufe@fang{simfang.ttf}{FangSong}
+\zufe@font\zufe@li{simli.ttf}{LiSu}
+\zufe@font\zufe@times{times.ttf}{TimesNewRomanPSMT}
+\zufe@font\zufe@timesbold{timesbd.ttf}{TimesNewRomanPS-BoldMT}
+\zufe@font\zufe@timesitalic{timesi.ttf}{TimesNewRomanPS-ItalicMT}
+\zufe@font\zufe@timesbolditalic{timesbi.ttf}{TimesNewRomanPS-BoldItalicMT}
 
-%因不支持生僻字，使用mystkaiti代替
-%\setCJKfamilyfont{kaitigb}[AutoFakeBold,AutoFakeSlant]{[kaiti_GB2312.TTF]}
-%\newcommand{\kaitigb}{\CJKfamily{kaitigb}}
-
-\setCJKfamilyfont{mystsong}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{stsong}
-\newcommand{\mystsong}{\CJKfamily{mystsong}}
-\setCJKfamilyfont{mystkaiti}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{stkaiti}
-\newcommand{\mystkaiti}{\CJKfamily{mystkaiti}}
-
-% 隶书：按平台依次探测候选字体，全部不可用时回退为模板自带黑体。
-% 候选顺序 Windows(LiSu) -> 通用中文名(隶书) -> 华文隶书(STLiti/华文隶书)
-% -> macOS(Baoli SC，ctex 的 macnew 字体集使用的隶书)。
-% 注：ctex 在部分字体集（如 windows、macnew）下已定义 \lishu，其字体族名为 zhli，
-% 与本模板使用的族名 lishu 不冲突；此处用 \providecommand + \renewcommand 覆盖命令本身，
-% 目的是为其补上 AutoFakeBold（否则 \lishu\bfseries 会被静默忽略）。
-\def\zufe@lishufont{}
-\IfFontExistsTF{LiSu}{\def\zufe@lishufont{LiSu}}{}
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{隶书}{\def\zufe@lishufont{隶书}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{STLiti}{\def\zufe@lishufont{STLiti}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{华文隶书}{\def\zufe@lishufont{华文隶书}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \IfFontExistsTF{Baoli SC}{\def\zufe@lishufont{Baoli SC}}{}
-\fi
-\ifx\zufe@lishufont\@empty
-  \setCJKfamilyfont{lishu}[Path=zufe-quarto-assets/fonts/,Extension=.ttf,AutoFakeBold,AutoFakeSlant]{simhei}
-\else
-  \setCJKfamilyfont{lishu}[AutoFakeBold,AutoFakeSlant]{\zufe@lishufont}
-\fi
-\providecommand{\lishu}{}
-\renewcommand{\lishu}{\CJKfamily{lishu}}
+\newcommand{\zufe@CJKfamily}[2]{%
+  \setCJKfamilyfont{#1}[IgnoreFontspecFile,NFSSFamily=zufe#1,AutoFakeBold,AutoFakeSlant]{#2}%
+  \expandafter\providecommand\csname#1\endcsname{}%
+  \expandafter\renewcommand\csname#1\endcsname{\CJKfamily{#1}}%
+}
+\zufe@CJKfamily{songti}{\zufe@song}
+\zufe@CJKfamily{heiti}{\zufe@hei}
+\zufe@CJKfamily{kaishu}{\zufe@kai}
+\zufe@CJKfamily{fangsong}{\zufe@fang}
+\zufe@CJKfamily{lishu}{\zufe@li}
+\setCJKmainfont[IgnoreFontspecFile,NFSSFamily=zufecjkmain,AutoFakeBold,AutoFakeSlant]{\zufe@song}
+\setCJKsansfont[IgnoreFontspecFile,NFSSFamily=zufecjksans,AutoFakeBold,AutoFakeSlant]{\zufe@hei}
+\setCJKmonofont[IgnoreFontspecFile,NFSSFamily=zufecjkmono,AutoFakeBold,AutoFakeSlant]{\zufe@fang}
+\providecommand{\mystsong}{}\renewcommand{\mystsong}{\songti}
+\providecommand{\mystkaiti}{}\renewcommand{\mystkaiti}{\kaishu}
+\providecommand{\xihei}{}\renewcommand{\xihei}{\heiti}
+\setmainfont[IgnoreFontspecFile,NFSSFamily=zufemain,
+  BoldFont={\zufe@timesbold}, ItalicFont={\zufe@timesitalic},
+  BoldItalicFont={\zufe@timesbolditalic}]{\zufe@times}
+% TeX 原生 LM 定义保留光学字号、斜体、倾斜与小型大写字形。
+\renewcommand{\sfdefault}{lmss}
+\renewcommand{\ttdefault}{lmtt}
+\tracinglostchars=3
 
 \pdfstringdefDisableCommands{%
   \def\textcolor#1#2{#2}%

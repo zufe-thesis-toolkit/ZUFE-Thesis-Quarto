@@ -1,9 +1,0 @@
-{
-  "repository": "sqsssq/ZUFE-Thesis",
-  "tag": "v2.0.2",
-  "commit": "02095c182db4d356538eb7ac5dad36e133b4ce89",
-  "deviations": [
-    "字体机制沿用上游 v1.2.4：继续分发 simhei.ttf、stsong.ttf、stkaiti.ttf，保留原有 CTeX 字体设置和隶书系统探测、缺失时回退内置黑体的逻辑；不采用 v2.0.0 起的字体分发调整及其新字体机制。",
-    "普通 QMD 插图默认使用 htbp，对应上游插图示例的显式选项；单图 fig-pos 设置优先，原生 LaTeX 未指定位置时仍沿用 class 默认规则。"
-  ]
-}

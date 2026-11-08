@@ -1,13 +1,16 @@
 #!/bin/bash
-# Run the same isolated macOS checks locally and on GitHub Actions.
+# Run inside the Quarto image; the runtime is already installed and immutable.
 set -euo pipefail
 
+contracts_only=false
 case "${1:-}" in
     -h|--help)
-        printf '%s\n' 'Usage: bash scripts/check.sh' \
-            'Requires macOS, Quarto 1.10.18, uv 0.12.5, BasicTeX and Homebrew Biber.' \
-            'Installs test packages in temporary TeX directories; keeps reports in .work/checks/.'
+        printf '%s\n' 'Usage: bash scripts/check.sh [--contracts]' \
+            'Runs against the preinstalled Quarto, Python and TeX environment.' \
+            '--contracts checks packaging and failure paths without PDF rendering.' \
+            'Full acceptance uses the image fonts and retains reports in .work/checks/.'
         exit 0 ;;
+    --contracts) [ "$#" -eq 1 ] || exit 2; contracts_only=true ;;
     '') [ "$#" -eq 0 ] || exit 2 ;;
     *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
 esac
@@ -21,8 +24,7 @@ mkdir -p "$artifacts/logs" "$artifacts/environment"
 printf 'step\texit_code\tseconds\n' > "$artifacts/steps.tsv"
 started=$SECONDS
 scratch=
-export UV_PYTHON_PREFERENCE=only-managed UV_PYTHON=3.12.13 PYTHONIOENCODING=utf-8
-export ZUFE_TEX_BUNDLE='BasicTeX + Homebrew Biber + isolated user TEXMF'
+export UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never PYTHONIOENCODING=utf-8
 
 run_step() {
     local name=$1 step_started=$SECONDS status=0
@@ -33,77 +35,40 @@ run_step() {
     return "$status"
 }
 
-record_environment() {
-    local status=0 variable value
-    {
-        sw_vers || status=$?
-        command -v quarto uv xelatex biber tlmgr || status=$?
-        quarto --version || status=$?
-        uv --version || status=$?
-        xelatex --version || status=$?
-        biber --version || status=$?
-        for variable in TEXMFROOT TEXMFHOME TEXMFVAR TEXMFCONFIG; do
-            value=$(kpsewhich -var-value="$variable") || status=$?
-            printf '%s=%s\n' "$variable" "$value"
-        done
-        kpsewhich -engine=xetex -format=fmt xelatex.fmt || status=$?
-    } > "$artifacts/environment/tools.txt" 2>&1 || status=$?
-    tlmgr info --only-installed > "$artifacts/environment/system-packages.txt" 2>&1 || status=$?
-    if [ -f "$TEXMFHOME/tlpkg/texlive.tlpdb" ]; then
-        tlmgr --usermode --usertree "$TEXMFHOME" info --only-installed \
-            > "$artifacts/environment/user-packages.txt" 2>&1 || status=$?
-    fi
-    return "$status"
-}
-
 collect_results() {
-    local failed_status=$1 suite log relative target probe
+    local failed_status=$1 log relative target
     local diagnostic_names=(-name '*.log' -o -name '*.blg')
     if [ "$failed_status" -ne 0 ]; then
         diagnostic_names+=(-o -name 'paper.pdf' -o -name 'paper.tex' -o -name 'index.pdf' -o -name 'index.tex')
     fi
-    for suite in default extra; do
-        if [ -d "$scratch/$suite/artifacts" ]; then
-            cp -R "$scratch/$suite/artifacts" "$artifacts/$suite" || return
-        fi
-        # Preserve fixture logs even if the Python runner fails before its report.
-        if [ -d "$scratch/$suite" ]; then
-            while IFS= read -r -d '' log; do
-                relative=${log#"$scratch/$suite/"}
-                target="$artifacts/diagnostics/$suite/$relative"
-                mkdir -p "$(dirname "$target")" || return
-                cp "$log" "$target" || return
-            done < <(find "$scratch/$suite" -type f \( "${diagnostic_names[@]}" \) -print0)
-        fi
-    done
-    if [ -f "$scratch/default/lifecycle/new thesis/_output/index.pdf" ]; then
-        cp "$scratch/default/lifecycle/new thesis/_output/index.pdf" "$artifacts/starter.pdf" || return
+    if [ -d "$scratch/verify/artifacts" ]; then
+        cp -R "$scratch/verify/artifacts" "$artifacts/verify" || return
     fi
-    for probe in "$scratch/tmp"/zufe-tex-check.*; do
-        [ -d "$probe" ] || continue
-        mkdir -p "$artifacts/diagnostics/install-tex" || return
-        cp -R "$probe" "$artifacts/diagnostics/install-tex/" || return
-    done
+    while IFS= read -r -d '' log; do
+        relative=${log#"$scratch/"}
+        target="$artifacts/diagnostics/$relative"
+        mkdir -p "$(dirname "$target")" || return
+        cp "$log" "$target" || return
+    done < <(find "$scratch" -type f \( "${diagnostic_names[@]}" \) -print0)
+    if [ -f "$scratch/verify/lifecycle/new thesis/_output/index.pdf" ]; then
+        cp "$scratch/verify/lifecycle/new thesis/_output/index.pdf" "$artifacts/starter.pdf" || return
+    fi
 }
 
 finish() {
-    local status=$? inventory_status=0 collection_status=0 cleanup_status=0
+    local status=$? collection_status=0 cleanup_status=0
     trap - EXIT
     set +e
     if [ -n "$scratch" ]; then
-        # Diagnostic errors must not hide the original test failure.
-        record_environment > "$artifacts/environment/inventory.log" 2>&1 || inventory_status=$?
         collect_results "$status" || collection_status=$?
         rm -rf -- "$scratch" || cleanup_status=$?
         if [ "$status" -eq 0 ]; then
-            if [ "$inventory_status" -ne 0 ]; then status=$inventory_status;
-            elif [ "$collection_status" -ne 0 ]; then status=$collection_status;
+            if [ "$collection_status" -ne 0 ]; then status=$collection_status;
             elif [ "$cleanup_status" -ne 0 ]; then status=$cleanup_status; fi
         fi
     fi
     {
         printf 'exit_code=%s\nelapsed_seconds=%s\n' "$status" "$((SECONDS - started))"
-        printf 'inventory_exit_code=%s\n' "$inventory_status"
         printf 'collection_exit_code=%s\ncleanup_exit_code=%s\n' "$collection_status" "$cleanup_status"
     } > "$artifacts/summary.txt"
     if [ "$status" -eq 0 ]; then printf '\nPASS'; else printf '\nFAIL (exit %s)' "$status"; fi
@@ -114,37 +79,22 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-check_tools() {
-    local tool quarto_version uv_version
-    [ "$(uname -s)" = Darwin ] || { printf 'This check requires macOS.\n' >&2; return 1; }
-    for tool in quarto uv brew xelatex biber tlmgr kpsewhich; do
-        command -v "$tool" >/dev/null || { printf 'Missing prerequisite: %s\n' "$tool" >&2; return 1; }
-    done
-    quarto_version=$(quarto --version)
-    [ "$quarto_version" = 1.10.18 ] || { printf 'Quarto 1.10.18 required; found %s.\n' "$quarto_version" >&2; return 1; }
-    uv_version=$(uv --version)
-    case "$uv_version" in
-        'uv 0.12.5'|'uv 0.12.5 '*) ;;
-        *) printf 'uv 0.12.5 required; found %s.\n' "$uv_version" >&2; return 1 ;;
-    esac
-}
-
-run_step prerequisites check_tools
-run_step installer-mocks bash tests/test-install-tex.sh
+# 镜像清单已包含工具版本和依赖摘要，runtime 测试负责核对实物。
+run_step environment cp /opt/zufe/runtime.json "$artifacts/environment/"
 run_step check-mocks bash tests/test-check.sh
-run_step upstream-mocks uv run --no-project --python "$UV_PYTHON" tests/test-check-upstream.py
+run_step runtime python3 tests/test-runtime.py
+run_step font-setup python3 tests/test-font-setup.py
+run_step script-lock uv export --offline --locked --script scripts/verify.py --format requirements.txt \
+    --output-file "$artifacts/environment/verification-requirements.txt"
+run_step verifier-mocks python3 tests/test-verify.py
+if [ "$contracts_only" = true ]; then
+    run_step packaging python3 tests/test-packaging.py
+    printf 'Contract checks complete; PDF rendering requires a separate full run.\n'
+    exit 0
+fi
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
-export TEXMFHOME="$scratch/texmf" TEXMFVAR="$scratch/var" TEXMFCONFIG="$scratch/config"
-mkdir "$TEXMFHOME" "$TEXMFVAR" "$TEXMFCONFIG"
-# Also contain failure probes created by install-tex.sh.
-mkdir "$scratch/tmp"
-export TMPDIR="$scratch/tmp"
-run_step install-tex bash _extensions/zufe-thesis/install-tex.sh
-run_step check-tex bash _extensions/zufe-thesis/install-tex.sh --check
-run_step anonymity uv run --no-project --python "$UV_PYTHON" tests/test-upstream-anonymity.py --require-tex
-run_step abstract-spacing uv run --no-project --python "$UV_PYTHON" tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
-run_step script-lock uv lock --check --script scripts/verify.py
-run_step default uv run --locked --script scripts/verify.py --skip-extra --work-dir "$scratch/default"
-run_step optional-font tlmgr --usermode --usertree "$TEXMFHOME" install fandol
-run_step extra uv run --locked --script scripts/verify.py --skip-matrix --skip-lifecycle --work-dir "$scratch/extra"
+run_step packaging-pdf python3 tests/test-packaging.py --render
+run_step anonymity python3 tests/test-anonymity.py
+run_step abstract-spacing python3 tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
+run_step render python3 scripts/verify.py --work-dir "$scratch/verify"

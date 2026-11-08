@@ -1,0 +1,18 @@
+# Build-time fonts
+
+The local Dockerfile installs nine original Chinese/Times faces in `/fonts`: 60,061,768 bytes
+from the fixed [sources](sources.json), checked by size, SHA-256 and `fc-scan`.
+Unchanged builds reuse the font layer; failed downloads retry up to three times.
+The local image and its exported build caches contain fonts and must not be published.
+Automatic installation is only for personal study of environment setup. For regular writing,
+we strongly recommend the native workflow with manually installed fonts licensed for that environment.
+Neither study use nor download integrity establishes additional usage rights.
+
+## License notice
+
+The historical Times package's [complete EULA](licenses/corefonts.txt) was extracted
+without running the installer and converted from Windows-1252 to UTF-8, preserving
+CRLF. The stored text is 4,904 bytes, SHA-256
+`6ebc0ed237c74c98f10f5257b749b76caf0422481674ad86a64807570ba08355`;
+the original archive hash is in `sources.json`. It does not cover Chinese fonts or
+newer Office Times versions.

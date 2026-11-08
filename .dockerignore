@@ -1,0 +1,26 @@
+# Only build sources enter the context; fonts are downloaded during the build.
+# The complete image from Dockerfile.local contains fonts and must remain local.
+**
+!LICENSE
+!.docker/
+!.docker/Dockerfile
+!.docker/Dockerfile.local
+!.docker/fonts.conf
+!.docker/fonts/
+!.docker/fonts/setup.py
+!.docker/fonts/sources.json
+!.docker/fonts/README.md
+!.docker/fonts/licenses/
+!.docker/fonts/licenses/corefonts.txt
+!scripts/
+!scripts/verify.py
+!scripts/verify.py.lock
+**/__pycache__/
+**/*.pyc
+**/*.[tT][tT][fF]
+**/*.[oO][tT][fF]
+**/*.[tT][tT][cC]
+**/*.iso
+**/*.cab
+**/*.wim
+**/*.esd

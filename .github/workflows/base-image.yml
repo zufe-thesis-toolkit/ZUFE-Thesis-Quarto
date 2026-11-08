@@ -1,0 +1,76 @@
+name: Publish public base image
+
+on:
+  push:
+    tags: ["docker-base-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/seraphinaglacia/zufe-quarto-base
+
+jobs:
+  build:
+    if: github.repository == 'SeraphinaGlacia/ZUFE-Thesis-Quarto'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and check the public base
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          tag="$IMAGE:sha-$GITHUB_SHA-$ARCH"
+          docker build --target base --file .docker/Dockerfile --tag "$tag" .
+          test "$(docker image inspect "$tag" --format '{{.Architecture}}')" = "$ARCH"
+          docker run --rm -i --network none "$tag" python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import pypdf, pypdfium2, yaml
+
+          assert not list(Path('/fonts').iterdir())
+          assert not Path('/opt/zufe/fonts').exists()
+          assert not Path('/opt/zufe/verification/verify.py').exists()
+          faces = set(subprocess.check_output(
+              ['fc-list', '--format=%{postscriptname}\n'], text=True).replace(',', '\n').splitlines())
+          assert not faces.intersection({
+              'SimSun', 'SimHei', 'KaiTi', 'FangSong', 'LiSu', 'TimesNewRomanPSMT',
+              'TimesNewRomanPS-BoldMT', 'TimesNewRomanPS-ItalicMT', 'TimesNewRomanPS-BoldItalicMT',
+          })
+          for tool in ('quarto', 'xelatex', 'biber', 'uv'):
+              subprocess.run([tool, '--version'], check=True, stdout=subprocess.DEVNULL)
+          PY
+      - name: Push only the checked base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-$GITHUB_SHA-$ARCH"
+
+  manifest:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Publish the multi-platform manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:sha-$GITHUB_SHA" \
+            "$IMAGE:sha-$GITHUB_SHA-amd64" "$IMAGE:sha-$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect "$IMAGE:sha-$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

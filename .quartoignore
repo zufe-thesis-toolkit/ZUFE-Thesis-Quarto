@@ -1,7 +1,14 @@
+# Ship the root Git guard; keep all other root hidden files out of new theses.
+# Quarto's negative extglob also exempts prefixes, so reject suffixes explicitly.
+!.*
+.!(gitignore)
+.gitignore?*
+
 # Developer files are not part of a newly initialized thesis.
 docs/
 tests/
 scripts/
+.docker/
 CONTRIBUTING.md
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf

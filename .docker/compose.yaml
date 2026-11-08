@@ -1,0 +1,23 @@
+name: zufe
+
+services:
+  render:
+    image: ${ZUFE_QUARTO_IMAGE:-zufe-quarto:local}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: .docker/Dockerfile.local
+    init: true
+    # Native Linux: set ZUFE_USER="$(id -u):$(id -g)" for the workspace owner.
+    user: ${ZUFE_USER:-vscode}
+    working_dir: /work
+    environment:
+      XDG_CACHE_HOME: /tmp/zufe-cache
+      XDG_CONFIG_HOME: /tmp/zufe-config
+    command: ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]
+    volumes:
+      - type: bind
+        source: ${ZUFE_PROJECT_DIR:-..}
+        target: /work
+        bind:
+          create_host_path: false
