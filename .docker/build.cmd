@@ -72,7 +72,7 @@ exit /b 0
 set "registry=%~1"
 for /f "tokens=1 delims=/" %%H in ("%registry%") do set "probe_host=%%H"
 set "probe_file=%TEMP%\zufe-registry-%RANDOM%-%RANDOM%.txt"
-call curl --disable --silent --show-error --connect-timeout 6 --max-time 6 --output NUL --write-out "%%{http_code}" "https://%probe_host%/v2/" > "%probe_file%" 2>nul
+call curl --disable --silent --show-error --connect-timeout 6 --max-time 6 --output NUL --write-out "%%%%{http_code}" "https://%probe_host%/v2/" > "%probe_file%" 2>nul
 set "probe_exit=%errorlevel%"
 set "probe_status="
 set /p probe_status=<"%probe_file%"
