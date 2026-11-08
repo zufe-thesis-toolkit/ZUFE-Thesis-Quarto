@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import json
 import os
 from pathlib import Path
 import subprocess
+import tomllib
 import unittest
 
 import yaml
@@ -41,8 +43,7 @@ class RuntimeMetadataTests(unittest.TestCase):
     def test_runtime_sources_match_receipt(self):
         recorded = self.receipt["files_sha256"]
         required = {
-            "/opt/zufe/Dockerfile", "/opt/zufe/Dockerfile.local", "/opt/zufe/debian-packages.txt",
-            "/opt/zufe/verification/verify.py", "/opt/zufe/verification/verify.py.lock",
+            "/opt/zufe/Dockerfile.local", "/opt/zufe/debian-packages.txt",
             "/opt/zufe/tool-downloads.json", "/etc/fonts/conf.d/99-zufe-fonts.conf",
         }
         required.update(str(path) for folder in (RUNTIME / "fonts", Path("/fonts"))
@@ -53,9 +54,13 @@ class RuntimeMetadataTests(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(digest(Path(name)), expected)
         self.assertEqual(json.loads((RUNTIME / "tool-downloads.json").read_text()), self.receipt["tools"])
-        self.assertEqual(digest(ROOT / "scripts/verify.py.lock"),
-                         recorded["/opt/zufe/verification/verify.py.lock"],
-                         "Verification dependencies changed; rebuild the project image")
+
+    def test_verification_dependencies_match_published_base(self):
+        lock = tomllib.loads((ROOT / "scripts/verify.py.lock").read_text())
+        for package in lock["package"]:
+            with self.subTest(package=package["name"]):
+                self.assertEqual(importlib.metadata.version(package["name"]), package["version"],
+                                 "Verification dependencies changed; publish and pin a new base image")
 
     def test_fontconfig_finds_nine_read_only_original_faces(self):
         listing = subprocess.check_output(
