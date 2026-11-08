@@ -71,6 +71,8 @@ else
     echo 'Keeping the registry reference for digest validation on this Docker image store.'
 fi
 echo 'Using verified base: zufe-base:local'
+# Keep the build on the current daemon, where the verified base is stored.
+unset BUILDX_BUILDER
 docker build --platform "$platform" --build-arg "BASE_REF=$selected" \
     --file .docker/Dockerfile.local --tag "${ZUFE_QUARTO_IMAGE:-zufe-quarto:local}" .
 if [ "${1:-}" = --render ]; then

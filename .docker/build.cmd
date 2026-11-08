@@ -58,6 +58,8 @@ if defined short_ref (
   echo Keeping the registry reference for digest validation on this Docker image store.
 )
 echo Using verified base: zufe-base:local for %platform%.
+rem Keep the build on the current daemon, where the verified base is stored.
+set "BUILDX_BUILDER="
 call docker build --platform "%platform%" --build-arg "BASE_REF=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
 set "status=%errorlevel%"
 if not "%status%"=="0" goto done

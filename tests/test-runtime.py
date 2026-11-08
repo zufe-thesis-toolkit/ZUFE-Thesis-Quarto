@@ -140,7 +140,8 @@ config_file = Path(os.environ['ZUFE_MOCK_CONFIG'])
 config = json.loads(config_file.read_text(encoding='utf-8'))
 cached = config.setdefault('cached', {})
 with Path(os.environ['ZUFE_MOCK_LOG']).open('a', encoding='utf-8') as log:
-    log.write(json.dumps({'tool': tool, 'args': args, 'image': os.getenv('ZUFE_QUARTO_IMAGE')}) + '\n')
+    log.write(json.dumps({'tool': tool, 'args': args, 'image': os.getenv('ZUFE_QUARTO_IMAGE'),
+                          'builder': os.getenv('BUILDX_BUILDER'), 'context': os.getenv('DOCKER_CONTEXT')}) + '\n')
 if tool == 'curl':
     status = config.get('probes', {}).get(args[-1].split('/')[2], 503)
     if status < 0:
@@ -165,6 +166,8 @@ elif args[0] == 'tag':
 elif args[:2] == ['image', 'rm']:
     del cached[args[-1]]
 elif args[0] == 'build':
+    if os.getenv('BUILDX_BUILDER'):
+        sys.exit(91)
     sys.exit(config.get('build_exit', 0))
 elif args[0] != 'compose':
     sys.exit(99)
@@ -256,6 +259,17 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(self.commands("curl"), [])
         self.assertEqual(self.commands("pull"), [])
         self.assert_selected(None)
+
+    def test_external_builder_does_not_override_the_current_daemon(self):
+        result = self.run_bootstrap({"cached": {self.local_base: "linux/arm64"}},
+                                    environment={"BUILDX_BUILDER": "unavailable-external-builder",
+                                                 "DOCKER_CONTEXT": "desktop-linux"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_selected(None)
+        build = next(call for call in self.calls if call["args"][0] == "build")
+        self.assertIsNone(build["builder"])
+        self.assertEqual(build["context"], "desktop-linux")
+        self.assertNotIn("--builder", build["args"])
 
     def test_stale_or_wrong_platform_alias_is_replaced(self):
         for platform, reference in [("linux/arm64", "zufe-base:local@sha256:" + "0" * 64),
