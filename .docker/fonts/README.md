@@ -4,7 +4,7 @@ The local Dockerfile installs nine original Chinese/Times faces in `/fonts`: 60,
 from the fixed [sources](sources.json), checked by size, SHA-256 and `fc-scan`.
 Unchanged builds reuse the font layer; failed downloads retry up to three times.
 The local image and its exported build caches contain fonts and must not be published.
-Download integrity does not establish additional [usage rights](../../docs/dependency.md#二字体与许可).
+Download integrity does not establish additional usage rights.
 
 ## License notice
 
