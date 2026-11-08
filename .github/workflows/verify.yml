@@ -8,7 +8,7 @@ on:
       base_registry:
         description: Base image registry to verify
         type: choice
-        options: [ghcr.io, ghcr.nju.edu.cn]
+        options: [ghcr.io, ghcr.nju.edu.cn, m.daocloud.io/ghcr.io]
         default: ghcr.io
       full:
         description: Include the complete PDF render suite
