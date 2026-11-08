@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Build a local-only development image; it contains separately licensed fonts.
 # Cache tool downloads independently of project code changes.
 # Debian trixie-slim, pinned by digest.
