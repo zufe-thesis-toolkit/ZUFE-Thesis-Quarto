@@ -19,6 +19,8 @@ set "base_image="
 for /f "usebackq tokens=1,* delims==" %%A in (".docker\Dockerfile.local") do if "%%A"=="ARG BASE_IMAGE" set "base_image=%%B"
 if not defined base_image goto unpinned
 if "%base_image:@sha256:=%"=="%base_image%" goto unpinned
+set "digest=%base_image:*@=%"
+set "local_base=zufe-base:local@%digest%"
 set "image=%ZUFE_QUARTO_IMAGE%"
 if not defined image set "image=zufe-quarto:local"
 set "selected="
@@ -29,6 +31,8 @@ if defined ZUFE_BASE_REGISTRY (
   for /f "usebackq eol=# delims=" %%R in (".docker\registries.txt") do if not defined selected if not defined registry_error call :cached "%%R"
 )
 if defined registry_error goto done
+if defined selected goto build
+for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%local_base%" 2^>nul') do if "%%P"=="%platform%" set "selected=%local_base%"
 if defined selected goto build
 where curl >nul 2>&1
 if errorlevel 1 echo curl is required for registry connection probes. >&2
@@ -42,8 +46,19 @@ if defined selected goto build
 echo No configured registry could supply the pinned base image. >&2
 goto done
 :build
-echo Using base image from %selected% for %platform%.
-call docker build --platform "%platform%" --build-arg "BASE_REGISTRY=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
+call docker tag "%selected%" zufe-base:local
+if errorlevel 1 goto done
+set "short_ref="
+for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%local_base%" 2^>nul') do if "%%P"=="%platform%" set "short_ref=1"
+if defined short_ref (
+  if not "%selected%"=="%local_base%" call docker image rm "%selected%"
+  if errorlevel 1 goto done
+  set "selected=%local_base%"
+) else (
+  echo Keeping the registry reference for digest validation on this Docker image store.
+)
+echo Using verified base: zufe-base:local for %platform%.
+call docker build --platform "%platform%" --build-arg "BASE_REF=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
 set "status=%errorlevel%"
 if not "%status%"=="0" goto done
 if not defined render goto done
@@ -66,7 +81,7 @@ echo Unsupported registry: %~1 >&2
 set "registry_error=1"
 exit /b 0
 :cache_query
-for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%~1/%base_image%" 2^>nul') do if "%%P"=="%platform%" set "selected=%~1"
+for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%~1/%base_image%" 2^>nul') do if "%%P"=="%platform%" set "selected=%~1/%base_image%"
 exit /b 0
 :pull
 set "registry=%~1"
@@ -86,5 +101,5 @@ exit /b 0
 :download
 echo Pulling the pinned base image from %registry%.
 call docker pull --platform "%platform%" "%registry%/%base_image%"
-if "%errorlevel%"=="0" set "selected=%registry%"
+if "%errorlevel%"=="0" set "selected=%registry%/%base_image%"
 exit /b 0

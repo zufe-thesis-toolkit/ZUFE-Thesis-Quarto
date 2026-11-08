@@ -136,7 +136,9 @@ import json, os, sys
 from pathlib import Path
 
 tool, *args = sys.argv[1:]
-config = json.loads(Path(os.environ['ZUFE_MOCK_CONFIG']).read_text(encoding='utf-8'))
+config_file = Path(os.environ['ZUFE_MOCK_CONFIG'])
+config = json.loads(config_file.read_text(encoding='utf-8'))
+cached = config.setdefault('cached', {})
 with Path(os.environ['ZUFE_MOCK_LOG']).open('a', encoding='utf-8') as log:
     log.write(json.dumps({'tool': tool, 'args': args, 'image': os.getenv('ZUFE_QUARTO_IMAGE')}) + '\n')
 if tool == 'curl':
@@ -147,15 +149,26 @@ if tool == 'curl':
 elif args[0] == 'version':
     print('linux/arm64')
 elif args[:2] == ['image', 'inspect']:
-    if args[-1] not in config.get('cached', {}):
+    if args[-1] not in cached:
         sys.exit(1)
-    print(config['cached'][args[-1]])
+    print(cached[args[-1]])
 elif args[0] == 'pull':
-    sys.exit(int(args[-1] in config.get('pull_fail', [])))
+    if args[-1] in config.get('pull_fail', []):
+        sys.exit(1)
+    cached[args[-1]] = args[args.index('--platform') + 1]
+elif args[0] == 'tag':
+    if config.get('tag_exit'):
+        sys.exit(config['tag_exit'])
+    cached[args[2]] = cached[args[1]]
+    if not config.get('classic_store'):
+        cached[args[2] + '@' + args[1].split('@')[-1]] = cached[args[1]]
+elif args[:2] == ['image', 'rm']:
+    del cached[args[-1]]
 elif args[0] == 'build':
     sys.exit(config.get('build_exit', 0))
 elif args[0] != 'compose':
     sys.exit(99)
+config_file.write_text(json.dumps(config), encoding='utf-8')
 '''
 
     def setUp(self):
@@ -168,6 +181,7 @@ elif args[0] != 'compose':
         self.base = next(line.removeprefix("ARG BASE_IMAGE=")
                          for line in (docker_files / "Dockerfile.local").read_text().splitlines()
                          if line.startswith("ARG BASE_IMAGE="))
+        self.local_base = "zufe-base:local@" + self.base.split("@")[-1]
         self.bin = self.workspace / "bin"
         self.bin.mkdir()
         (self.bin / "driver.py").write_text(self.DRIVER, encoding="utf-8")
@@ -212,14 +226,20 @@ elif args[0] != 'compose':
                 if call["tool"] == ("curl" if command == "curl" else "docker")
                 and (command == "curl" or call["args"][0] == command)]
 
-    def assert_selected(self, registry, image="zufe-quarto:local"):
+    def assert_selected(self, registry, image="zufe-quarto:local", *, keep_reference=False):
         builds = self.commands("build")
         self.assertEqual(len(builds), 1)
         args = builds[0]
-        self.assertEqual(args[args.index("--build-arg") + 1], f"BASE_REGISTRY={registry}")
+        expected_base = f"{registry}/{self.base}" if keep_reference else self.local_base
+        self.assertEqual(args[args.index("--build-arg") + 1], f"BASE_REF={expected_base}")
         self.assertEqual(args[args.index("--tag") + 1], image)
         self.assertEqual(args[args.index("--file") + 1], ".docker/Dockerfile.local")
         self.assertEqual(args[args.index("--platform") + 1], "linux/arm64")
+        selected = f"{registry}/{self.base}" if registry else self.local_base
+        self.assertEqual(self.commands("tag"), [["tag", selected, "zufe-base:local"]])
+        removed = [args for args in self.commands("image") if args[1] == "rm"]
+        self.assertEqual(removed, [["image", "rm", f"{registry}/{self.base}"]]
+                         if registry and not keep_reference else [])
 
     def test_cached_digest_skips_probes_and_pulls(self):
         registry = self.REGISTRIES[1]
@@ -228,6 +248,34 @@ elif args[0] != 'compose':
         self.assertEqual(self.commands("curl"), [])
         self.assertEqual(self.commands("pull"), [])
         self.assert_selected(registry)
+
+    def test_verified_local_digest_retags_alias_without_downloads(self):
+        result = self.run_bootstrap({"cached": {self.local_base: "linux/arm64",
+                                               "zufe-base:local": "linux/amd64"}})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.commands("curl"), [])
+        self.assertEqual(self.commands("pull"), [])
+        self.assert_selected(None)
+
+    def test_stale_or_wrong_platform_alias_is_replaced(self):
+        for platform, reference in [("linux/arm64", "zufe-base:local@sha256:" + "0" * 64),
+                                    ("linux/amd64", self.local_base)]:
+            with self.subTest(platform=platform):
+                result = self.run_bootstrap({"cached": {reference: platform}, "probes": {"ghcr.io": 200}})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(len(self.commands("pull")), 1)
+                self.assert_selected("ghcr.io")
+
+    def test_classic_store_retains_the_reference_needed_to_prove_its_digest(self):
+        result = self.run_bootstrap({"classic_store": True, "probes": {"ghcr.io": 200}})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_selected("ghcr.io", keep_reference=True)
+
+    def test_failed_retag_keeps_the_download_and_never_builds(self):
+        result = self.run_bootstrap({"probes": {"ghcr.io": 200}, "tag_exit": 1})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.commands("build"), [])
+        self.assertFalse(any(args[1] == "rm" for args in self.commands("image")))
 
     def test_wrong_architecture_cache_still_pulls_the_requested_platform(self):
         reference = f"ghcr.io/{self.base}"
@@ -283,7 +331,9 @@ elif args[0] != 'compose':
                                     environment={"ZUFE_BASE_REGISTRY": "ghcr.nju.edu.cn",
                                                  "ZUFE_QUARTO_IMAGE": "zufe-custom:preview"})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual([args[-1] for args in self.commands("image")], [f"ghcr.nju.edu.cn/{self.base}"])
+        remote_inspects = [args[-1] for args in self.commands("image")
+                           if args[1] == "inspect" and args[-1] != self.local_base]
+        self.assertEqual(remote_inspects, [f"ghcr.nju.edu.cn/{self.base}"])
         self.assertEqual([args[-1] for args in self.commands("curl")], ["https://ghcr.nju.edu.cn/v2/"])
         self.assert_selected("ghcr.nju.edu.cn", "zufe-custom:preview")
         self.assertEqual(self.commands("compose"), [["compose", "-f", ".docker/compose.yaml", "run", "--rm", "render"]])
