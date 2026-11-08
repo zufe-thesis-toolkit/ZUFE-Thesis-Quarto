@@ -69,14 +69,17 @@ COPY --from=tools /opt/zufe/tool-downloads.json /opt/zufe/tool-downloads.json
 ENV PATH=/opt/zufe/venv/bin:/opt/quarto/bin:$PATH \
     UV_PYTHON_DOWNLOADS=never UV_SYSTEM_CERTS=true \
     UV_CACHE_DIR=/tmp/zufe-uv-cache XDG_CACHE_HOME=/tmp/zufe-cache
-COPY scripts/verify.py scripts/verify.py.lock /opt/zufe/verification/
-RUN --mount=type=cache,id=zufe-verification-uv-${TARGETARCH},target=/tmp/zufe-build-uv-cache,sharing=locked \
+RUN --mount=type=bind,source=scripts,target=/opt/zufe/verification,readonly \
+    --mount=type=cache,id=zufe-verification-uv-${TARGETARCH},target=/tmp/zufe-build-uv-cache,sharing=locked \
     UV_CACHE_DIR=/tmp/zufe-build-uv-cache uv export --offline --script /opt/zufe/verification/verify.py --locked --format requirements.txt -o /tmp/verify-requirements.txt \
     && uv venv --python /usr/bin/python3 /opt/zufe/venv \
     && UV_CACHE_DIR=/tmp/zufe-build-uv-cache uv pip install --link-mode=copy --python /opt/zufe/venv/bin/python --require-hashes -r /tmp/verify-requirements.txt \
     && rm /tmp/verify-requirements.txt \
     && rm -rf /tmp/zufe-uv-cache
 COPY LICENSE /opt/zufe/LICENSE
+LABEL org.opencontainers.image.source="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto" \
+      org.opencontainers.image.title="ZUFE Quarto base" \
+      org.opencontainers.image.description="Quarto and TeX tools; project-specific fonts are installed locally."
 USER vscode
 WORKDIR /work
 CMD ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]
@@ -84,6 +87,7 @@ CMD ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]
 # 字体阶段留在本机构建，字体来源变化不再重装验证依赖。
 FROM base AS runtime
 USER root
+COPY scripts/verify.py scripts/verify.py.lock /opt/zufe/verification/
 COPY .docker/fonts.conf /etc/fonts/conf.d/99-zufe-fonts.conf
 COPY .docker/fonts/sources.json /opt/zufe/fonts/sources.json
 RUN --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/zufe-font-setup.py,readonly \
