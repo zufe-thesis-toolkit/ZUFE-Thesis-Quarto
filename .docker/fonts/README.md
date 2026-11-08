@@ -1,9 +1,9 @@
 # Build-time fonts
 
-Docker installs nine original Chinese/Times faces in `/fonts`: 60,061,768 bytes
+The local Dockerfile installs nine original Chinese/Times faces in `/fonts`: 60,061,768 bytes
 from the fixed [sources](sources.json), checked by size, SHA-256 and `fc-scan`.
 Unchanged builds reuse the font layer; failed downloads retry up to three times.
-The image and exported build caches contain fonts and must not be published.
+The local image and its exported build caches contain fonts and must not be published.
 Download integrity does not establish additional [usage rights](../../docs/dependency.md#二字体与许可).
 
 ## License notice

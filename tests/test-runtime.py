@@ -41,7 +41,7 @@ class RuntimeMetadataTests(unittest.TestCase):
     def test_runtime_sources_match_receipt(self):
         recorded = self.receipt["files_sha256"]
         required = {
-            "/opt/zufe/Dockerfile", "/opt/zufe/debian-packages.txt",
+            "/opt/zufe/Dockerfile", "/opt/zufe/Dockerfile.local", "/opt/zufe/debian-packages.txt",
             "/opt/zufe/verification/verify.py", "/opt/zufe/verification/verify.py.lock",
             "/opt/zufe/tool-downloads.json", "/etc/fonts/conf.d/99-zufe-fonts.conf",
         }
@@ -98,7 +98,7 @@ class ComposeBoundaryTests(unittest.TestCase):
         render = self.services["render"]
         self.assertEqual(render["pull_policy"], "never")
         context = ROOT / ".docker" / render["build"]["context"]
-        self.assertEqual((context / render["build"]["dockerfile"]).resolve(), ROOT / ".docker/Dockerfile")
+        self.assertEqual((context / render["build"]["dockerfile"]).resolve(), ROOT / ".docker/Dockerfile.local")
         self.assertNotIn(render["user"], ("root", "0", 0))
         self.assertEqual(render["command"][:2], ["quarto", "render"])
         self.assertEqual(render["working_dir"], "/work")
@@ -114,7 +114,7 @@ class ComposeBoundaryTests(unittest.TestCase):
         command = editor["initializeCommand"]
         self.assertEqual(command[:2], ["docker", "build"])
         self.assertEqual(command[command.index("--tag") + 1], editor["image"])
-        self.assertEqual(command[command.index("--file") + 1], "${localWorkspaceFolder}/.docker/Dockerfile")
+        self.assertEqual(command[command.index("--file") + 1], "${localWorkspaceFolder}/.docker/Dockerfile.local")
         self.assertEqual(command[-1], "${localWorkspaceFolder}")
         self.assertFalse(editor.get("mounts"), "Image fonts must not be hidden by a volume")
         self.assertEqual(editor["workspaceMount"], "source=${localWorkspaceFolder},target=/work,type=bind")

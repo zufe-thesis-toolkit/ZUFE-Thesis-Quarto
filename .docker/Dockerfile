@@ -1,5 +1,4 @@
-# Build a local-only development image; it contains separately licensed fonts.
-# Cache tool downloads independently of project code changes.
+# Publishable base: tools and open TeX fonts, without the nine specified project fonts.
 # Debian trixie-slim, pinned by digest.
 FROM debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS tools
 ARG DEBIAN_SNAPSHOT=20261101T000000Z
@@ -83,41 +82,3 @@ LABEL org.opencontainers.image.source="https://github.com/SeraphinaGlacia/ZUFE-T
 USER vscode
 WORKDIR /work
 CMD ["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"]
-
-# 字体阶段留在本机构建，字体来源变化不再重装验证依赖。
-FROM base AS runtime
-USER root
-COPY scripts/verify.py scripts/verify.py.lock /opt/zufe/verification/
-COPY .docker/fonts.conf /etc/fonts/conf.d/99-zufe-fonts.conf
-COPY .docker/fonts/sources.json /opt/zufe/fonts/sources.json
-RUN --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/zufe-font-setup.py,readonly \
-    python3 /tmp/zufe-font-setup.py --sources /opt/zufe/fonts/sources.json --destination /fonts \
-    && chmod 0555 /fonts \
-    && fc-cache -f /fonts
-COPY .docker/fonts/README.md /opt/zufe/fonts/README.md
-COPY .docker/fonts/licenses/corefonts.txt /opt/zufe/fonts/licenses/corefonts.txt
-COPY .docker/Dockerfile /opt/zufe/Dockerfile
-RUN python3 - <<'PYBUILD'
-import hashlib
-import json
-import pathlib
-import subprocess
-
-Path = pathlib.Path
-root = Path('/opt/zufe')
-paths = [root / name for name in ('Dockerfile', 'debian-packages.txt', 'tool-downloads.json',
-                                  'verification/verify.py', 'verification/verify.py.lock')]
-paths.append(Path('/etc/fonts/conf.d/99-zufe-fonts.conf'))
-paths.extend(path for folder in (root / 'fonts', Path('/fonts'))
-             for path in folder.rglob('*') if path.is_file() and '__pycache__' not in path.parts)
-receipt = {
-    'schema_version': 1,
-    'files_sha256': {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
-                     for path in sorted(paths)},
-    'tools': json.loads((root / 'tool-downloads.json').read_text()),
-    'versions': {tool: subprocess.check_output([tool, '--version'], text=True).strip()
-                 for tool in ('quarto', 'uv', 'python3', 'xelatex', 'biber')},
-}
-(root / 'runtime.json').write_text(json.dumps(receipt, sort_keys=True, indent=2) + '\n')
-PYBUILD
-USER vscode

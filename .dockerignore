@@ -1,9 +1,10 @@
 # Only build sources enter the context; fonts are downloaded during the build.
-# The resulting image contains fonts and must remain local.
+# The complete image from Dockerfile.local contains fonts and must remain local.
 **
 !LICENSE
 !.docker/
 !.docker/Dockerfile
+!.docker/Dockerfile.local
 !.docker/fonts.conf
 !.docker/fonts/
 !.docker/fonts/setup.py

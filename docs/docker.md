@@ -1,9 +1,9 @@
 # Docker 使用
 
-构建一个本地镜像 `zufe-quarto:local` 包含 Quarto、TeX、宏包、检查工具与指定字体，无需字体卷或宿主机字体。首次构建需要联网，未变化的构建层会复用。
+Docker 自动拉取固定摘要的公共基础镜像（Quarto、TeX、宏包与检查依赖），再在本机下载并安装指定字体，得到 `zufe-quarto:local`，无需字体卷或宿主机字体。首次需要联网，之后复用已有镜像层。
 
 > [!CAUTION]
-> **镜像、镜像归档及导出的构建缓存含字体，仅供本地使用，不得发布或分享。** 来源与许可见[依赖说明](dependency.md#二字体与许可)。
+> **本地镜像 `zufe-quarto:local`、其归档及导出的构建缓存含字体，不得发布或分享。** 公共基础镜像不含这些指定字体。来源与许可见[依赖说明](dependency.md#二字体与许可)。
 
 ## 一、VS Code 预览
 
@@ -36,3 +36,9 @@ docker run --rm --init --network none \
 ```
 
 开发检查见 [CONTRIBUTING](../CONTRIBUTING.md)。
+
+## 四、基础镜像入口
+
+默认从 GHCR 拉取，无需登录。`.docker/Dockerfile` 用于发布公共基础镜像。日常由 Dev Container 或 Compose 自动构建 `.docker/Dockerfile.local`，补装字体后启动容器。
+
+备用入口为南大 `ghcr.nju.edu.cn`。需要切换时，将 `.docker/Dockerfile.local` 顶部的 `BASE_REGISTRY=ghcr.io` 改为 `BASE_REGISTRY=ghcr.nju.edu.cn`，再重新生成容器或执行上述 Compose 命令；镜像摘要保持不变。

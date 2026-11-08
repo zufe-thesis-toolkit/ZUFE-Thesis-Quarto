@@ -6,7 +6,7 @@ services:
     pull_policy: never
     build:
       context: ..
-      dockerfile: .docker/Dockerfile
+      dockerfile: .docker/Dockerfile.local
     init: true
     # Native Linux: set ZUFE_USER="$(id -u):$(id -g)" for the workspace owner.
     user: ${ZUFE_USER:-vscode}
