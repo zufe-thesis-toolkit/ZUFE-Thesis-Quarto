@@ -6,7 +6,7 @@ ARG DEBIAN_SNAPSHOT=20261101T000000Z
 RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/%s/ trixie main\n' "$DEBIAN_SNAPSHOT" > /etc/apt/sources.list \
     && rm /etc/apt/sources.list.d/debian.sources \
     && apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && apt-get install -y --no-install-recommends ca-certificates aria2 \
     && rm -rf /var/lib/apt/lists/*
 ARG TARGETARCH
 ARG QUARTO_VERSION=1.10.18
@@ -16,11 +16,13 @@ RUN case "$TARGETARCH" in \
       arm64) quarto_sha=f6a07df68e25330b5df34f65d3df66bca605acce3b830c593a58e91884d4cf6c; uv_arch=aarch64; uv_sha=9bf43b4d1a07665bf64d4c4e710930b382321a785e0eb10aac07f46471f86a31 ;; \
       *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && curl -fL --retry 3 -o /tmp/quarto.tar.gz "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-${TARGETARCH}.tar.gz" \
+    && set -- --no-conf=true -x4 -s4 -k5M --max-tries=4 --retry-wait=2 \
+       --console-log-level=warn --summary-interval=0 --dir=/tmp \
+    && aria2c "$@" --out=quarto.tar.gz "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-${TARGETARCH}.tar.gz" \
     && echo "$quarto_sha  /tmp/quarto.tar.gz" | sha256sum -c - \
     && mkdir -p /opt/quarto /opt/zufe \
     && tar -xzf /tmp/quarto.tar.gz -C /opt/quarto --strip-components=1 \
-    && curl -fL --retry 3 -o /tmp/uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${uv_arch}-unknown-linux-gnu.tar.gz" \
+    && aria2c "$@" --out=uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${uv_arch}-unknown-linux-gnu.tar.gz" \
     && echo "$uv_sha  /tmp/uv.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/uv.tar.gz -C /usr/local/bin --strip-components=1 \
     && printf '{"schema_version":1,"architecture":"%s","quarto":{"version":"%s","sha256":"%s"},"uv":{"version":"%s","sha256":"%s"}}\n' \

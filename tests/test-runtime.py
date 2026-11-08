@@ -83,6 +83,8 @@ class RuntimeMetadataTests(unittest.TestCase):
                          "Downloaded packages must stay outside the runtime image")
         self.assertFalse(list(Path("/var/lib/apt/lists").glob("*_Packages*")),
                          "APT indexes must stay outside the runtime image")
+        self.assertFalse(Path("/usr/bin/aria2c").exists(),
+                         "The build-only downloader must stay outside the runtime image")
 
 
 class ComposeBoundaryTests(unittest.TestCase):
