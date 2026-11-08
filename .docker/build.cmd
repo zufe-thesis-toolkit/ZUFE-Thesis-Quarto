@@ -1,0 +1,90 @@
+:; exec sh "$(dirname "$0")/build.sh" "$@"
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+set "render="
+if "%~1"=="--render" set "render=1"
+if "%~1"=="--editor" set "ZUFE_QUARTO_IMAGE=zufe-quarto:local"
+if not "%~1"=="" if not "%~1"=="--render" if not "%~1"=="--editor" goto usage
+if not "%~2"=="" goto usage
+pushd "%~dp0.." || exit /b 1
+set "status=1"
+set "platform=%DOCKER_DEFAULT_PLATFORM%"
+if not defined platform for /f "delims=" %%P in ('docker version --format "{{.Server.Os}}/{{.Server.Arch}}"') do set "platform=%%P"
+if "%platform%"=="linux/amd64" goto platform_ready
+if "%platform%"=="linux/arm64" goto platform_ready
+echo Unsupported Docker platform: %platform% >&2
+goto done
+:platform_ready
+set "base_image="
+for /f "usebackq tokens=1,* delims==" %%A in (".docker\Dockerfile.local") do if "%%A"=="ARG BASE_IMAGE" set "base_image=%%B"
+if not defined base_image goto unpinned
+if "%base_image:@sha256:=%"=="%base_image%" goto unpinned
+set "image=%ZUFE_QUARTO_IMAGE%"
+if not defined image set "image=zufe-quarto:local"
+set "selected="
+set "registry_error="
+if defined ZUFE_BASE_REGISTRY (
+  call :cached "%ZUFE_BASE_REGISTRY%"
+) else (
+  for /f "usebackq eol=# delims=" %%R in (".docker\registries.txt") do if not defined selected if not defined registry_error call :cached "%%R"
+)
+if defined registry_error goto done
+if defined selected goto build
+where curl >nul 2>&1
+if errorlevel 1 echo curl is required for registry connection probes. >&2
+if errorlevel 1 goto done
+if defined ZUFE_BASE_REGISTRY (
+  call :pull "%ZUFE_BASE_REGISTRY%"
+) else (
+  for /f "usebackq eol=# delims=" %%R in (".docker\registries.txt") do if not defined selected call :pull "%%R"
+)
+if defined selected goto build
+echo No configured registry could supply the pinned base image. >&2
+goto done
+:build
+echo Using base image from %selected% for %platform%.
+call docker build --platform "%platform%" --build-arg "BASE_REGISTRY=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
+set "status=%errorlevel%"
+if not "%status%"=="0" goto done
+if not defined render goto done
+call docker compose -f .docker/compose.yaml run --rm render
+set "status=%errorlevel%"
+:done
+popd
+exit /b %status%
+:usage
+echo Usage: .docker\build.cmd [--render] >&2
+exit /b 2
+:unpinned
+echo Dockerfile.local must pin BASE_IMAGE by digest. >&2
+goto done
+:cached
+if "%~1"=="ghcr.io" goto cache_query
+if "%~1"=="ghcr.nju.edu.cn" goto cache_query
+if "%~1"=="m.daocloud.io/ghcr.io" goto cache_query
+echo Unsupported registry: %~1 >&2
+set "registry_error=1"
+exit /b 0
+:cache_query
+for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%~1/%base_image%" 2^>nul') do if "%%P"=="%platform%" set "selected=%~1"
+exit /b 0
+:pull
+set "registry=%~1"
+for /f "tokens=1 delims=/" %%H in ("%registry%") do set "probe_host=%%H"
+set "probe_file=%TEMP%\zufe-registry-%RANDOM%-%RANDOM%.txt"
+call curl --disable --silent --show-error --connect-timeout 6 --max-time 6 --output NUL --write-out "%%{http_code}" "https://%probe_host%/v2/" > "%probe_file%" 2>nul
+set "probe_exit=%errorlevel%"
+set "probe_status="
+set /p probe_status=<"%probe_file%"
+del /q "%probe_file%" >nul 2>&1
+if not "%probe_exit%"=="0" goto probe_failed
+if "%probe_status%"=="200" goto download
+if "%probe_status%"=="401" goto download
+:probe_failed
+echo Registry probe failed: %registry% ^(curl %probe_exit%, HTTP %probe_status%^). >&2
+exit /b 0
+:download
+echo Pulling the pinned base image from %registry%.
+call docker pull --platform "%platform%" "%registry%/%base_image%"
+if "%errorlevel%"=="0" set "selected=%registry%"
+exit /b 0

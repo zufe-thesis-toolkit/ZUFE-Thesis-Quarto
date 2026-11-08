@@ -1,6 +1,7 @@
 # Local-only image: install the specified fonts over the published base.
 ARG BASE_REGISTRY=ghcr.io
-FROM ${BASE_REGISTRY}/seraphinaglacia/zufe-quarto-base@sha256:83403ecf40921be410e541fe9f0d2ed995977306e86e26a6b75dfaa0dead6344 AS runtime
+ARG BASE_IMAGE=seraphinaglacia/zufe-quarto-base@sha256:83403ecf40921be410e541fe9f0d2ed995977306e86e26a6b75dfaa0dead6344
+FROM ${BASE_REGISTRY}/${BASE_IMAGE} AS runtime
 USER root
 COPY .docker/fonts.conf /etc/fonts/conf.d/99-zufe-fonts.conf
 COPY .docker/fonts/sources.json /opt/zufe/fonts/sources.json

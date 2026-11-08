@@ -6,11 +6,13 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path
+import shlex
+import shutil
 import subprocess
+import sys
+import tempfile
 import tomllib
 import unittest
-
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = Path("/opt/zufe")
@@ -95,6 +97,8 @@ class RuntimeMetadataTests(unittest.TestCase):
 class ComposeBoundaryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        import yaml
+
         cls.configuration = yaml.safe_load((ROOT / ".docker/compose.yaml").read_text())
         cls.services = cls.configuration["services"]
 
@@ -116,16 +120,183 @@ class ComposeBoundaryTests(unittest.TestCase):
 
     def test_editor_builds_local_image_and_uses_its_installed_fonts(self):
         editor = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text())
-        command = editor["initializeCommand"]
-        self.assertEqual(command[:2], ["docker", "build"])
-        self.assertEqual(command[command.index("--tag") + 1], editor["image"])
-        self.assertEqual(command[command.index("--file") + 1], "${localWorkspaceFolder}/.docker/Dockerfile.local")
-        self.assertEqual(command[-1], "${localWorkspaceFolder}")
+        self.assertEqual(editor["initializeCommand"], '"${localWorkspaceFolder}/.docker/build.cmd" --editor')
+        self.assertEqual(editor["image"], "zufe-quarto:local")
         self.assertFalse(editor.get("mounts"), "Image fonts must not be hidden by a volume")
         self.assertEqual(editor["workspaceMount"], "source=${localWorkspaceFolder},target=/work,type=bind")
         self.assertEqual(editor["workspaceFolder"], "/work")
         self.assertNotIn(editor["remoteUser"], ("root", "0", 0))
         self.assertIn("quarto.quarto", editor["customizations"]["vscode"]["extensions"])
+
+
+class RegistryBootstrapTests(unittest.TestCase):
+    REGISTRIES = ("ghcr.io", "ghcr.nju.edu.cn", "m.daocloud.io/ghcr.io")
+    DRIVER = r'''
+import json, os, sys
+from pathlib import Path
+
+tool, *args = sys.argv[1:]
+config = json.loads(Path(os.environ['ZUFE_MOCK_CONFIG']).read_text(encoding='utf-8'))
+with Path(os.environ['ZUFE_MOCK_LOG']).open('a', encoding='utf-8') as log:
+    log.write(json.dumps({'tool': tool, 'args': args, 'image': os.getenv('ZUFE_QUARTO_IMAGE')}) + '\n')
+if tool == 'curl':
+    status = config.get('probes', {}).get(args[-1].split('/')[2], 503)
+    if status < 0:
+        sys.exit(-status)
+    print(status, end='')
+elif args[0] == 'version':
+    print('linux/arm64')
+elif args[:2] == ['image', 'inspect']:
+    if args[-1] not in config.get('cached', {}):
+        sys.exit(1)
+    print(config['cached'][args[-1]])
+elif args[0] == 'pull':
+    sys.exit(int(args[-1] in config.get('pull_fail', [])))
+elif args[0] == 'build':
+    sys.exit(config.get('build_exit', 0))
+elif args[0] != 'compose':
+    sys.exit(99)
+'''
+
+    def setUp(self):
+        self.workspace = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="zufe registry 空格 ")))
+        docker_files = self.workspace / ".docker"
+        docker_files.mkdir()
+        for name in ("build.cmd", "build.sh", "Dockerfile.local"):
+            shutil.copy2(ROOT / ".docker" / name, docker_files / name)
+        (docker_files / "registries.txt").write_text("\n".join(self.REGISTRIES) + "\n", encoding="utf-8")
+        self.entry = docker_files / "build.cmd"
+        self.entry.chmod(0o755)
+        self.base = next(line.removeprefix("ARG BASE_IMAGE=")
+                         for line in (docker_files / "Dockerfile.local").read_text().splitlines()
+                         if line.startswith("ARG BASE_IMAGE="))
+        self.bin = self.workspace / "bin"
+        self.bin.mkdir()
+        (self.bin / "driver.py").write_text(self.DRIVER, encoding="utf-8")
+        for tool in ("docker", "curl"):
+            if os.name == "nt":
+                shim = self.bin / f"{tool}.cmd"
+                shim.write_text(f'@echo off\n@"%ZUFE_MOCK_PYTHON%" "%~dp0driver.py" {tool} %*\n'
+                                '@exit /b %errorlevel%\n', encoding="ascii")
+            else:
+                shim = self.bin / tool
+                shim.write_text(f'#!/bin/sh\nexec "$ZUFE_MOCK_PYTHON" "$(dirname "$0")/driver.py" {tool} "$@"\n',
+                                encoding="utf-8")
+                shim.chmod(0o755)
+
+    def run_bootstrap(self, config, *, arguments=(), environment=None):
+        config_file, log_file = self.workspace / "config.json", self.workspace / "calls.jsonl"
+        config_file.write_text(json.dumps(config), encoding="utf-8")
+        log_file.write_text("", encoding="utf-8")
+        env = {key: value for key, value in os.environ.items()
+               if key not in {"DOCKER_DEFAULT_PLATFORM", "ZUFE_BASE_REGISTRY", "ZUFE_QUARTO_IMAGE"}}
+        env.update(PATH=str(self.bin) + os.pathsep + env.get("PATH", ""),
+                   ZUFE_MOCK_PYTHON=sys.executable, ZUFE_MOCK_CONFIG=str(config_file),
+                   ZUFE_MOCK_LOG=str(log_file), PYTHONIOENCODING="utf-8")
+        env.update(environment or {})
+        command = ([env.get("COMSPEC", "cmd.exe"), "/d", "/c", str(self.entry), *arguments]
+                   if os.name == "nt" else ["sh", "-c", shlex.join([str(self.entry), *arguments])])
+        result = subprocess.run(command, cwd=self.workspace, env=env, text=True,
+                                encoding="utf-8", errors="replace", capture_output=True, timeout=30)
+        self.calls = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
+        for call in self.calls:
+            args = call["args"]
+            if call["tool"] == "curl":
+                self.assertEqual(args[args.index("--connect-timeout") + 1], "6")
+                self.assertEqual(args[args.index("--max-time") + 1], "6")
+                self.assertEqual(args[args.index("--write-out") + 1], "%{http_code}")
+            elif args[0] in {"pull", "build"}:
+                self.assertFalse({"--connect-timeout", "--max-time"}.intersection(args))
+        return result
+
+    def commands(self, command):
+        return [call["args"] for call in self.calls
+                if call["tool"] == ("curl" if command == "curl" else "docker")
+                and (command == "curl" or call["args"][0] == command)]
+
+    def assert_selected(self, registry, image="zufe-quarto:local"):
+        builds = self.commands("build")
+        self.assertEqual(len(builds), 1)
+        args = builds[0]
+        self.assertEqual(args[args.index("--build-arg") + 1], f"BASE_REGISTRY={registry}")
+        self.assertEqual(args[args.index("--tag") + 1], image)
+        self.assertEqual(args[args.index("--file") + 1], ".docker/Dockerfile.local")
+        self.assertEqual(args[args.index("--platform") + 1], "linux/arm64")
+
+    def test_cached_digest_skips_probes_and_pulls(self):
+        registry = self.REGISTRIES[1]
+        result = self.run_bootstrap({"cached": {f"{registry}/{self.base}": "linux/arm64"}})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.commands("curl"), [])
+        self.assertEqual(self.commands("pull"), [])
+        self.assert_selected(registry)
+
+    def test_wrong_architecture_cache_still_pulls_the_requested_platform(self):
+        reference = f"ghcr.io/{self.base}"
+        result = self.run_bootstrap({"cached": {reference: "linux/amd64"}, "probes": {"ghcr.io": 200}})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(self.commands("curl")), 1)
+        self.assertEqual(self.commands("pull"), [["pull", "--platform", "linux/arm64", reference]])
+        self.assert_selected("ghcr.io")
+
+    def test_ghcr_accepts_registry_success_and_auth_challenge(self):
+        for status in (200, 401):
+            with self.subTest(status=status):
+                result = self.run_bootstrap({"probes": {"ghcr.io": status}})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(len(self.commands("curl")), 1)
+                self.assertEqual([args[-1] for args in self.commands("pull")], [f"ghcr.io/{self.base}"])
+                self.assert_selected("ghcr.io")
+
+    def test_probe_timeout_and_http_failure_advance_to_third_registry(self):
+        result = self.run_bootstrap({"probes": {"ghcr.io": -28, "ghcr.nju.edu.cn": 503, "m.daocloud.io": 401}})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual([args[-1] for args in self.commands("curl")],
+                         [f"https://{registry.split('/')[0]}/v2/" for registry in self.REGISTRIES])
+        self.assertEqual([args[-1] for args in self.commands("pull")], [f"{self.REGISTRIES[2]}/{self.base}"])
+        self.assert_selected(self.REGISTRIES[2])
+
+    def test_failed_pull_tries_the_next_registry(self):
+        result = self.run_bootstrap({"probes": {"ghcr.io": 401, "ghcr.nju.edu.cn": 200},
+                                     "pull_fail": [f"ghcr.io/{self.base}"]})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual([args[-1] for args in self.commands("pull")],
+                         [f"{registry}/{self.base}" for registry in self.REGISTRIES[:2]])
+        self.assertEqual(len(self.commands("curl")), 2)
+        self.assert_selected(self.REGISTRIES[1])
+
+    def test_unavailable_registries_never_start_a_build(self):
+        result = self.run_bootstrap({"probes": {"ghcr.io": 503, "ghcr.nju.edu.cn": -28, "m.daocloud.io": 403}})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.commands("curl")), 3)
+        self.assertEqual(self.commands("pull"), [])
+        self.assertEqual(self.commands("build"), [])
+
+    def test_font_build_failure_does_not_switch_registry_or_render(self):
+        result = self.run_bootstrap({"probes": {"ghcr.io": 200}, "build_exit": 47}, arguments=("--render",))
+        self.assertEqual(result.returncode, 47, result.stdout + result.stderr)
+        self.assertEqual(len(self.commands("curl")), 1)
+        self.assertEqual(len(self.commands("pull")), 1)
+        self.assert_selected("ghcr.io")
+        self.assertEqual(self.commands("compose"), [])
+
+    def test_forced_registry_and_custom_image_are_used_for_render(self):
+        result = self.run_bootstrap({"probes": {"ghcr.nju.edu.cn": 200}}, arguments=("--render",),
+                                    environment={"ZUFE_BASE_REGISTRY": "ghcr.nju.edu.cn",
+                                                 "ZUFE_QUARTO_IMAGE": "zufe-custom:preview"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual([args[-1] for args in self.commands("image")], [f"ghcr.nju.edu.cn/{self.base}"])
+        self.assertEqual([args[-1] for args in self.commands("curl")], ["https://ghcr.nju.edu.cn/v2/"])
+        self.assert_selected("ghcr.nju.edu.cn", "zufe-custom:preview")
+        self.assertEqual(self.commands("compose"), [["compose", "-f", ".docker/compose.yaml", "run", "--rm", "render"]])
+        self.assertEqual([call["image"] for call in self.calls if call["args"][0] == "compose"], ["zufe-custom:preview"])
+
+    def test_editor_keeps_its_configured_image_when_cli_override_is_set(self):
+        result = self.run_bootstrap({"probes": {"ghcr.io": 200}}, arguments=("--editor",),
+                                    environment={"ZUFE_QUARTO_IMAGE": "zufe-custom:preview"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_selected("ghcr.io")
+        self.assertEqual(self.commands("compose"), [])
 
 
 if __name__ == "__main__":

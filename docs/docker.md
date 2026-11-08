@@ -7,7 +7,7 @@ Docker 自动拉取固定摘要的公共基础镜像（Quarto、TeX、宏包与�
 
 ## 一、VS Code 预览
 
-1. 安装并启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。Linux 也可使用 Docker Engine。
+1. 安装并启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。Linux 也可使用 Docker Engine，另需 `curl`。
 2. 解压 Release 的 `zufe-thesis.zip`，或获取完整仓库，打开含 `.devcontainer/` 和 `.docker/` 的目录。
 3. 运行 `Dev Containers: Reopen in Container`，等待镜像构建与 `quarto.quarto` 扩展安装完成。
 4. 打开 `index.qmd`，点击 **Preview**。侧边显示 PDF，文件同时生成在 `_output/index.pdf`。
@@ -16,15 +16,15 @@ Docker 自动拉取固定摘要的公共基础镜像（Quarto、TeX、宏包与�
 
 ## 二、命令行
 
-在仓库根目录执行，日常可去掉 `--build`：
+在仓库根目录执行，自动选源、构建并渲染：
 
 ```sh
-docker compose -f .docker/compose.yaml run --build --rm render
+./.docker/build.cmd --render
 ```
 
 > `ZUFE_PROJECT_DIR` 指定写作目录，`ZUFE_QUARTO_IMAGE` 指定 CLI 镜像名。
 
-其他入口可在服务名后追加 `quarto render other.qmd --to zufe-thesis-pdf`。容器终端可直接运行 `quarto render index.qmd`。
+日常可直接运行 `docker compose -f .docker/compose.yaml run --rm render`；渲染其他文件时，在该命令后追加 `quarto render other.qmd --to zufe-thesis-pdf`。容器终端可直接运行 `quarto render index.qmd`。
 
 ### 三、离线渲染
 
@@ -39,6 +39,6 @@ docker run --rm --init --network none \
 
 ## 四、基础镜像入口
 
-默认从 GHCR 拉取，无需登录。`.docker/Dockerfile` 用于发布公共基础镜像。日常由 Dev Container 或 Compose 自动构建 `.docker/Dockerfile.local`，补装字体后启动容器。
+`.docker/Dockerfile` 用于发布公共基础镜像；用户入口自动构建 `.docker/Dockerfile.local`，补装字体后启动容器。已有相同摘要和平台的本地基础镜像时直接复用，否则按 **GHCR → 南大 → DaoCloud** 顺序探测，无需登录。
 
-备用入口为南大 `ghcr.nju.edu.cn`。需要切换时，将 `.docker/Dockerfile.local` 顶部的 `BASE_REGISTRY=ghcr.io` 改为 `BASE_REGISTRY=ghcr.nju.edu.cn`，再重新生成容器或执行上述 Compose 命令；镜像摘要保持不变。
+每个连接探针最多等待 **6 秒**，完整镜像下载不受这个时限约束。探针失败或镜像拉取明确失败时尝试下一站；字体安装等构建错误直接报错。各入口使用同一固定摘要，选源不会更换字体或排版环境。

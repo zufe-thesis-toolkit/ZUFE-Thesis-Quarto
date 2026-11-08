@@ -210,6 +210,7 @@ def installation_archive(repository: Path, destination: Path) -> Path:
     starter_files = {
         ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
         ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
+        ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
         ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
         ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
     }
