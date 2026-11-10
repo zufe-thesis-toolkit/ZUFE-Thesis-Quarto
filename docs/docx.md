@@ -25,3 +25,5 @@ quarto render index.qmd --to zufe-thesis-docx
 静态稿件导出无需安装 TeX、Python 或 Word。Docker 中的字体不会自动安装到桌面电脑，缺字体会影响排版。
 
 首次打开后，等待 Word 完成分页，再右键目录选择“更新域 → 更新整个目录”。
+
+目录按导出时的标题生成。直接在 Word 新增或改名章节时，需同步编辑目录项（TC 域），或修改 QMD 后重新导出。
