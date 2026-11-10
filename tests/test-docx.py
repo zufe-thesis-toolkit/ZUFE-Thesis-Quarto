@@ -326,6 +326,20 @@ LATEXTABLE & 2 \\
             paragraph = next(p for p in self.document.findall(".//w:p", NS) if title in self.text(p))
             self.assertEqual(paragraph.find("w:pPr/w:pStyle", NS).get(W + "val"), expected_style)
 
+    def test_multiline_captions_stay_whole_with_their_objects(self):
+        source = (ROOT / "tests/fixtures/docx-pagination.qmd").read_text(encoding="utf-8")
+        document, files, _ = self.render("multiline-captions", source)
+        styles = ET.fromstring(files["word/styles.xml"])
+        for title, identifier in (("图题第一行", "ImageCaption"), ("表题第一行", "TableCaption")):
+            paragraph = next(p for p in document.findall(".//w:p", NS) if title in self.text(p))
+            self.assertEqual(len(paragraph.findall(".//w:br", NS)), 3)
+            self.assertEqual(paragraph.find("w:pPr/w:pStyle", NS).get(W + "val"), identifier)
+            keep = styles.find(f"w:style[@w:styleId='{identifier}']/w:pPr/w:keepLines", NS)
+            self.assertEqual(keep.get(W + "val"), "1")
+        for identifier in ("TableCaption", "ThesisFigure"):
+            keep = styles.find(f"w:style[@w:styleId='{identifier}']/w:pPr/w:keepNext", NS)
+            self.assertEqual(keep.get(W + "val"), "1")
+
     def test_unnumbered_display_math_has_display_spacing(self):
         document, _, _ = self.render("unnumbered-equation", METADATA + "\n# 正文\n\n公式之前。\n\n$$a=1$$\n\n公式之后。\n")
         equation = next(p for p in document.findall(".//w:p", NS) if p.find("m:oMathPara", NS) is not None)

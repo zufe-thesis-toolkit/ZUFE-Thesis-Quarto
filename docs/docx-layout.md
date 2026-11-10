@@ -99,4 +99,6 @@ Word 表格没有常规段落的段后距。数据表之后使用 1 pt 分隔段
 
 额外反例：加载 `cancel` 宏包后，`\cancelto{0}{x}+y` 可以正常生成 PDF；当前 Pandoc 的 Word 数学转换不支持它。原行为只是警告并把 TeX 源码写入 DOCX，仍返回成功。现在导出前使用同一 DOCX writer 检查数学对象，转换失败会明确报错，避免把源码文字当作完整公式交付。此检查可发现转换失败，不能证明每个成功生成的数学对象在视觉或语义上都完全等价。
 
-自动检查命令为 `python3 tests/test-docx.py`，当前 21 项通过。人工复测需把夹具放进含本扩展的独立 Quarto 工作区，分别运行 `quarto render docx-math.qmd --to zufe-thesis-pdf` 和 `quarto render docx-math.qmd --to zufe-thesis-docx`，由 Word 实际打印 PDF 后对照；这类 Word 视觉测量尚未进入无人值守 CI。
+自动检查命令为 `python3 tests/test-docx.py`，公式修正阶段 21 项通过。人工复测需把夹具放进含本扩展的独立 Quarto 工作区，分别运行 `quarto render docx-math.qmd --to zufe-thesis-pdf` 和 `quarto render docx-math.qmd --to zufe-thesis-docx`，由 Word 实际打印 PDF 后对照；这类 Word 视觉测量尚未进入无人值守 CI。
+
+后续参照上游 Word 手册，增加多行题注分页夹具与防拆分检查，全部 22 项通过；采用范围和 Word 实测结果见 [上游 Word 参照记录](docx-upstream.md)。最终本科样稿由 Word 16.107 重新更新目录、保存并打印，仍为 13 页，已逐页复核。首次打开自动更新可能发生在分页完成前，必须核对目录实际页码；本次在分页完成后再次更新，确认第二章为 2、第三章为 4、附录为 7、致谢为 9，并读回保存文件中的目录缓存。

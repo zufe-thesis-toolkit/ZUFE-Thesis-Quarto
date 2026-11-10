@@ -113,6 +113,9 @@ def build(destination: Path) -> None:
                         align="center", indent=0, before=260 if identifier == "TableCaption" else 200,
                         after=500 if identifier == "ImageCaption" else 80,
                         keep_next=identifier == "TableCaption")
+        # 图表与题注同页时，长题注自身也不能在中间断开。
+        caption = next(node for node in styles if node.get(f"{{{W}}}styleId") == identifier)
+        element(element(caption, "pPr"), "keepLines", val=1)
     configure_style(styles, "Bibliography", "Bibliography", size=12, indent=480)
     configure_style(styles, "FootnoteText", "Footnote Text", size=9, indent=0, line_height=11)
     configure_style(styles, "SourceCode", "Source Code", size=10.5, cjk="FangSong", align="left", indent=0, line_height=15)
