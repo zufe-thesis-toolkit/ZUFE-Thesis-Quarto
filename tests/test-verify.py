@@ -114,7 +114,8 @@ class RunnerTests(unittest.TestCase):
         keep = {
             ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
             "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.tex",
-            "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/pdf/LICENSE.upstream",
+            "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/pdf/LICENSE-MIT",
+            "_extensions/zufe-thesis/docx/LICENSE-CSL.md",
             "_extensions/zufe-thesis/_extension.yml",
             "_extensions/zufe-thesis/pdf/zufe-quarto-assets/.gitignore",
             "_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/.gitkeep",
