@@ -25,6 +25,10 @@ Word 排版需要打开文件的电脑安装宋体 SimSun、黑体 SimHei、楷�
 
 Docker 命令见 [Docker 使用](docker.md#二命令行)。
 
+已用现有基础镜像在 `--network none`、未挂载项目私有字体的条件下成功导出公式边界夹具。镜像内已有 Quarto/Pandoc 和 Poppler，静态 QMD 导出 DOCX 不需要再加入 Word 或 LibreOffice，也不需要为这项功能重建镜像。Docker 只负责生成文件；桌面 Word 的字体和分页仍取决于打开文件的电脑。
+
+这里的“静态”指正文、公式、表格、已有插图等内容。稿件若含需要执行的代码单元，还需要相应的执行器、依赖包和数据；当前镜像虽然包含 Python，但没有预装 R 和 Jupyter，不能保证任意计算型 QMD 直接运行。用户在主机采用 Docker 路线时需要可用的 Docker 环境；采用原生路线时需要上述 Quarto 和按内容选择的依赖。
+
 ## 三、转换范围
 
 | 源稿内容 | Word 实现 |
@@ -50,7 +54,9 @@ Word 和 XeLaTeX 使用不同的断行、浮动图表和数学排版机制，不
 
 目录和页码是可更新域；图表、章节、算法等编号由 Quarto 在导出时生成。在 Word 内新增或删除章节、图表后，单独更新目录不会重新计算全部对象编号。建议将结构修改同步回 QMD，再导出；直接在 Word 的修订也不会自动回写 QMD。
 
-当前示例中的所有内容都有转换路径，但任意自定义 LaTeX 宏、TikZ、复杂宏包环境并不等于都可转换。识别不了的 raw 内容会报出片段，避免生成缺内容的文档。可为这类内容提供等价 Word 版本：
+LaTeX 本身不原生导出 Word。本项目由 Quarto/Pandoc 将同一源稿分别交给 LaTeX 模板和 Word 样式处理，PDF 能渲染的内容不代表 Word 也支持。
+
+当前示例中的所有内容都有转换路径，但任意自定义 LaTeX 宏、TikZ、复杂宏包环境并不等于都可转换。识别不了的 raw 内容、不能生成原生 Word 数学对象的公式会报出片段，避免静默遗漏或把 TeX 源码当作公式。比如 `\cancelto{0}{x}` 在 PDF 中可用 `cancel` 宏包实现，但当前 Word 转换器不支持。可为这类内容提供等价 Word 版本：
 
 ````markdown
 ::: {.content-visible when-format=pdf}

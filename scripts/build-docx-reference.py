@@ -158,8 +158,8 @@ def build(destination: Path) -> None:
         ("ThesisFigure", "Thesis Figure", dict(indent=0, align="center", before=160, after=160, keep_next=True)),
         ("ThesisBackCover", "Thesis Back Cover", dict(indent=0, before=200)),
         ("ThesisUnnumberedChapter", "Thesis Unnumbered Chapter", dict(size=16, cjk="SimHei", align="center", before=880, after=320, line_height=24, page_break=True, keep_next=True)),
-        ("ThesisEquation", "Thesis Equation", dict(indent=0, align="center", before=380, line_height=22.03)),
-        ("ThesisEquationNumber", "Thesis Equation Number", dict(indent=0, align="right", before=300, line_height=22.03)),
+        ("ThesisEquation", "Thesis Equation", dict(indent=0, align="center", before=380, after=120, line_height=22.03)),
+        ("ThesisEquationNumber", "Thesis Equation Number", dict(indent=0, align="right", before=300, after=120, line_height=22.03)),
     ]
     for identifier, name, options in custom:
         configure_style(styles, identifier, name, **{"indent": 0, **options})
@@ -185,6 +185,8 @@ def build(destination: Path) -> None:
     element(element(figure, "pPr"), "spacing", lineRule="atLeast")
     equation = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisEquation")
     element(element(equation, "pPr"), "spacing", lineRule="atLeast")
+    # 多行公式是一个数学对象；页尾放不下时整体移到下一页。
+    element(element(equation, "pPr"), "keepLines", val=1)
     unnumbered = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisUnnumberedChapter")
     element(element(unnumbered, "pPr"), "outlineLvl", val=0)
     signature = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisBachelorSignature")

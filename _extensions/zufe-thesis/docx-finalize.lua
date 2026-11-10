@@ -247,7 +247,7 @@ function Pandoc(doc)
       local opening = '<w:tbl><w:tblPr><w:tblStyle w:val="TableNormal"/><w:tblW w:w="9072" w:type="dxa"/>'
         .. '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
         .. '<w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/></w:tblCellMar><w:tblCaption w:val="Thesis equation"/></w:tblPr>'
-        .. '<w:tblGrid><w:gridCol w:w="720"/><w:gridCol w:w="7632"/><w:gridCol w:w="720"/></w:tblGrid><w:tr>'
+        .. '<w:tblGrid><w:gridCol w:w="720"/><w:gridCol w:w="7632"/><w:gridCol w:w="720"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'
         .. '<w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
         .. '<w:tc><w:tcPr><w:tcW w:w="7632" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
       local closing = '</w:tc><w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'

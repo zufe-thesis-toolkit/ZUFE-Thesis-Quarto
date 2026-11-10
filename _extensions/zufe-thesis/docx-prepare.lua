@@ -188,6 +188,24 @@ local function image_for_word(image)
   return image
 end
 
+local checked_math = {}
+local function check_math(math)
+  if checked_math[math.text] then return nil end
+  -- Pandoc otherwise warns and writes literal TeX while returning success.
+  -- Verify the same DOCX writer creates an editable equation before proceeding.
+  local archive = pandoc.zip.Archive(pandoc.write(pandoc.Pandoc({pandoc.Para({math})}), "docx"))
+  local converted = false
+  for _, entry in ipairs(archive.entries) do
+    if entry.path == "word/document.xml" then
+      converted = entry:contents():find("<m:oMath", 1, true) ~= nil
+      break
+    end
+  end
+  assert(converted, "ZUFE Thesis DOCX: cannot convert math to an editable Word equation: " .. math.text:sub(1, 200)
+    .. ". Use supported math or an explicit DOCX alternative.")
+  checked_math[math.text] = true
+end
+
 function Pandoc(doc)
   assert(FORMAT == "docx", "ZUFE Thesis DOCX filter requires DOCX output")
   assert(not PANDOC_WRITER_OPTIONS.table_of_contents,
@@ -244,5 +262,5 @@ function Pandoc(doc)
   -- would walk/code-number them twice and leak omitted acknowledgement text.
   meta.zufe = nil
   doc = latex.convert(pandoc.Pandoc(result, meta))
-  return doc:walk({Image = image_for_word})
+  return doc:walk({Math = check_math, Image = image_for_word})
 end

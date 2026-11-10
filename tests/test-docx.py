@@ -331,6 +331,31 @@ LATEXTABLE & 2 \\
         equation = next(p for p in document.findall(".//w:p", NS) if p.find("m:oMathPara", NS) is not None)
         self.assertEqual(equation.find("w:pPr/w:pStyle", NS).get(W + "val"), "ThesisEquation")
 
+    def test_math_boundary_fixture_keeps_native_shapes_and_page_constraints(self):
+        source = (ROOT / "tests/fixtures/docx-math.qmd").read_text(encoding="utf-8")
+        document, files, _ = self.render("math-boundaries", source)
+        self.assertEqual(len(document.findall(".//m:oMathPara", NS)), 11)
+        for shape in ("m:f", "m:rad", "m:nary", "m:m", "m:eqArr"):
+            self.assertIsNotNone(document.find(".//" + shape, NS), shape)
+        for index in range(1, 11):
+            self.assertIn(f"AFTER{index:02}", self.text(document))
+        equations = [table for table in document.findall(".//w:tbl", NS)
+                     if table.find("w:tblPr/w:tblCaption[@w:val='Thesis equation']", NS) is not None]
+        self.assertEqual(len(equations), 10)
+        for table in equations:
+            self.assertIsNotNone(table.find("w:tr/w:trPr/w:cantSplit", NS))
+        styles = ET.fromstring(files["word/styles.xml"])
+        equation_style = styles.find("w:style[@w:styleId='ThesisEquation']", NS)
+        self.assertGreaterEqual(int(equation_style.find("w:pPr/w:spacing", NS).get(W + "after")), 100)
+        self.assertEqual(equation_style.find("w:pPr/w:keepLines", NS).get(W + "val"), "1")
+
+    def test_unconvertible_math_fails_instead_of_becoming_literal_tex(self):
+        for name, content in (("inline-unknown", r"正文 $\notacommand{x}$。"),
+                              ("display-cancel", r"$$\cancelto{0}{x}+y$$ {#eq-cancel}")):
+            with self.subTest(name=name):
+                log = self.render(name, METADATA + "\n# 正文\n\n" + content + "\n", succeeds=False)
+                self.assertIn("cannot convert math to an editable Word equation", log)
+
     def test_cover_layout_does_not_inherit_data_table_borders(self):
         styles = ET.fromstring(self.files["word/styles.xml"])
         table_style = styles.find("w:style[@w:styleId='ThesisTableStyle']", NS)
