@@ -42,15 +42,24 @@ end
 
 local function populate_toc(doc)
   local headers = {}
-  local function record(content, level)
+  local function record(content, level, label)
     local target = "zufe-toc-" .. (#headers + 1)
     local id = tostring(900000 + #headers)
-    local title = pandoc.Span(content):walk({
+    local title = pandoc.Span(label or content):walk({
       Note = function() return {} end, Link = function(link) return link.content end,
     }).content
     headers[#headers + 1] = {target = target, level = level, title = title}
     content:insert(1, pandoc.RawInline("openxml", '<w:bookmarkStart w:id="' .. id .. '" w:name="' .. target .. '"/>'))
     content:insert(pandoc.RawInline("openxml", '<w:bookmarkEnd w:id="' .. id .. '"/>'))
+    -- Use the same explicit entries for the cached TOC and Word's regeneration;
+    -- heading styles/outline levels would bring .unlisted headings back.
+    local escaped = stringify(title):gsub('"', '\\"'):gsub('“', '\\“'):gsub('”', '\\”')
+      :gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;')
+    -- TC has no visible result; hiding its runs makes Word skip the entry.
+    local run = '<w:r>'
+    content:insert(pandoc.RawInline("openxml", run .. '<w:fldChar w:fldCharType="begin"/></w:r>'
+      .. run .. '<w:instrText xml:space="preserve"> TC "' .. escaped .. '" \\f Z \\l ' .. level .. ' </w:instrText></w:r>'
+      .. run .. '<w:fldChar w:fldCharType="end"/></w:r>'))
   end
   doc = doc:walk({
     Header = function(header)
@@ -60,12 +69,7 @@ local function populate_toc(doc)
     Div = function(div)
       local title = div.attributes["toc-title"]
       if not title then return nil end
-      record(div.content[1].content, 1)
-      headers[#headers].title = pandoc.Inlines({pandoc.Str(title)})
-      local escaped = title:gsub("&", "&amp;"):gsub('"', "&quot;")
-      div.content[1].content:insert(pandoc.RawInline("openxml", '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-        .. '<w:r><w:instrText xml:space="preserve"> TC "' .. escaped .. '" \\l 1 </w:instrText></w:r>'
-        .. '<w:r><w:fldChar w:fldCharType="end"/></w:r>'))
+      record(div.content[1].content, 1, pandoc.Inlines({pandoc.Str(title)}))
       return div
     end,
   })
@@ -85,8 +89,8 @@ local function populate_toc(doc)
     -- Cache real links immediately. Word calculates page numbers when updating
     -- the enclosing native TOC field; do not invent page numbers without layout.
     entries[1].content[1].content:insert(1, pandoc.RawInline("openxml",
-      '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-'
-      .. depth .. '" \\h \\z \\u \\f </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>'))
+      '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\f Z \\l "1-'
+      .. depth .. '" \\h \\z </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>'))
     entries[#entries].content[1].content:insert(pandoc.RawInline("openxml", '<w:r><w:fldChar w:fldCharType="end"/></w:r>'))
     return entries
   end})

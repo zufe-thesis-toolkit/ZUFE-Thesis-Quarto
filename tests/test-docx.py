@@ -209,7 +209,7 @@ class DocxTests(unittest.TestCase):
         self.assertTrue(sizes)
         self.assertTrue(all(size.get(W + "w") == "11906" for size in sizes))
         fields = "".join(node.text or "" for node in self.document.findall(".//w:instrText", NS))
-        self.assertIn('TOC \\o "1-3"', fields)
+        self.assertIn('TOC \\f Z \\l "1-3"', fields)
         numbering = self.document.findall(".//w:sectPr/w:pgNumType", NS)
         self.assertEqual([node.get(W + "fmt") for node in numbering], ["upperRoman", "decimal"])
         styles = ET.fromstring(self.files["word/styles.xml"])
@@ -236,6 +236,44 @@ class DocxTests(unittest.TestCase):
         self.assertIn("Abstract", toc)
         self.assertIn("DOCPROPERTY", self.files["word/header1.xml"].decode())
         self.assertIn("浙江财经大学本科生毕业论文（设计）", self.files["docProps/custom.xml"].decode())
+
+    def test_toc_regeneration_uses_only_listed_entries_with_requested_depth(self):
+        source = METADATA.replace("bibliography:", "toc-depth: 2\nbibliography:") + r'''
+# LISTED 主章
+## HIDDEN 小节 {.unlisted}
+## VISIBLE 小节
+### DEEP 小节
+# UNNUMBERED 章 {.unnumbered}
+# OMITTED 章 {.unnumbered .unlisted}
+# `QUOTED "title" & <tag> C:\path` “curly”
+'''
+        document, _, _ = self.render("toc-selection", source)
+        instructions = [node.text or "" for node in document.findall(".//w:instrText", NS)]
+        toc = next(text for text in instructions if text.strip().startswith("TOC "))
+        self.assertIn('\\f Z \\l "1-2"', toc)
+        self.assertNotIn("\\o", toc)
+        self.assertNotIn("\\u", toc)
+        marked = [text for text in instructions if text.strip().startswith("TC ")]
+        for marker in ("LISTED", "VISIBLE", "DEEP", "UNNUMBERED", "QUOTED"):
+            self.assertEqual(sum(marker in text for text in marked), 1)
+        self.assertIn(r'\"title\" & <tag> C:\path', "".join(marked))
+        self.assertIn(r'\“curly\”', "".join(marked))
+        for paragraph in document.findall(".//w:p", NS):
+            text = self.text(paragraph)
+            if "HIDDEN" in text or "OMITTED" in text:
+                self.assertIsNone(paragraph.find(".//w:instrText", NS))
+                style = paragraph.find("w:pPr/w:pStyle", NS).get(W + "val")
+                self.assertIn(style, {"Heading2", "ThesisUnnumberedChapter"})
+            for run in paragraph.findall("w:r", NS):
+                field = run.find("w:instrText", NS)
+                if field is not None and (field.text or "").strip().startswith("TC "):
+                    # Word 会跳过被隐藏的 TC 域；该域本身没有可见结果。
+                    self.assertIsNone(run.find("w:rPr/w:vanish", NS))
+        cached = "".join(self.text(para) for para in document.findall(".//w:p", NS)
+                         if any(style.get(W + "val", "").startswith("TOC")
+                                for style in para.findall("w:pPr/w:pStyle", NS)))
+        for marker in ("HIDDEN", "OMITTED", "DEEP"):
+            self.assertNotIn(marker, cached)
 
     def test_anonymous_document_scrubs_identity_and_acknowledgements(self):
         source = METADATA.replace("  degree: bachelor", "  degree: bachelor\n  anonymous: true") + CONTENT

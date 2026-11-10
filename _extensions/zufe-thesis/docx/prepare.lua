@@ -217,7 +217,7 @@ function Pandoc(doc)
   result:extend(abstracts(meta, zufe))
   if zufe["docx-toc"] then
     result:insert(line("目　录", "TOC Heading"))
-    local depth = tonumber(stringify(meta["toc-depth"] or "3")) or 3
+    local depth = tonumber(stringify(meta["toc-depth"] or PANDOC_WRITER_OPTIONS.toc_depth or "3")) or 3
     assert(depth >= 1 and depth <= 9 and depth % 1 == 0, "ZUFE Thesis DOCX: toc-depth must be 1..9")
     result:insert(pandoc.Div({}, pandoc.Attr("zufe-word-toc", {}, {["toc-depth"] = tostring(depth)})))
   end
