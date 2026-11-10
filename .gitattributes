@@ -8,8 +8,8 @@
 *.py text eol=lf
 
 # Preserve vendored upstream bytes, including their original whitespace.
-_extensions/zufe-thesis/zufe-quarto.cls -whitespace
-_extensions/zufe-thesis/zufe-quarto-assets/** -whitespace
+_extensions/zufe-thesis/pdf/zufe-quarto.cls -whitespace
+_extensions/zufe-thesis/pdf/zufe-quarto-assets/** -whitespace
 .docker/fonts/licenses/corefonts.txt -text -whitespace
 
 # Focus repository language stats on the extension, not maintainer tooling or test fixtures.

@@ -1,9 +1,30 @@
 title: ZUFE Thesis
 author: SeraphinaGlacia
-version: 1.0.0
+version: 2.0.0
 quarto-required: ">=1.10.18"
 contributes:
   formats:
+    docx:
+      reference-doc: docx/reference.docx
+      csl: docx/gb7714-2015-numeric.csl
+      cite-method: citeproc
+      filters:
+        - docx/prepare.lua
+        - quarto
+        - docx/finalize.lua
+      # The thesis filter inserts the editable TOC after the abstracts.
+      toc: false
+      number-sections: true
+      lang: zh
+      crossref:
+        chapters: true
+        fig-title: 图
+        tbl-title: 表
+        fig-prefix: 图
+        tbl-prefix: 表
+        eq-prefix: 式
+        sec-prefix: 第
+        title-delim: "　"
     pdf:
       pdf-engine: xelatex
       latex-tinytex: false
@@ -13,16 +34,16 @@ contributes:
       documentclass: zufe-quarto
       cite-method: biblatex
       biblio-config: false
-      template: template.tex
+      template: pdf/template.tex
       template-partials:
-        - babel-lang.tex
-        - graphics.tex
+        - pdf/partials/babel-lang.tex
+        - pdf/partials/graphics.tex
       filters:
         - quarto
-        - zufe.lua
+        - pdf/filter.lua
       format-resources:
-        - zufe-quarto.cls
-        - zufe-quarto-assets
+        - pdf/zufe-quarto.cls
+        - pdf/zufe-quarto-assets
       top-level-division: chapter
       number-sections: true
       block-headings: false

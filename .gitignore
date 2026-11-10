@@ -19,6 +19,7 @@ _output/
 *.toc
 /index.tex
 /index.pdf
+/index.docx
 /index_files/
 # Render copies can appear beside an entry in any directory.
 **/zufe-quarto.cls

@@ -87,6 +87,7 @@ run_step font-setup python3 tests/test-font-setup.py
 run_step script-lock uv export --offline --locked --script scripts/verify.py --format requirements.txt \
     --output-file "$artifacts/environment/verification-requirements.txt"
 run_step verifier-mocks python3 tests/test-verify.py
+run_step docx python3 tests/test-docx.py
 if [ "$contracts_only" = true ]; then
     run_step packaging python3 tests/test-packaging.py
     printf 'Contract checks complete; PDF rendering requires a separate full run.\n'

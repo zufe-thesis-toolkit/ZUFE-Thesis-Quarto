@@ -1,9 +1,6 @@
 # 依赖说明
 
-> [!NOTE]
-> 看不懂别瞎折腾，让 AI 帮你配置，或者直接采用 [Docker 方案](docker.md)。
-
-使用 Docker 时由构建统一准备以下环境，直接在本机运行 Quarto 时需自行安装。扩展不会在本机安装工具、补宏包或下载字体。
+以下为 PDF 环境要求；[Docker](docker.md)构建时统一准备，本机路线需自行安装。扩展不安装工具、补宏包或下载字体。只导出 Word 时见 [DOCX 依赖](docx.md#环境要求)。
 
 ## 一、本机工具与 TeX
 
@@ -32,10 +29,7 @@ upquote unicode-math
 
 ## 二、字体与许可
 
-> [!NOTE]
-> Docker 用户无需自行准备字体，本地构建会自动安装。日常写作强烈建议采用本机方案，按下文手动配置已获得相应使用授权的字体。
-
-模板使用以下原版字体，不建议替换为其他字族：
+PDF 模板使用以下字体。Docker 本地构建会安装，本机路线需准备具有相应使用授权的字体。
 
 | 用途 | 必需字族 / 字形 | Docker 固定来源 |
 | --- | --- | --- |
@@ -45,7 +39,7 @@ upquote unicode-math
 | 西文正文 | Times New Roman 常规、粗体、斜体、粗斜体 | 历史 corefonts `times32.exe` |
 | 西文无衬线、代码、小型大写等 | Latin Modern | TeX Live 的 `lm` 包 |
 
-不采用 Docker 方案时，需将有权使用的字体放入 `_extensions/zufe-thesis/zufe-quarto-assets/fonts/`（从 GitHub 安装时路径中可能多一层作者名），文件名如下：
+不采用 Docker 方案时，需将有权使用的字体放入 `_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/`（从 GitHub 安装时路径中可能多一层作者名），文件名如下：
 
 ```text
 simsun.ttf（也支持 simsun.ttc）
@@ -55,8 +49,7 @@ times.ttf   timesbd.ttf  timesi.ttf  timesbi.ttf
 
 模板会优先读取这些文件，缺项时按原版字体名称查找系统字体，仍缺失则报错。Latin Modern 会由 TeX 提供。
 
-> [!CAUTION]
-> 更新扩展前备份自己放入的字体。因为 Quarto 扩展更新会清除自行放置的字体。
+更新扩展会清除自行放入的字体，请先备份。
 
 > [!CAUTION]
 > 因版权要求，字体不随源码、扩展 ZIP 或公共基础镜像分发。本地构建的完整镜像及其构建缓存包含字体，**不应公开发布或分享**。公开下载不等于取得独立 Linux／容器使用许可，Docker 方案仅供用户个人学习环境配置所使用，该用途声明不替代字体授权。

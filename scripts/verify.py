@@ -669,7 +669,7 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     run(["quarto", "use", "template", source, "--no-prompt"], starter, logs / "template.log")
     require((starter / "index.qmd").is_file(), "Starter installation did not provide index.qmd")
     require(any((starter / "article").glob("*.qmd")), "Starter has no modular chapter sources")
-    for development_path in ("scripts", "tests", "docs", "CONTRIBUTING.md", ".github", ".work"):
+    for development_path in ("scripts", "tests", "docs", ".github", ".work"):
         require(not (starter / development_path).exists(), f"Starter leaked development files: {development_path}")
     run(["quarto", "render", "index.qmd", "--to", FORMAT], starter, logs / "starter-render.log")
     require((starter / "_output" / "index.pdf").is_file(), "Installed starter did not render")
@@ -703,7 +703,7 @@ def font_integration_checks(source: str, work_dir: Path) -> None:
     if extension != namespaced:
         namespaced.parent.mkdir(parents=True, exist_ok=True)
         extension.rename(namespaced)
-    font_dir = namespaced / "zufe-quarto-assets/fonts"
+    font_dir = namespaced / "pdf/zufe-quarto-assets/fonts"
     font_dir.mkdir(exist_ok=True)
     samples = (
         ("simsun.ttf", "SimSun", r"\songti", "宋体样本"),

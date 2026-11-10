@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
--- Runs after Quarto so extracted content retains resolved floats/crossrefs.
+-- Shared metadata validation and section arrangement for PDF and DOCX.
 local stringify = pandoc.utils.stringify
 local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class", "date-en"}
 local allowed_options = {}
 for _, key in ipairs(text_fields) do allowed_options[key] = true end
-for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "subtitle-enabled", "date-cn", "keywords-cn", "keywords-en"}) do
+for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "subtitle-enabled", "date-cn", "keywords-cn", "keywords-en", "docx-toc"}) do
   allowed_options[key] = true
 end
 
@@ -99,6 +99,7 @@ local function configure(meta)
     anonymous = anonymous,
     provenance = provenance,
     ["subtitle-enabled"] = boolean(options, "subtitle-enabled", false),
+    ["docx-toc"] = boolean(options, "docx-toc", true),
     author = author_name(meta),
     date = options["date-cn"] or meta.date or pandoc.MetaInlines({}),
     appendices = pandoc.MetaList({}),
@@ -154,31 +155,4 @@ local function arrange(doc)
   return doc
 end
 
-local function style_table(tab)
-  -- Match the upstream table examples, without changing raw LaTeX tables.
-  return {
-    pandoc.RawBlock("latex", "\\begingroup\n\\linespread{1.5}\\zihao{5}\\songti\\selectfont"),
-    tab,
-    pandoc.RawBlock("latex", "\\endgroup"),
-  }
-end
-
-local code_styles = {python = "Python", java = "Java", cpp = "C++", ["c++"] = "C++"}
-
-local function style_code(block)
-  -- Only plain language fences: retain Quarto's handling of executable cells,
-  -- captions, annotations and explicit author options.
-  if FORMAT ~= "latex" or #block.classes ~= 1 or block.identifier ~= "" then return nil end
-  for _ in pairs(block.attributes) do return nil end
-  local style = code_styles[block.classes[1]:lower()]
-  if not style then return nil end
-  -- A literal listings terminator must remain displayed code, not become TeX.
-  if block.text:find("\\end{lstlisting}", 1, true) then return nil end
-  block.classes = {}
-  block.attributes.style = style
-  return pandoc.RawBlock("latex", pandoc.write(pandoc.Pandoc({block}), "latex", {
-    highlight_method = "idiomatic",
-  }))
-end
-
-return {{Meta = configure}, {Pandoc = arrange}, {Table = style_table, CodeBlock = style_code}}
+return {configure = configure, arrange = arrange, fail = fail}

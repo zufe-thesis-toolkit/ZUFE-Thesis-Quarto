@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="_extensions/zufe-thesis/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png" width="190" alt="浙江财经大学校徽" />
+  <img src="../_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png" width="190" alt="浙江财经大学校徽" />
   <br />
   <img src="https://quarto.org/assets/images/quarto.png" height="45" alt="Quarto logo" />
 </div>
@@ -20,12 +20,12 @@
 ## 一、快速开始
 
 > [!NOTE]
-> 推荐使用 [Docker 环境](docs/docker.md)：工具与指定字体在镜像中统一准备，宿主机无需安装 Quarto、TeX 或字体。
+> 推荐使用 [Docker 环境](../docs/docker.md)：工具与指定字体在镜像中统一准备，宿主机无需安装 Quarto、TeX 或字体。
 
 以下为直接使用 Quarto 的流程。
 
 > [!CAUTION]
-> 为了使扩展正常工作，请先准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX/Biber、所需宏包，以及中易宋体／黑体／楷体／仿宋、隶书和 Times New Roman 四字形。字体可直接放入扩展的 `zufe-quarto-assets/fonts/` 文件夹，详见[依赖说明](docs/dependency.md)。
+> 为了使扩展正常工作，请先准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX/Biber、所需宏包，以及中易宋体／黑体／楷体／仿宋、隶书和 Times New Roman 四字形。字体可直接放入扩展的 `pdf/zufe-quarto-assets/fonts/` 文件夹，详见[依赖说明](../docs/dependency.md)。
 
 ### 1.1 安装写作模板
 
@@ -54,6 +54,17 @@ quarto render index.qmd --to zufe-thesis-pdf
 ```
 
 模板项目输出为 `_output/index.pdf`。
+
+### 1.3 导出 Word
+
+同一份 QMD 也可导出可编辑 Word：
+
+```sh
+quarto render index.qmd --to zufe-thesis-docx
+```
+
+输出为 `_output/index.docx`。在 Word 中等待分页完成后，更新整个目录。
+支持内容与环境要求见 [Word 导出说明](../docs/docx.md)。
 
 ## 二、`index.qmd` 中 YAML 基本参数设置
 
@@ -208,12 +219,12 @@ $$ {#eq-mean}
 
 ## 四、相关文档
 
-- [Docker 使用](docs/docker.md)：构建、VS Code 预览和命令行渲染。
-- [依赖说明](docs/dependency.md)：本机工具、宏包、字体来源与许可。
-- [参数参考](docs/options.md)与[写作指南](docs/writing.md)：配置、正文组织和排版示例。
+- [Docker 使用](../docs/docker.md)：构建、VS Code 预览和命令行渲染。
+- [依赖说明](../docs/dependency.md)：本机工具、宏包、字体来源与许可。
+- [参数参考](../docs/options.md)与[写作指南](../docs/writing.md)：配置、正文组织和排版示例。
 - [开发与验收](CONTRIBUTING.md)、[CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
 
-新增代码使用 [AGPL-3.0](LICENSE)；上游模板保留 [MIT](_extensions/zufe-thesis/LICENSE.upstream)。
+新增代码使用 [AGPL-3.0](../LICENSE)；上游模板保留 [MIT](../_extensions/zufe-thesis/pdf/LICENSE-MIT)。
 
 ---
 

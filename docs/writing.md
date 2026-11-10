@@ -1,6 +1,6 @@
 # 写作示例
 
-标题、图表、公式、引用、include 和代码单元使用标准 Quarto 语法。`zufe-thesis-pdf` 格式、`zufe-thesis:` 参数及下文的摘要／结论／附录／致谢内容块由本扩展提供。
+标题、图表、公式、引用、include 和代码单元使用标准 Quarto 语法。PDF 与 Word 共用 `zufe-thesis:` 参数及下文的摘要／结论／附录／致谢内容块；[Word 导出](docx.md)另有转换范围限制。
 
 ## 一、分章与引用
 
@@ -18,7 +18,7 @@
 
 注意：硕博长标题可显式断行，但扉页留白仍为固定版式；标题过长时，完成日期可能被挤到下一页。定稿时检查封面及双语扉页，必要时缩短标题或调整断行。
 
-### 二、入口改名、移动与 Git
+## 二、入口改名、移动与 Git
 
 默认根入口 `index.qmd` 的生成文件已由模板 `.gitignore` 保护。改名或移动入口时，请同步更新 `_quarto.yml` 的 `project.render`，并调整已有 include、图片和文献的相对路径。例如入口改为 `papers/thesis.qmd`：
 
@@ -34,6 +34,7 @@ project:
 ```gitignore
 /papers/thesis.tex
 /papers/thesis.pdf
+/papers/thesis.docx
 /papers/thesis_files/
 ```
 
@@ -62,11 +63,11 @@ $$ {#eq-model}
 变量和模型见 @tbl-variables、@eq-model；文献使用 [@knuth1984]。
 ```
 
-图注排在图下，表题排在表上（原 LaTeX 模版配置）。普通 QMD 插图默认使用 `fig-pos: htbp`，即先尝试正文插入位置，版面不允许时可调整到页顶、页底或独立图页。
+图注排在图下，表题排在表上。PDF 插图默认使用 `fig-pos: htbp`，即先尝试正文插入位置，版面不允许时可调整到页顶、页底或独立图页。
 
 单张图显式填写的 `fig-pos` 优先，例如 `{#fig-workflow fig-pos="b"}` 指定页底，`fig-pos="H"` 要求就地排版（当前页空间不足时仍可能换页）。
 
-`bibliography` 指向 `.bib`。扩展使用 BibLaTeX/Biber、GB/T 7714—2015，在正文后生成参考文献，不要重复调用 `\printbibliography`。`nocite: '@*'` 可列出全部条目。
+`bibliography` 指向 `.bib`。PDF 使用 BibLaTeX/Biber，Word 使用 CSL，均按 GB/T 7714—2015 排列文献。参考文献自动置于正文与结论之后，不要重复调用 `\printbibliography`；`nocite: '@*'` 可列出全部条目。
 
 ## 四、结论
 
