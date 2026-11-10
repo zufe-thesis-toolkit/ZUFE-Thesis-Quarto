@@ -3,7 +3,7 @@
 Docker 自动拉取固定摘要的公共基础镜像（Quarto、TeX、宏包与检查依赖），再在本机下载并安装指定字体，得到 `zufe-quarto:local`，无需字体卷或宿主机字体。首次需要联网，之后复用已有镜像层。
 
 > [!CAUTION]
-> **本地镜像 `zufe-quarto:local`、其归档及导出的构建缓存含字体，不得发布或分享。** 公共基础镜像不含这些指定字体。字体自动安装仅供个人学习环境配置，不替代授权；日常写作强烈建议采用本机方案，手动配置具有相应使用授权的字体。来源与许可见[依赖说明](dependency.md#二字体与许可)。
+> **本地镜像 `zufe-quarto:local`、其归档及构建缓存含字体，不得发布或分享。** 公共基础镜像不含指定字体。自动安装不替代字体授权，来源与许可见[依赖说明](dependency.md#二字体与许可)。
 
 ## 一、VS Code 预览
 
@@ -33,9 +33,9 @@ docker compose -f .docker/compose.yaml run --rm render \
   quarto render index.qmd --to zufe-thesis-docx
 ```
 
-Word 文件保存到宿主机的 `_output/index.docx`。镜像里的字体用于容器排版，不会安装到宿主机，也不会嵌入 DOCX；在 Word 中查看和编辑时仍需宿主机具备对应字体，见 [Word 导出说明](docx.md)。
+输出 `_output/index.docx`。桌面 Word 仍需本机字体，见 [Word 导出](docx.md)。
 
-### 三、离线渲染
+## 三、离线渲染
 
 已有镜像可关闭网络渲染，远程字体来源不可用不影响它：
 

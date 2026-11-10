@@ -340,15 +340,13 @@ LATEXTABLE & 2 \\
             keep = styles.find(f"w:style[@w:styleId='{identifier}']/w:pPr/w:keepNext", NS)
             self.assertEqual(keep.get(W + "val"), "1")
 
-    def test_unnumbered_display_math_has_display_spacing(self):
-        document, _, _ = self.render("unnumbered-equation", METADATA + "\n# 正文\n\n公式之前。\n\n$$a=1$$\n\n公式之后。\n")
-        equation = next(p for p in document.findall(".//w:p", NS) if p.find("m:oMathPara", NS) is not None)
-        self.assertEqual(equation.find("w:pPr/w:pStyle", NS).get(W + "val"), "ThesisEquation")
-
     def test_math_boundary_fixture_keeps_native_shapes_and_page_constraints(self):
         source = (ROOT / "tests/fixtures/docx-math.qmd").read_text(encoding="utf-8")
         document, files, _ = self.render("math-boundaries", source)
         self.assertEqual(len(document.findall(".//m:oMathPara", NS)), 11)
+        unnumbered = document.findall("w:body/w:p[m:oMathPara]", NS)
+        self.assertEqual(len(unnumbered), 1)
+        self.assertEqual(unnumbered[0].find("w:pPr/w:pStyle", NS).get(W + "val"), "ThesisEquation")
         for shape in ("m:f", "m:rad", "m:nary", "m:m", "m:eqArr"):
             self.assertIsNotNone(document.find(".//" + shape, NS), shape)
         for index in range(1, 11):
