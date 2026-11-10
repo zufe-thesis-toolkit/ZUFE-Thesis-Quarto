@@ -26,6 +26,15 @@ Docker 自动拉取固定摘要的公共基础镜像（Quarto、TeX、宏包与�
 
 日常可直接运行 `docker compose -f .docker/compose.yaml run --rm render`；渲染其他文件时，在该命令后追加 `quarto render other.qmd --to zufe-thesis-pdf`。容器终端可直接运行 `quarto render index.qmd`。
 
+导出 Word：
+
+```sh
+docker compose -f .docker/compose.yaml run --rm render \
+  quarto render index.qmd --to zufe-thesis-docx
+```
+
+Word 文件保存到宿主机的 `_output/index.docx`。镜像里的字体用于容器排版，不会安装到宿主机，也不会嵌入 DOCX；在 Word 中查看和编辑时仍需宿主机具备对应字体，见 [Word 导出说明](docx.md)。
+
 ### 三、离线渲染
 
 已有镜像可关闭网络渲染，远程字体来源不可用不影响它：

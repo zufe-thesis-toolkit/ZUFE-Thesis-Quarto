@@ -55,6 +55,19 @@ quarto render index.qmd --to zufe-thesis-pdf
 
 模板项目输出为 `_output/index.pdf`。
 
+### 1.3 导出 Word（开发中）
+
+同一份 QMD 可直接导出可编辑 Word：
+
+```sh
+quarto render index.qmd --to zufe-thesis-docx
+```
+
+输出为 `_output/index.docx`。首次在 Word 打开时更新域，并选择“更新整个目录”。
+封面、摘要、章节、文献、附录按论文顺序编排；图表、公式、脚注、算法和代码保留相应的 Word 对象。
+本功能按现有 PDF 结构实现，目前以本科示例进行版式校准；Word 与 LaTeX 的断行、数学字体和分页仍可能不同。
+使用方法、字体要求和已知差异见 [Word 导出说明](docs/docx.md)。
+
 ## 二、`index.qmd` 中 YAML 基本参数设置
 
 修改 `index.qmd` 顶部 YAML。下面保留常用字段（输出格式已由 starter 的 `_quarto.yml` 配置）：

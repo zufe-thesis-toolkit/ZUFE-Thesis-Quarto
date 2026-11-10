@@ -1,6 +1,6 @@
 # 参数参考
 
-格式名称为 `zufe-thesis-pdf`。配置写在 `_quarto.yml` 或 `index.qmd` 的 YAML 中；文档设置覆盖项目默认值。只有 `title` 必填，其余文本默认留空。
+格式名称为 `zufe-thesis-pdf`，开发中的 Word 格式为 `zufe-thesis-docx`。配置写在 `_quarto.yml` 或 `index.qmd` 的 YAML 中；文档设置覆盖项目默认值。只有 `title` 必填，其余文本默认留空。
 
 ## 一、Quarto 字段
 
@@ -11,7 +11,7 @@
 | `date` | Quarto 可解析的日期，如 `"2026-06-01"` |
 | `date-format` | 如 `"YYYY年M月"`；自由文本改用下表 `date-cn` |
 | `bibliography` | `.bib` 路径或路径列表，相对于论文入口 |
-| `format` | `zufe-thesis-pdf`，使用 XeLaTeX 生成 PDF |
+| `format` | `zufe-thesis-pdf` 使用 XeLaTeX；`zufe-thesis-docx` 导出可编辑 Word，见 [DOCX 说明](docx.md) |
 | `classoption` | 其他 ctexbook 选项，如 `twoside`；不能用 `fontset` 覆盖内置字体映射 |
 | `include-in-header` | 高级 LaTeX 导言区 `.tex` 文件 |
 
@@ -25,6 +25,7 @@
 | `report-style` | `0`（默认）/ `1` / `2` | 本科论文 / 实践 1 / 实践 2；硕博忽略 |
 | `anonymous` | 布尔，`false` | 匿名输出，规则见下 |
 | `provenance` | 布尔，`true` | 模板来源 PDF 元数据；匿名时关闭 |
+| `docx-toc` | 布尔，`true` | 仅 Word：在摘要后插入目录；不要改成通用的 `toc: true` |
 | `title-en` | 文本 | 英文题目 |
 | `abstract-title` | 文本，默认 `title` | 摘要页中文题目 |
 | `subtitle-enabled` | 布尔，`false` | 是否显示副标题 |

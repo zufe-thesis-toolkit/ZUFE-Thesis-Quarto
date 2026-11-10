@@ -4,6 +4,27 @@ version: 1.0.0
 quarto-required: ">=1.10.18"
 contributes:
   formats:
+    docx:
+      reference-doc: reference.docx
+      csl: gb7714-2015-numeric.csl
+      cite-method: citeproc
+      filters:
+        - docx-prepare.lua
+        - quarto
+        - docx-finalize.lua
+      # The thesis filter inserts the editable TOC after the abstracts.
+      toc: false
+      number-sections: true
+      lang: zh
+      crossref:
+        chapters: true
+        fig-title: 图
+        tbl-title: 表
+        fig-prefix: 图
+        tbl-prefix: 表
+        eq-prefix: 式
+        sec-prefix: 第
+        title-delim: "　"
     pdf:
       pdf-engine: xelatex
       latex-tinytex: false

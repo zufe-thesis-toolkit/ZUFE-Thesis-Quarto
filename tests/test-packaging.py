@@ -17,6 +17,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -179,6 +180,27 @@ class PackagingTests(unittest.TestCase):
         git("init", "--quiet", directory=project)
         run(["quarto", "add", str(self.archive), "--no-prompt"], project)
         self.assertEqual(guard.read_bytes(), original)
+
+    def test_installed_extension_renders_word_without_private_fonts(self):
+        for mode, project in self.projects.items():
+            with self.subTest(mode=mode):
+                entry = project / ("index.qmd" if mode == "template" else "word-check.qmd")
+                if mode == "add":
+                    entry.write_text("---\ntitle: 安装包 Word 验证\nbibliography: word-check.bib\n---\n\n"
+                                     "# 正文\n\n安装包导出 [@knuth1984]。\n\n"
+                                     "::: {.thesis-appendix title=补充材料}\n附录正文。\n:::\n", encoding="utf-8")
+                    shutil.copy2(ROOT / "references.bib", project / "word-check.bib")
+                run(["quarto", "render", entry.name, "--to", "zufe-thesis-docx"], project)
+                destination = project / ("_output" if mode == "template" else "") / entry.with_suffix(".docx").name
+                with zipfile.ZipFile(destination) as archive:
+                    body = ET.fromstring(archive.read("word/document.xml"))
+                    text = "".join(body.itertext())
+                    self.assertIn("算法 1" if mode == "template" else "安装包导出", text)
+                    self.assertIn("附录A", text)
+                    self.assertIn("Knuth", text)
+                    for name in archive.namelist():
+                        if name.endswith((".xml", ".rels")):
+                            ET.fromstring(archive.read(name))
 
     def test_starter_ignores_generated_files_but_keeps_sources(self):
         project = self.projects["template"]
