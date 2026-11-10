@@ -126,7 +126,7 @@ class DocxTests(unittest.TestCase):
         shutil.copytree(ROOT / "_extensions", cls.workspace / "_extensions",
                         ignore=shutil.ignore_patterns("fonts", "__pycache__"))
         shutil.copy(ROOT / "references.bib", cls.workspace / "references.bib")
-        shutil.copy(ROOT / "_extensions/zufe-thesis/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png",
+        shutil.copy(ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png",
                     cls.workspace / "figure.png")
         cls.document, cls.files, cls.log = cls.render("complete", METADATA + CONTENT)
 

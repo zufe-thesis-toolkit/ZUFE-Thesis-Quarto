@@ -1,6 +1,6 @@
 # 参数参考
 
-格式名称为 `zufe-thesis-pdf`，开发中的 Word 格式为 `zufe-thesis-docx`。配置写在 `_quarto.yml` 或 `index.qmd` 的 YAML 中；文档设置覆盖项目默认值。只有 `title` 必填，其余文本默认留空。
+PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。配置写在 `_quarto.yml` 或 `index.qmd` 的 YAML 中；文档设置覆盖项目默认值。只有 `title` 必填，其余文本默认留空。
 
 ## 一、Quarto 字段
 

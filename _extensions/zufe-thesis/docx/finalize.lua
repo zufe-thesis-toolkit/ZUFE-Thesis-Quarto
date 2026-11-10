@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Finish native Word layout, object numbering, and the editable contents field.
 local stringify = pandoc.utils.stringify
-local code = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "docx-code.lua"}))
+local code = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "code.lua"}))
 
 local function size_text_table(tab)
   for _, spec in ipairs(tab.colspecs) do if spec[2] then return end end

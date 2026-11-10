@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Arrange semantic thesis sections before Quarto resolves DOCX cross-references.
 local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
-local thesis = dofile(pandoc.path.join({directory, "thesis.lua"}))
-local latex = dofile(pandoc.path.join({directory, "docx-latex.lua"}))
+local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
+local latex = dofile(pandoc.path.join({directory, "latex.lua"}))
 local stringify = pandoc.utils.stringify
 
 local function inline(value)
@@ -92,7 +92,7 @@ local function cover(meta, zufe)
     or degree_name .. "学位论文"
   meta.ThesisRunningHeader = pandoc.MetaString(school .. kind)
   if not zufe.anonymous then
-    local file = assert(io.open(pandoc.path.join({directory, "zufe-quarto-assets/InitFile/bachelor/schoolLogo.png"}), "rb"))
+    local file = assert(io.open(pandoc.path.join({directory, "../pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png"}), "rb"))
     pandoc.mediabag.insert("zufe-school-logo.png", "image/png", file:read("*a"))
     file:close()
     local image = pandoc.Image({}, "zufe-school-logo.png", "", pandoc.Attr("", {}, {width = "50mm"}))

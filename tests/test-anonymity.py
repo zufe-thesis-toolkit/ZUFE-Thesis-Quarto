@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / '_extensions/zufe-thesis'
-CLS = (EXT / 'zufe-quarto.cls').read_text()
+CLS = (EXT / 'pdf/zufe-quarto.cls').read_text()
 MODES = (('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doctor', 0))
 
 
@@ -36,7 +36,7 @@ zufe-thesis:
 AcknowledgementSentinel
 :::
 """
-                    result = subprocess.run(['quarto', 'pandoc', '--from=markdown', '--to=json', '--lua-filter=' + str(EXT / 'zufe.lua')], input=source, capture_output=True, text=True)
+                    result = subprocess.run(['quarto', 'pandoc', '--from=markdown', '--to=json', '--lua-filter=' + str(EXT / 'pdf/filter.lua')], input=source, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     doc = json.loads(result.stdout)
                     meta = doc['meta']; mapped = meta['zufe']['c']

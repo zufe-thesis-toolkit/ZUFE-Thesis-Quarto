@@ -39,7 +39,7 @@ PDF 模板使用以下字体。Docker 本地构建会安装，本机路线需准
 | 西文正文 | Times New Roman 常规、粗体、斜体、粗斜体 | 历史 corefonts `times32.exe` |
 | 西文无衬线、代码、小型大写等 | Latin Modern | TeX Live 的 `lm` 包 |
 
-不采用 Docker 方案时，需将有权使用的字体放入 `_extensions/zufe-thesis/zufe-quarto-assets/fonts/`（从 GitHub 安装时路径中可能多一层作者名），文件名如下：
+不采用 Docker 方案时，需将有权使用的字体放入 `_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/`（从 GitHub 安装时路径中可能多一层作者名），文件名如下：
 
 ```text
 simsun.ttf（也支持 simsun.ttc）

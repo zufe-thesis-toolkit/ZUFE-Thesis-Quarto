@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXTENSION = ROOT / "_extensions" / "zufe-thesis"
+EXTENSION = ROOT / "_extensions" / "zufe-thesis" / "pdf"
 LABELS = (
     ("abstract-cn", "摘要：", "abstractCN", True),
     ("keywords-cn", "关键词：", "keywordsCN", True),

@@ -44,7 +44,7 @@ docker run --rm --init --network none \
   --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local
 ```
 
-开发检查见 [CONTRIBUTING](../CONTRIBUTING.md)。
+开发检查见 [CONTRIBUTING](../.github/CONTRIBUTING.md)。
 
 ## 四、基础镜像入口
 

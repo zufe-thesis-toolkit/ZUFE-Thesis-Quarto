@@ -9,7 +9,6 @@ docs/
 tests/
 scripts/
 .docker/
-CONTRIBUTING.md
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf
 /*.docx

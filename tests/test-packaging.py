@@ -22,7 +22,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 EXTENSION = Path("_extensions/zufe-thesis")
-FONT_DIRECTORY = EXTENSION / "zufe-quarto-assets/fonts"
+FONT_DIRECTORY = EXTENSION / "pdf/zufe-quarto-assets/fonts"
 FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
@@ -93,7 +93,7 @@ class PackagingTests(unittest.TestCase):
         # 将维护文件重新注入发行包，独立检验 Quarto 安装时的过滤规则。
         with zipfile.ZipFile(cls.archive, "a") as archive:
             cls.release_files = set(archive.namelist())
-            for name in ("README.md", ".gitattributes", "CONTRIBUTING.md",
+            for name in (".github/README.md", ".gitattributes", ".github/CONTRIBUTING.md",
                          "scripts/private.py", "tests/private.py", "docs/options.md",
                          ".docker/Dockerfile", ".github/workflows/check.yml", *HIDDEN_SENTINELS):
                 archive.writestr(name, "maintenance sentinel\n")
@@ -151,11 +151,11 @@ class PackagingTests(unittest.TestCase):
                           if name == ".dockerignore" or name.startswith((".docker/", ".devcontainer/"))},
                          CONSUMER_DOCKER_FILES)
         self.assertFalse({name for name in self.release_files
-                          if Path(name).parts[0] in {"scripts", "tests", "docs", ".github", "CONTRIBUTING.md"}})
+                          if Path(name).parts[0] in {"scripts", "tests", "docs", ".github"}})
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):
                 for name in (
-                    "scripts", "tests", "docs", ".docker", ".devcontainer", ".github", ".work", "CONTRIBUTING.md",
+                    "scripts", "tests", "docs", ".docker", ".devcontainer", ".github", ".work",
                     ".gitattributes", ".quartoignore", ".dockerignore", *HIDDEN_SENTINELS,
                 ):
                     self.assertFalse((project / name).exists(), name)
@@ -213,10 +213,10 @@ class PackagingTests(unittest.TestCase):
         # 即使尚未 preview、甚至尚未创建输出，Git 也应能识别这些路径。
         ignored = git("check-ignore", "--no-index", *generated, directory=project).splitlines()
         self.assertEqual(set(ignored), set(generated))
-        namespaced = project / "_extensions/Example/zufe-thesis"
+        namespaced = project / "_extensions/Example/zufe-thesis/pdf"
         (namespaced / "zufe-quarto-assets/misc").mkdir(parents=True)
-        shutil.copy2(ROOT / EXTENSION / "zufe-quarto.cls", namespaced / "zufe-quarto.cls")
-        shutil.copy2(ROOT / EXTENSION / "zufe-quarto-assets/misc/abstract.tex",
+        shutil.copy2(ROOT / EXTENSION / "pdf/zufe-quarto.cls", namespaced / "zufe-quarto.cls")
+        shutil.copy2(ROOT / EXTENSION / "pdf/zufe-quarto-assets/misc/abstract.tex",
                      namespaced / "zufe-quarto-assets/misc/abstract.tex")
         for suffix in (".tex", ".pdf"):
             shutil.copy2(ROOT / "assets" / f"workflow{suffix}", project / "assets" / f"index{suffix}")
@@ -224,9 +224,9 @@ class PackagingTests(unittest.TestCase):
         staged = git("ls-files", "-z", directory=project).split("\0")
         for name in (
             ".gitignore", "index.qmd", "_quarto.yml", "assets/workflow.tex", "assets/workflow.pdf",
-            "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/zufe-quarto.cls",
-            "_extensions/Example/zufe-thesis/zufe-quarto.cls",
-            "_extensions/Example/zufe-thesis/zufe-quarto-assets/misc/abstract.tex",
+            "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/pdf/zufe-quarto.cls",
+            "_extensions/Example/zufe-thesis/pdf/zufe-quarto.cls",
+            "_extensions/Example/zufe-thesis/pdf/zufe-quarto-assets/misc/abstract.tex",
         ):
             self.assertIn(name, staged)
 
@@ -330,7 +330,7 @@ class PackagingTests(unittest.TestCase):
                         guard.write(f"\n/{stem}.tex\n/{stem}.pdf\n/{stem}_files/\n")
                     git("add", "-A", directory=project)
                     baseline = git("ls-files", "-z", directory=project)
-                    for name in (entry, "references.bib", "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/zufe-quarto.cls"):
+                    for name in (entry, "references.bib", "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/pdf/zufe-quarto.cls"):
                         self.assertIn(name, baseline.split("\0"))
                     run(["quarto", "render", entry, "--to", "zufe-thesis-pdf"], project)
                     self.assertTrue(paper.with_suffix(".pdf").is_file())

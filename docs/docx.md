@@ -1,4 +1,4 @@
-# Word 导出（开发中）
+# Word 导出
 
 ```sh
 quarto render index.qmd --to zufe-thesis-docx
@@ -54,4 +54,4 @@ quarto render index.qmd --to zufe-thesis-docx
 
 DOCX 按当前 PDF 的章节、纸张、边距、字体和间距重建，不直接套用存在差异的上游历史 Word 手册。LaTeX 不原生导出 Word；两条渲染路径的断行、数学排版、浮动图表和引用标点可能不同，不能保证任意稿件逐页一致。
 
-本科示例已用 macOS Word 16.107 逐页校准；硕博及实践模式仅完成结构检查，Windows Word、WPS 尚未逐页验收。LibreOffice 的表格位置和字体替换也可能不同。正式提交仍需检查实际 Word 文件及院系要求；维护者验收步骤见 [CONTRIBUTING](../CONTRIBUTING.md)。
+本科示例已用 macOS Word 16.107 逐页校准；硕博及实践模式仅完成结构检查，Windows Word、WPS 尚未逐页验收。LibreOffice 的表格位置和字体替换也可能不同。正式提交仍需检查实际 Word 文件及院系要求；维护者验收步骤见 [CONTRIBUTING](../.github/CONTRIBUTING.md)。

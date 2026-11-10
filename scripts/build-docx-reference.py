@@ -315,5 +315,5 @@ def build(destination: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "_extensions/zufe-thesis/reference.docx")
+    parser.add_argument("--output", type=Path, default=ROOT / "_extensions/zufe-thesis/docx/reference.docx")
     build(parser.parse_args().output)

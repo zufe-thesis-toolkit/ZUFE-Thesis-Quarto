@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
-local thesis = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "thesis.lua"}))
+local thesis = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "../shared/thesis.lua"}))
 
 local function style_table(tab)
   -- Match the upstream table examples, without changing raw LaTeX tables.
