@@ -63,8 +63,6 @@ docker tag zufe-base:local zufe-quarto-base:local
 docker image rm zufe-base:local
 ```
 
-这只调整本地标签，不下载镜像或字体；启动脚本仍会核对固定摘要与平台。v2.0.0 ZIP 保留旧版脚本；v2.0.1 起的 Release ZIP 已使用新命名，旧项目也可单独更新上述两个文件。
-
 `.docker/Dockerfile` 用于发布公共基础镜像；用户入口自动构建 `.docker/Dockerfile.local`，补装字体后启动容器。已有相同摘要和平台的本地基础镜像时直接复用，否则按 **GHCR → 南大 → DaoCloud** 顺序探测，无需登录。
 
 每个连接探针最多等待 **6 秒**，完整镜像下载不受这个时限约束。探针失败或镜像拉取明确失败时尝试下一站；字体安装等构建错误直接报错。各入口使用同一固定摘要，选源不会更换字体或排版环境。
