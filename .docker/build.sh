@@ -22,7 +22,7 @@ case "$base" in
     *) echo 'Dockerfile.local must pin BASE_IMAGE by digest' >&2; exit 1 ;;
 esac
 digest=${base##*@}
-local_base=zufe-base:local@$digest
+local_base=zufe-quarto-base:local@$digest
 registries=${ZUFE_BASE_REGISTRY:-$(cat .docker/registries.txt)}
 selected=
 # The identical digest can be reused regardless of which registry supplied it.
@@ -61,7 +61,7 @@ if [ -z "$selected" ]; then
     done
 fi
 [ -n "$selected" ] || { echo 'No base-image registry is available' >&2; exit 1; }
-docker tag "$selected" zufe-base:local
+docker tag "$selected" zufe-quarto-base:local
 cached=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$local_base" 2>/dev/null) || cached=
 if [ "$cached" = "$platform" ]; then
     if [ "$selected" != "$local_base" ]; then docker image rm "$selected"; fi
@@ -70,7 +70,7 @@ else
     # Classic image stores may need the pull reference to retain digest evidence.
     echo 'Keeping the registry reference for digest validation on this Docker image store.'
 fi
-echo 'Using verified base: zufe-base:local'
+echo 'Using verified base: zufe-quarto-base:local'
 # Keep the build on the current daemon, where the verified base is stored.
 unset BUILDX_BUILDER
 docker build --platform "$platform" --build-arg "BASE_REF=$selected" \

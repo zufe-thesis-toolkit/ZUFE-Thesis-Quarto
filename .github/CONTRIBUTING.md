@@ -62,3 +62,5 @@ python3 scripts/verify.py --package-only --work-dir .work/release
 ### 3.2 Docker 依赖
 
 依赖变化时同步 `scripts/verify.py.lock`，发布新基础镜像并更新 `.docker/Dockerfile.local` 的摘要。`docker-base-*` 标签触发基础镜像发布；字体获取变化还需检查首次构建与[离线渲染](../docs/docker.md#三离线渲染)。普通论文和文档修改无需重建基础镜像。
+
+仅调整宿主机启动脚本中的本地镜像标签时，同步两个平台的脚本、相关测试预期与使用文档即可，无需重发公共基础镜像或修改固定摘要。

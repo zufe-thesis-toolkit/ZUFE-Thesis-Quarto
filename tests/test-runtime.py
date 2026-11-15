@@ -184,7 +184,7 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.base = next(line.removeprefix("ARG BASE_IMAGE=")
                          for line in (docker_files / "Dockerfile.local").read_text().splitlines()
                          if line.startswith("ARG BASE_IMAGE="))
-        self.local_base = "zufe-base:local@" + self.base.split("@")[-1]
+        self.local_base = "zufe-quarto-base:local@" + self.base.split("@")[-1]
         self.bin = self.workspace / "bin"
         self.bin.mkdir()
         (self.bin / "driver.py").write_text(self.DRIVER, encoding="utf-8")
@@ -239,7 +239,7 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(args[args.index("--file") + 1], ".docker/Dockerfile.local")
         self.assertEqual(args[args.index("--platform") + 1], "linux/arm64")
         selected = f"{registry}/{self.base}" if registry else self.local_base
-        self.assertEqual(self.commands("tag"), [["tag", selected, "zufe-base:local"]])
+        self.assertEqual(self.commands("tag"), [["tag", selected, "zufe-quarto-base:local"]])
         removed = [args for args in self.commands("image") if args[1] == "rm"]
         self.assertEqual(removed, [["image", "rm", f"{registry}/{self.base}"]]
                          if registry and not keep_reference else [])
@@ -254,7 +254,7 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
 
     def test_verified_local_digest_retags_alias_without_downloads(self):
         result = self.run_bootstrap({"cached": {self.local_base: "linux/arm64",
-                                               "zufe-base:local": "linux/amd64"}})
+                                               "zufe-quarto-base:local": "linux/amd64"}})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.commands("curl"), [])
         self.assertEqual(self.commands("pull"), [])
@@ -272,7 +272,7 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertNotIn("--builder", build["args"])
 
     def test_stale_or_wrong_platform_alias_is_replaced(self):
-        for platform, reference in [("linux/arm64", "zufe-base:local@sha256:" + "0" * 64),
+        for platform, reference in [("linux/arm64", "zufe-quarto-base:local@sha256:" + "0" * 64),
                                     ("linux/amd64", self.local_base)]:
             with self.subTest(platform=platform):
                 result = self.run_bootstrap({"cached": {reference: platform}, "probes": {"ghcr.io": 200}})

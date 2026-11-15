@@ -1,6 +1,6 @@
 # Docker 使用
 
-Docker 自动拉取固定摘要的公共基础镜像（Quarto、TeX、宏包与检查依赖），再在本机下载并安装指定字体，得到 `zufe-quarto:local`，无需字体卷或宿主机字体。首次需要联网，之后复用已有镜像层。
+Docker 自动拉取固定摘要的公共基础镜像 `zufe-quarto-base`（Quarto、TeX、宏包与检查依赖），在本地标记为 `zufe-quarto-base:local`，再下载并安装指定字体，得到 `zufe-quarto:local`，无需字体卷或宿主机字体。首次需要联网，之后复用已有镜像层。
 
 > [!CAUTION]
 > **本地镜像 `zufe-quarto:local`、其归档及构建缓存含字体，不得发布或分享。** 公共基础镜像不含指定字体。自动安装不替代字体授权，来源与许可见[依赖说明](dependency.md#二字体与许可)。
@@ -47,6 +47,23 @@ docker run --rm --init --network none \
 开发检查见 [CONTRIBUTING](../.github/CONTRIBUTING.md)。
 
 ## 四、基础镜像入口
+
+镜像名称按用途区分，两个本地镜像均使用 `local` 标签：
+
+| 用途 | 镜像名称 |
+| --- | --- |
+| 公共基础镜像 | `ghcr.io/seraphinaglacia/zufe-quarto-base`（按固定摘要拉取） |
+| 本地基础镜像 | `zufe-quarto-base:local` |
+| 安装字体后的本地镜像 | `zufe-quarto:local` |
+
+从旧版升级时，先更新 `.docker/build.cmd` 与 `.docker/build.sh`。若本地仍有 `zufe-base:local`，且尚无 `zufe-quarto-base:local`，可迁移已有标签：
+
+```sh
+docker tag zufe-base:local zufe-quarto-base:local
+docker image rm zufe-base:local
+```
+
+这只调整本地标签，不下载镜像或字体；启动脚本仍会核对固定摘要与平台。已发布的 v2.0.0 ZIP 保留旧版脚本，使用新命名需获取当前仓库版本或更新上述两个文件。
 
 `.docker/Dockerfile` 用于发布公共基础镜像；用户入口自动构建 `.docker/Dockerfile.local`，补装字体后启动容器。已有相同摘要和平台的本地基础镜像时直接复用，否则按 **GHCR → 南大 → DaoCloud** 顺序探测，无需登录。
 

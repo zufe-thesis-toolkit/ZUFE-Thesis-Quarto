@@ -20,7 +20,7 @@ for /f "usebackq tokens=1,* delims==" %%A in (".docker\Dockerfile.local") do if 
 if not defined base_image goto unpinned
 if "%base_image:@sha256:=%"=="%base_image%" goto unpinned
 set "digest=%base_image:*@=%"
-set "local_base=zufe-base:local@%digest%"
+set "local_base=zufe-quarto-base:local@%digest%"
 set "image=%ZUFE_QUARTO_IMAGE%"
 if not defined image set "image=zufe-quarto:local"
 set "selected="
@@ -46,7 +46,7 @@ if defined selected goto build
 echo No configured registry could supply the pinned base image. >&2
 goto done
 :build
-call docker tag "%selected%" zufe-base:local
+call docker tag "%selected%" zufe-quarto-base:local
 if errorlevel 1 goto done
 set "short_ref="
 for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%local_base%" 2^>nul') do if "%%P"=="%platform%" set "short_ref=1"
@@ -57,7 +57,7 @@ if defined short_ref (
 ) else (
   echo Keeping the registry reference for digest validation on this Docker image store.
 )
-echo Using verified base: zufe-base:local for %platform%.
+echo Using verified base: zufe-quarto-base:local for %platform%.
 rem Keep the build on the current daemon, where the verified base is stored.
 set "BUILDX_BUILDER="
 call docker build --platform "%platform%" --build-arg "BASE_REF=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
