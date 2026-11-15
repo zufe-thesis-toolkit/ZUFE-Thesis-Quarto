@@ -8,9 +8,9 @@
 
 <p align="center">
   <a href="https://quarto.org/docs/extensions/"><img src="https://img.shields.io/badge/Extension-ZUFE%20thesis%20PDF-75aadb?logo=quarto&logoColor=white" alt="Quarto extension: thesis PDF" /></a>
-  <a href="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest"><img src="https://img.shields.io/github/v/release/SeraphinaGlacia/ZUFE-Thesis-Quarto?display_name=tag&label=Latest%20release" alt="Latest release" /></a>
-  <a href="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/LICENSE"><img src="https://img.shields.io/github/license/SeraphinaGlacia/ZUFE-Thesis-Quarto?label=License" alt="License" /></a>
-  <a href="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto"><img src="https://img.shields.io/github/stars/SeraphinaGlacia/ZUFE-Thesis-Quarto?style=social" alt="GitHub stars" /></a>
+  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest"><img src="https://img.shields.io/github/v/release/zufe-thesis-toolkit/ZUFE-Thesis-Quarto?display_name=tag&label=Latest%20release" alt="Latest release" /></a>
+  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zufe-thesis-toolkit/ZUFE-Thesis-Quarto?label=License" alt="License" /></a>
+  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto"><img src="https://img.shields.io/github/stars/zufe-thesis-toolkit/ZUFE-Thesis-Quarto?style=social" alt="GitHub stars" /></a>
 </p>
 
 <p align="center">用 Quarto Markdown 撰写浙江财经大学论文，基于 <a href="https://github.com/sqsssq/ZUFE-Thesis">ZUFE-Thesis</a> 的 LaTeX 排版渲染 PDF。</p>
@@ -34,16 +34,16 @@
 ```sh
 mkdir my-thesis
 cd my-thesis
-quarto use template https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
 若已有论文项目，只需安装扩展，再设置 `format: zufe-thesis-pdf`：
 
 ```sh
-quarto add https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-开发版可将上述 ZIP 地址换成 `SeraphinaGlacia/ZUFE-Thesis-Quarto`，它跟随仓库默认分支的最新提交。
+开发版可将上述 ZIP 地址换成 `zufe-thesis-toolkit/ZUFE-Thesis-Quarto`，它跟随仓库默认分支的最新提交。
 
 ### 1.2 写作与渲染
 
@@ -96,7 +96,7 @@ zufe-thesis:  # 论文模板的专用设置
 ---
 ```
 
-详情可见 [`index.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/index.qmd#L1-L24)
+详情可见 [`index.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/index.qmd#L1-L24)
 
 | 用途 | `degree` | `report-style` |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ zufe-thesis:  # 论文模板的专用设置
 
 博士页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
 
-全部选项见[参数参考](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
+全部选项见[参数参考](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 
 ## 三、最佳写作实践
 
@@ -137,7 +137,7 @@ zufe-thesis:  # 论文模板的专用设置
 {{< include article/acknowledgements.qmd >}}
 ```
 
-详情可见 [`index.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/index.qmd#L26-L36)
+详情可见 [`index.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/index.qmd#L26-L36)
 
 ### 3.2 双语摘要
 
@@ -153,7 +153,7 @@ This paper introduces collaborative thesis writing with Quarto.
 :::
 ```
 
-详情可见 [`article/abstract.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/abstract.qmd#L1-L11)
+详情可见 [`article/abstract.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/article/abstract.qmd#L1-L11)
 
 ### 3.3 图、表、公式与引用
 
@@ -183,7 +183,7 @@ $$ {#eq-mean}
 已有文献可这样引用 [@knuth1984]。
 ```
 
-详情可见 [`article/method.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/method.qmd#L1-L32) 和 [`references.bib`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/references.bib#L1-L15)
+详情可见 [`article/method.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/article/method.qmd#L1-L32) 和 [`references.bib`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/references.bib#L1-L15)
 
 > [!NOTE]
 > 标题层级、图表标签与 `@...` 引用都是 Quarto 通用语法。编号则会自动生成，不需要手动编辑“图 2.1”。
@@ -200,7 +200,7 @@ $$ {#eq-mean}
 :::
 ```
 
-详情可见 [`article/appendix.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/appendix.qmd#L1-L61)
+详情可见 [`article/appendix.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/article/appendix.qmd#L1-L61)
 
 ### 3.5 致谢
 
@@ -212,7 +212,7 @@ $$ {#eq-mean}
 :::
 ```
 
-详情可见 [`article/acknowledgements.qmd`](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/blob/main/article/acknowledgements.qmd#L1-L5)
+详情可见 [`article/acknowledgements.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/article/acknowledgements.qmd#L1-L5)
 
 > [!NOTE]
 > 普通正文按 include 顺序排列；摘要、附录和致谢由扩展放到固定位置。附录可有多个，本科实践和匿名模式会省略致谢。完成后回到根目录渲染 `index.qmd`，检查最终 PDF。
@@ -222,7 +222,7 @@ $$ {#eq-mean}
 - [Docker 使用](../docs/docker.md)：构建、VS Code 预览和命令行渲染。
 - [依赖说明](../docs/dependency.md)：本机工具、宏包、字体来源与许可。
 - [参数参考](../docs/options.md)与[写作指南](../docs/writing.md)：配置、正文组织和排版示例。
-- [开发与验收](CONTRIBUTING.md)、[CI](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/releases)。
+- [开发与验收](CONTRIBUTING.md)、[CI](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases)。
 
 新增代码使用 [AGPL-3.0](../LICENSE)；上游模板保留 [MIT](../_extensions/zufe-thesis/pdf/LICENSE-MIT)。
 

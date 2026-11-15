@@ -699,7 +699,7 @@ def font_integration_checks(source: str, work_dir: Path) -> None:
     project = work_dir / "font-integration" / "project_with spaces 中文"
     logs = work_dir / "font-integration" / "logs"
     extension = install(source, project, logs)
-    namespaced = project / "_extensions/SeraphinaGlacia/zufe-thesis"
+    namespaced = project / "_extensions/zufe-thesis-toolkit/zufe-thesis"
     if extension != namespaced:
         namespaced.parent.mkdir(parents=True, exist_ok=True)
         extension.rename(namespaced)

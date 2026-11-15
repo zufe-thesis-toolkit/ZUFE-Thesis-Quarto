@@ -76,7 +76,7 @@ RUN --mount=type=bind,source=scripts,target=/opt/zufe/verification,readonly \
     && rm /tmp/verify-requirements.txt \
     && rm -rf /tmp/zufe-uv-cache
 COPY LICENSE /opt/zufe/LICENSE
-LABEL org.opencontainers.image.source="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto" \
+LABEL org.opencontainers.image.source="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto" \
       org.opencontainers.image.title="ZUFE Quarto base" \
       org.opencontainers.image.description="Quarto and TeX tools; project-specific fonts are installed locally."
 USER vscode

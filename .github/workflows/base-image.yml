@@ -10,11 +10,11 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/seraphinaglacia/zufe-quarto-base
+  IMAGE: ghcr.io/zufe-thesis-toolkit/zufe-quarto-base
 
 jobs:
   build:
-    if: github.repository == 'SeraphinaGlacia/ZUFE-Thesis-Quarto'
+    if: github.repository == 'zufe-thesis-toolkit/ZUFE-Thesis-Quarto'
     strategy:
       fail-fast: false
       matrix:
