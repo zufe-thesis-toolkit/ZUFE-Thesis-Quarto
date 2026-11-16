@@ -52,18 +52,9 @@ docker run --rm --init --network none \
 
 | 用途 | 镜像名称 |
 | --- | --- |
-| 公共基础镜像 | `ghcr.io/seraphinaglacia/zufe-quarto-base`（按固定摘要拉取） |
+| 公共基础镜像 | `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base`（按固定摘要拉取） |
 | 本地基础镜像 | `zufe-quarto-base:local` |
 | 安装字体后的本地镜像 | `zufe-quarto:local` |
-
-仓库已迁入 `zufe-thesis-toolkit` 组织，当前版本继续使用上表中的公共基础镜像及原固定摘要，已下载的安装包仍可使用。
-
-从旧版升级时，先更新 `.docker/build.cmd` 与 `.docker/build.sh`。若本地仍有 `zufe-base:local`，且尚无 `zufe-quarto-base:local`，可迁移已有标签：
-
-```sh
-docker tag zufe-base:local zufe-quarto-base:local
-docker image rm zufe-base:local
-```
 
 `.docker/Dockerfile` 用于发布公共基础镜像；用户入口自动构建 `.docker/Dockerfile.local`，补装字体后启动容器。已有相同摘要和平台的本地基础镜像时直接复用，否则按 **GHCR → 南大 → DaoCloud** 顺序探测，无需登录。
 

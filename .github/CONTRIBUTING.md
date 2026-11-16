@@ -65,4 +65,4 @@ python3 scripts/verify.py --package-only --work-dir .work/release
 
 仅调整宿主机启动脚本中的本地镜像标签时，同步两个平台的脚本、相关测试预期与使用文档即可，无需重发公共基础镜像或修改固定摘要。
 
-仓库迁入 `zufe-thesis-toolkit` 后，基础镜像发布工作流将新镜像推送到 `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base`。当前固定摘要仍引用个人账号下的公共镜像；保留该镜像，供现有版本及已下载的安装包使用。首次发布组织镜像后，先在 GitHub Packages 中将其设为公开，确认两个架构均可匿名拉取，再更新 `.docker/Dockerfile.local` 的命名空间与摘要。
+基础镜像发布到 `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base`。确认镜像公开且两个架构均可匿名拉取后，再将 `.docker/Dockerfile.local` 固定到通过检查的多架构摘要。

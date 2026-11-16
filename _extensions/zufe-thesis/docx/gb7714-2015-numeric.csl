@@ -2,8 +2,8 @@
 <style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text" name-as-sort-order="all" sort-separator=" " demote-non-dropping-particle="never" initialize-with=" " initialize-with-hyphen="false" page-range-format="expanded" default-locale="zh-CN">
   <info>
     <title>ZUFE Thesis Quarto (GB/T 7714-2015 numeric, preserved name case)</title>
-    <id>https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/styles/gb7714-2015-numeric</id>
-    <link href="https://github.com/SeraphinaGlacia/ZUFE-Thesis-Quarto/styles/gb7714-2015-numeric" rel="self"/>
+    <id>https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/styles/gb7714-2015-numeric</id>
+    <link href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/styles/gb7714-2015-numeric" rel="self"/>
     <link href="http://www.zotero.org/styles/china-national-standard-gb-t-7714-2015-numeric" rel="template"/>
     <link href="https://std.samr.gov.cn/gb/search/gbDetailed?id=71F772D8055ED3A7E05397BE0A0AB82A" rel="documentation"/>
     <author>
