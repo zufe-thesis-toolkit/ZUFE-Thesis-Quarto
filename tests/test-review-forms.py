@@ -261,6 +261,23 @@ class ReviewFormTests(unittest.TestCase):
         self.assertEqual(len(tables), 3 if graduate else 1, kind)
         rows = [[word_text(cell) for cell in row.findall("{*}tc")] for row in tables[0].findall("{*}tr")]
         if graduate:
+            school = children[titles[0] - 1]
+            self.assertEqual(word_text(school), "浙江财经大学")
+            for heading, half_points in [(school, 44), (form[0], 44), (tables[1], 24), (tables[2], 24)]:
+                for run in heading.iter(W + "r"):
+                    if not word_text(run):
+                        continue
+                    props = run.find(W + "rPr")
+                    self.assertIsNotNone(props)
+                    self.assertIsNotNone(props.find(f"{W}sz[@{W}val='{half_points}']"))
+                    bold = props.find(W + "b")
+                    self.assertIsNotNone(bold)
+                    self.assertNotIn(bold.get(W + "val"), ("0", "false", "off"))
+                    if half_points == 44:
+                        self.assertIsNotNone(props.find(f"{W}rFonts[@{W}eastAsia='SimSun']"))
+                        spacing = props.find(W + "spacing")
+                        self.assertIsNotNone(spacing)
+                        self.assertIn(int(spacing.get(W + "val")), range(30, 61))
             self.assertEqual(rows[0], ["论文题目", compact(TITLE)])
             self.assertEqual(rows[1], ["专业名称", FIELDS["major"], "送审编号", ""])
             self.assertEqual(rows[2][-2:], ["满分", "评分"])
@@ -281,6 +298,16 @@ class ReviewFormTests(unittest.TestCase):
             for row in rows[3:5]:
                 self.assertRegex(row[1], r"^签名[:：]?年月日$")
         else:
+            title_parts = []
+            for run in form[0].iter(W + "r"):
+                text = "".join(node.text or "" for node in run.iter(W + "t"))
+                if text.strip():
+                    self.assertIsNotNone(run.find(f"{W}rPr/{W}sz[@{W}val='36']"))
+                spacing = run.find(f"{W}rPr/{W}spacing")
+                if spacing is not None and int(spacing.get(W + "val", "0")) > 0:
+                    text = "".join(char + " " for char in text)
+                title_parts.append(text)
+            self.assertRegex("".join(title_parts), rf"践\s+{kind[-1]}\s+评")
             self.assertEqual(rows[:2], [["学院", FIELDS["department"], "学生姓名", FIELDS["author"]],
                                         ["题目", compact(TITLE)]])
             self.assertEqual(len(rows), 4)
