@@ -193,6 +193,14 @@ class DocxTests(unittest.TestCase):
                 self.assertEqual(text.count(chinese), 2)
                 self.assertEqual(text.count(english), 1)
 
+    def test_english_month_uses_the_date_before_quarto_formats_it(self):
+        source = METADATA.replace("degree: bachelor", "degree: master").replace(
+            "date: 2026-10-01", 'date: 2027-03-01\ndate-format: "[完成] YYYY"')
+        document, _, _ = self.render("year-only", source + "# 正文")
+        text = self.text(document)
+        self.assertEqual(text.count("完成 2027"), 2)
+        self.assertIn("March 2027", text)
+
     def test_native_tables_math_footnotes_and_media(self):
         self.assertEqual(len(self.data_tables(self.document)), 2)
         self.assertGreaterEqual(len(self.document.findall(".//m:oMath", NS)), 4)
