@@ -3,10 +3,10 @@
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
 % 上游基线见仓库 docs/docker.md。
-\newcommand{\zufeTemplateVersion}{2.0.2}
+\newcommand{\zufeTemplateVersion}{2.1.0}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
-    [2026/11/03 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
+    [2026/11/18 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
 
 % 学位类型（本科 / 硕士 / 博士），三者互斥，默认为本科
 \newif\ifzufeBachelor
