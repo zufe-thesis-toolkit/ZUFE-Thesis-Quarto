@@ -180,6 +180,19 @@ class DocxTests(unittest.TestCase):
         self.assertIn("2026年10月", text)
         self.assertIn("声明及论文使用的授权", text)
 
+    def test_graduate_completion_month_and_literal_overrides(self):
+        for degree, iso, chinese, english, overrides in (
+            ("master", "2027-01-02", "2027年1月", "January 2027", ""),
+            ("doctor", "2026-12-31", "自定中文", "December 2026", "  date-cn: 自定中文\n"),
+            ("master", "2028-02-29", "2028年2月", "Spring Term", "  date-en: Spring Term\n"),
+        ):
+            with self.subTest(degree=degree, iso=iso):
+                source = METADATA.replace("2026-10-01", iso).replace("  degree: bachelor", overrides + f"  degree: {degree}")
+                document, _, _ = self.render(f"date-{iso}", source + "# 正文")
+                text = self.text(document)
+                self.assertEqual(text.count(chinese), 2)
+                self.assertEqual(text.count(english), 1)
+
     def test_native_tables_math_footnotes_and_media(self):
         self.assertEqual(len(self.data_tables(self.document)), 2)
         self.assertGreaterEqual(len(self.document.findall(".//m:oMath", NS)), 4)

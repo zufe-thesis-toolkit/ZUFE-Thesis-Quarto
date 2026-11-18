@@ -43,12 +43,6 @@ local function identity(zufe, key)
   return zufe[key]
 end
 
-local function date_cn(meta, zufe)
-  if (meta["zufe-thesis"] or {})["date-cn"] then return zufe.date end
-  local year, month = stringify(zufe.date):match("^(%d%d%d%d)%-(%d%d)%-%d%d$")
-  return year and (year .. "年" .. tonumber(month) .. "月") or zufe.date
-end
-
 local function xml(text)
   return stringify(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")
 end
@@ -116,7 +110,7 @@ local function cover(meta, zufe)
                   {"所在学院", "department"}, {"专业名称", "major"}}
   if degree == "bachelor" then fields[#fields + 1] = {"班级", "class"} end
   result:insert(cover_fields(zufe, fields))
-  result:insert(line(date_cn(meta, zufe), "Thesis Cover Date"))
+  result:insert(line(zufe.date, "Thesis Cover Date"))
   result:insert(section_break(false, 850))
   if degree == "bachelor" and report == "0" then
     result:insert(line("声明及论文使用的授权", "Thesis Statement Title"))
@@ -140,7 +134,7 @@ local function cover(meta, zufe)
       result:insert(line(language == "cn" and meta.title or zufe["title-en"], "Thesis Cover Title"))
       local subtitle = zufe[language == "cn" and "subtitle" or "subtitle-en"]
       if subtitle then result:insert(line(subtitle, "Thesis Cover Subtitle")) end
-      result:insert(line(language == "cn" and date_cn(meta, zufe) or zufe["date-en"], "Thesis Cover Date"))
+      result:insert(line(language == "cn" and zufe.date or zufe["date-en"], "Thesis Cover Date"))
     end
   else
     return result

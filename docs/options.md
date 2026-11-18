@@ -8,8 +8,8 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。配置写�
 | --- | --- |
 | `title` | 中文封面题目，必填 |
 | `author` | 单一作者，支持字符串或 Quarto 结构化 `name` |
-| `date` | Quarto 可解析的日期，如 `"2026-06-01"` |
-| `date-format` | 如 `"YYYY年M月"`；自由文本改用下表 `date-cn` |
+| `date` | 完成日期，如 `"2026-06-01"`，自动生成中文年月和硕博英文扉页的年月 |
+| `date-format` | 可选的 Quarto 日期显示格式，通常省略 |
 | `bibliography` | `.bib` 路径或路径列表，相对于论文入口 |
 | `format` | `zufe-thesis-pdf` 使用 XeLaTeX；`zufe-thesis-docx` 导出可编辑 Word，见 [DOCX 说明](docx.md) |
 | `classoption` | 其他 ctexbook 选项，如 `twoside`；不能用 `fontset` 覆盖内置字体映射 |
@@ -31,8 +31,8 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。配置写�
 | `department` / `major` | 文本 | 学院 / 专业 |
 | `student-id` | 文本 | 学号，带引号保留前导零 |
 | `supervisor` / `class` | 文本 | 导师 / 班级 |
-| `date-cn` | 文本，默认格式化的 `date` | 中文日期原样覆盖，允许 `"20xx年6月"` |
-| `date-en` | 文本 | 英文日期，独立填写，如 `"June 2026"` |
+| `date-cn` | 文本，默认取 `date` 的中文年月 | 中文日期原样覆盖，允许 `"20xx年6月"` |
+| `date-en` | 文本，默认取 `date` 的英文年月 | 硕博英文扉页日期的可选覆盖，如 `"June 2026"` |
 | `keywords-cn` / `keywords-en` | 文本或文本列表 | 中 / 英文关键词 |
 
 字体由模板直接加载；本机放置字体的方式见[依赖说明](dependency.md#二字体与许可)。

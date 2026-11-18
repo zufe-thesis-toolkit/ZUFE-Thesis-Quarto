@@ -75,7 +75,6 @@ quarto render index.qmd --to zufe-thesis-docx
 title: "基于 Quarto 的论文写作方法"  # 中文封面题目
 author: "张同学"  # 作者姓名
 date: "2026-06-01"  # 完成日期，使用 YYYY-MM-DD 格式
-date-format: "YYYY年M月"  # 中文日期的显示格式
 bibliography: references.bib  # 参考文献的 BibTeX 文件路径
 zufe-thesis:  # 论文模板的专用设置
   degree: bachelor  # 学位类型：bachelor 本科、master 硕士、doctor 博士占位模板
@@ -89,7 +88,6 @@ zufe-thesis:  # 论文模板的专用设置
   student-id: "202200000001"  # 学号，保留引号以免丢失前导零
   supervisor: "李老师"  # 指导教师姓名
   class: "金融学2201"  # 班级名称
-  date-en: "June 2026"  # 英文完成日期，需独立填写
   keywords-cn: [论文写作, 协作, 可复现]  # 中文关键词列表
   keywords-en: [Thesis writing, Collaboration, Reproducibility]  # 英文关键词列表
 ---
@@ -104,7 +102,7 @@ zufe-thesis:  # 论文模板的专用设置
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板 | `doctor` | 无需设置 |
 
-没有副标题时省略 `subtitle`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`。
+没有副标题时省略 `subtitle`；中英文完成年月由 `date` 生成，摘要独立标题用 `abstract-title`。
 
 `anonymous: true` 会替换封面身份信息、省略致谢和封底；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性。
 

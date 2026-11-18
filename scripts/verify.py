@@ -274,7 +274,6 @@ def case_metadata(case: RenderCase) -> dict:
         "title": "排版验证 & 百分比 % 下划线 _ 井号 #",
         "author": "AuthIdentityX",
         "date": "2026-10-28",
-        "date-format": "YYYY年M月",
         "bibliography": "references.bib",
         "format": {FORMAT: {"keep-tex": True, "latex-clean": False, "toc": case.toc}},
         "zufe-thesis": {
@@ -286,7 +285,7 @@ def case_metadata(case: RenderCase) -> dict:
             "subtitle-en": "English SUBTITLEMARK",
             "department": "DeptIdentityX", "major": "MajorIdentityX",
             "student-id": "StudentIdentityX", "supervisor": "MentorIdentityX",
-            "class": "ClassIdentityX", "date-cn": "20xx年6月", "date-en": "October 2026",
+            "class": "ClassIdentityX", "date-cn": "20xx年6月",
             "keywords-cn": ["排版", "交叉引用", "复现"],
             "keywords-en": ["typesetting", "cross-reference", "reproducibility"],
         },
@@ -588,7 +587,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         english_title_pages = [i for i, page in enumerate(page_texts)
                                if label in page
                                and normalize(metadata["zufe-thesis"]["title-en"]) in page
-                               and normalize(metadata["zufe-thesis"]["date-en"]) in page]
+                               and normalize(metadata["zufe-thesis"].get("date-en", "October 2026")) in page]
         require(bool(chinese_title_pages) and bool(english_title_pages)
                 and chinese_title_pages[0] < english_title_pages[0],
                 "Graduate Chinese/English title pages are missing or out of order")
