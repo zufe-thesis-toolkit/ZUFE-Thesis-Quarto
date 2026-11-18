@@ -33,5 +33,5 @@ end
 
 return {{Meta = thesis.configure}, {Pandoc = thesis.arrange},
   {Table = style_table, CodeBlock = style_code, Meta = function(meta)
-    return review_pdf(meta, directory, review, thesis.execution_format)
+    if FORMAT == "latex" then return review_pdf(meta, directory, review, thesis.execution_format) end
   end}}
