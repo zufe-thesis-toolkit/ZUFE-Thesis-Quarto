@@ -43,11 +43,13 @@
 \csletcs{zufeReviewFields@practice-2}{zufeReviewFields@practice-1}
 
 \csdef{zufeReviewFields@bachelor}{%
-  \zufeReviewCell{223.4}{152.9}{156}{19}{\zufeReviewDepartment}%
-  \zufeReviewCell{437.9}{152.9}{126}{19}{\zufeReviewClass}%
-  \zufeReviewCell{223.4}{178.1}{156}{22}{\zufeReviewStudentID}%
-  \zufeReviewCell{437.9}{178.1}{126}{22}{\zufeReviewAuthor}%
-  \zufeReviewCell{323.2}{205.2}{355}{23}{\zufeReviewTitle}}
+  % The school form also uses SimSun for Latin letters and student numbers.
+  \renewcommand{\rmdefault}{zufesongti}%
+  \zufeReviewCell{222.5}{151.9}{156}{19}{\zufeReviewDepartment}%
+  \zufeReviewCell{436.9}{151.9}{126}{19}{\zufeReviewClass}%
+  \zufeReviewCell{222.5}{177.1}{156}{22}{\zufeReviewStudentID}%
+  \zufeReviewCell{436.9}{177.1}{126}{22}{\zufeReviewAuthor}%
+  \zufeReviewCell{322.2}{204.2}{355}{23}{\zufeReviewTitle}}
 
 \csdef{zufeReviewFields@master}{%
   \zufeReviewCell{334.6}{172.7}{379}{24}{\zufeReviewTitle}%

@@ -26,6 +26,7 @@ TITLE = "跨学期实践中的数据复核与行业调查方法研究 & 75% #1 R
 FIELDS = {"title": TITLE, "department": "DeptAudit", "author": "WriterAudit",
           "class": "ClassAudit", "student-id": "00120781", "major": "MajorAudit"}
 SUPERVISOR = "MentorAudit"
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 BODY = """
 ::: {.abstract-cn}
 中文摘要样本。
@@ -48,9 +49,9 @@ PRACTICE_CELLS = {"department": (156, 137, 345, 174), "author": (408, 137, 510, 
                   "title": (121, 174, 510, 227)}
 CELLS = {
     "practice-1": PRACTICE_CELLS, "practice-2": PRACTICE_CELLS,
-    "bachelor": {"department": (141, 141, 306, 165), "class": (371, 141, 505, 165),
-                 "student-id": (141, 165, 306, 191), "author": (371, 165, 505, 191),
-                 "title": (141, 192, 505, 219)},
+    "bachelor": {"department": (140.2, 140.4, 304.8, 163.4), "class": (369.6, 140.4, 504.2, 163.4),
+                 "student-id": (140.2, 163.9, 304.8, 190.3), "author": (369.6, 163.9, 504.2, 190.3),
+                 "title": (140.2, 190.8, 504.2, 217.7)},
     "master": {"title": (141, 158, 529, 187), "major": (141, 188, 344, 219)},
     "doctor": {"title": (138, 158, 526, 186), "major": (138, 186, 295, 214)},
 }
@@ -157,6 +158,8 @@ class ReviewFormTests(unittest.TestCase):
                 elsewhere.append(word.text)
         for field, words in filled.items():
             self.assertEqual(compact("".join(words)), compact(FIELDS[field]), (kind, field))
+        if kind == "bachelor":
+            self.assert_bachelor_pdf_labels(actual[0])
         # 评分、评语、签字以及送审编号等区域的印刷文字均须与空表一致。
         self.assertEqual(Counter(compact("".join(elsewhere))), Counter(page_text(original[0])), kind)
         for index, (printed, blank) in enumerate(zip(actual, original)):
@@ -164,6 +167,27 @@ class ReviewFormTests(unittest.TestCase):
                 self.assertAlmostEqual(float(printed.get(dimension)), float(blank.get(dimension)), delta=0.1)
             if index:
                 self.assertEqual(page_text(printed), page_text(blank))
+
+    def assert_bachelor_pdf_labels(self, page: ET.Element):
+        words = page.findall(".//{*}word")
+        for left, labels in [(75, [("学院", "department"), ("学号", "student-id")]),
+                             (304, [("班级", "class"), ("姓名", "author")])]:
+            origins = []
+            for label, field in labels:
+                right, top, _, bottom = CELLS["bachelor"][field]
+                letters = sorted((word for word in words
+                                  if left <= float(word.get("xMin")) < right
+                                  and top <= float(word.get("yMin")) < bottom),
+                                 key=lambda word: float(word.get("xMin")))
+                self.assertEqual([word.text for word in letters], list(label))
+                first, second = letters
+                x1, x2 = float(first.get("xMin")), float(second.get("xMin"))
+                self.assertAlmostEqual(x2 - x1, 30, delta=0.3, msg=label)
+                self.assertAlmostEqual(x2 - float(first.get("xMax")), 18, delta=0.3, msg=label)
+                self.assertAlmostEqual(float(first.get("yMin")), float(second.get("yMin")), delta=0.3, msg=label)
+                origins.append((x1, x2))
+            for upper, lower in zip(*origins):
+                self.assertAlmostEqual(upper, lower, delta=0.3)
 
     def test_default_append_uses_each_official_sheet(self):
         for kind in CELLS:
@@ -252,6 +276,7 @@ class ReviewFormTests(unittest.TestCase):
                                         ["学号", FIELDS["student-id"], "姓名", FIELDS["author"]],
                                         ["论文题目", compact(TITLE)]])
             self.assertEqual(len(rows), 6)
+            self.assert_bachelor_word_layout(tables[0])
             self.assertIn("最终成绩为。", rows[-1][1])
             for row in rows[3:5]:
                 self.assertRegex(row[1], r"^签名[:：]?年月日$")
@@ -266,6 +291,54 @@ class ReviewFormTests(unittest.TestCase):
         self.assertNotIn(SUPERVISOR, form_text)
         self.assertNotIn("阅后删除", form_text)
         return form_text
+
+    def assert_bachelor_word_layout(self, table: ET.Element):
+        rows = table.findall(f"{W}tr")
+        for row_index, row in enumerate(rows[:3]):
+            for cell_index, cell in enumerate(row.findall(f"{W}tc")):
+                if row_index < 2 and cell_index in (0, 2):
+                    label = "".join(node.text or "" for node in cell.iter(W + "t"))
+                    self.assertEqual(label, "      ".join(word_text(cell)))
+                self.assertIsNotNone(cell.find(f"{W}tcPr/{W}vAlign[@{W}val='center']"))
+                for paragraph in cell.findall(f"{W}p"):
+                    if not word_text(paragraph):
+                        continue
+                    self.assertIsNotNone(paragraph.find(f"{W}pPr/{W}jc[@{W}val='center']"))
+                    for run in paragraph.iter(W + "r"):
+                        if not word_text(run):
+                            continue
+                        fonts = run.find(f"{W}rPr/{W}rFonts")
+                        self.assertIsNotNone(fonts)
+                        self.assertIn(fonts.get(W + "eastAsia"), ("SimSun", "宋体"))
+                        size = run.find(f"{W}rPr/{W}sz")
+                        self.assertIsNotNone(size)
+                        if (row_index, cell_index) == (2, 1):  # Long prefilled title may shrink to fit.
+                            self.assertLessEqual(int(size.get(W + "val")), 24)
+                        else:
+                            self.assertEqual(size.get(W + "val"), "24")
+                        bold = run.find(f"{W}rPr/{W}b")
+                        is_bold = bold is not None and bold.get(W + "val") not in ("0", "false", "off")
+                        self.assertEqual(is_bold, cell_index % 2 == 0)
+
+        for row, label in zip(rows[3:5], ("指导教师意见", "评阅教师意见"), strict=True):
+            cell = row.find(W + "tc")
+            self.assertIsNotNone(cell.find(f"{W}tcPr/{W}vAlign[@{W}val='center']"))
+            paragraphs = [p for p in cell.findall(W + "p") if word_text(p)]
+            self.assertEqual([word_text(p) for p in paragraphs], list(label))
+            for paragraph in paragraphs:
+                self.assertIsNotNone(paragraph.find(f"{W}pPr/{W}jc[@{W}val='center']"))
+                for run in paragraph.iter(W + "r"):
+                    if word_text(run):
+                        self.assertIsNotNone(run.find(f"{W}rPr/{W}sz[@{W}val='28']"))
+
+        grade_cell = rows[-1].findall(W + "tc")[1]
+        grade_text = []
+        for run in grade_cell.iter(W + "r"):
+            text = "".join(node.text or "" for node in run.iter(W + "t"))
+            if text.isspace() and run.find(f"{W}rPr/{W}u[@{W}val='single']") is not None:
+                text = "_"
+            grade_text.append(text)
+        self.assertIn("最终成绩为_。", compact("".join(grade_text)))
 
     def test_word_appends_five_editable_forms(self):
         for kind in CELLS:
