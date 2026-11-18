@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
-local thesis = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "../shared/thesis.lua"}))
+local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
+local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
+local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
+local review_pdf = dofile(pandoc.path.join({directory, "review.lua"}))
 
 local function style_table(tab)
   -- Match the upstream table examples, without changing raw LaTeX tables.
@@ -28,4 +31,7 @@ local function style_code(block)
   }))
 end
 
-return {{Meta = thesis.configure}, {Pandoc = thesis.arrange}, {Table = style_table, CodeBlock = style_code}}
+return {{Meta = thesis.configure}, {Pandoc = thesis.arrange},
+  {Table = style_table, CodeBlock = style_code, Meta = function(meta)
+    if FORMAT == "latex" then return review_pdf(meta, directory, review, thesis.execution_format) end
+  end}}

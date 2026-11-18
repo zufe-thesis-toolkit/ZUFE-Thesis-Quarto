@@ -4,7 +4,7 @@
 quarto render index.qmd --to zufe-thesis-docx
 ```
 
-模板项目输出 `_output/index.docx`；Docker 命令见 [Docker 使用](docker.md#二命令行)。
+模板项目输出 `_output/index.docx`，默认在文末附上可编辑的评阅表。设置 `review-form: separate` 可得到独立的 `_output/index-review.docx`，设为 `none` 可省略评阅表。Docker 命令见 [Docker 使用](docker.md#二命令行)。
 
 ## 一、支持内容
 

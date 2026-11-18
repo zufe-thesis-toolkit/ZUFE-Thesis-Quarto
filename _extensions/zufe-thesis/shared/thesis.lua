@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Shared metadata validation and section arrangement for PDF and DOCX.
 local stringify = pandoc.utils.stringify
-local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class", "date-en"}
+local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class"}
 local allowed_options = {}
 for _, key in ipairs(text_fields) do allowed_options[key] = true end
-for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "subtitle-enabled", "date-cn", "keywords-cn", "keywords-en", "docx-toc"}) do
+for _, key in ipairs({"degree", "report-style", "review-form", "anonymous", "provenance", "date-cn", "date-en", "keywords-cn", "keywords-en", "docx-toc"}) do
   allowed_options[key] = true
 end
 
@@ -52,6 +52,52 @@ local function author_name(meta)
   return author or pandoc.MetaInlines({})
 end
 
+local function optional_text(value)
+  if value and stringify(value):gsub(utf8.char(160), " "):gsub("　", " "):find("%S") then
+    return value
+  end
+end
+
+local merged_format
+local function execution_format()
+  if not merged_format then
+    local info = os.getenv("QUARTO_EXECUTE_INFO")
+    merged_format = info and pandoc.json.decode(pandoc.system.read_file(info)).format or {}
+  end
+  return merged_format
+end
+
+local month_names = {"January", "February", "March", "April", "May", "June",
+                     "July", "August", "September", "October", "November", "December"}
+
+local function completion_dates(meta, options)
+  local chinese, english = optional_text(options["date-cn"]), optional_text(options["date-en"])
+  local date = optional_text(meta.date)
+  if not date then return chinese, english end
+  local text = stringify(date)
+  if text == "Invalid Date" then
+    if chinese then return chinese, english end
+    fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording")
+  end
+  -- A display format such as "YYYY" may omit the month entirely.
+  local metadata = execution_format().metadata or {}
+  local raw, display_format = metadata.date, meta["date-format"]
+  if type(raw) == "table" then
+    display_format = raw.format or display_format
+    raw = raw.value
+  end
+  local iso = raw and pandoc.utils.normalize_date(tostring(raw)) or pandoc.utils.normalize_date(text)
+  local year, month
+  if iso then year, month = iso:match("^(%d%d%d%d)%-(%d%d)") end
+  if not year then year, month = text:match("^(%d%d%d%d)年(%d%d?)月") end
+  month = tonumber(month)
+  if month_names[month] then
+    if not display_format then chinese = chinese or (year .. "年" .. month .. "月") end
+    english = english or (month_names[month] .. " " .. year)
+  end
+  return chinese or date, english
+end
+
 local function configure(meta)
   if not meta.title or stringify(meta.title):match("^%s*$") then
     fail("title is required")
@@ -74,11 +120,14 @@ local function configure(meta)
   if report ~= "0" and report ~= "1" and report ~= "2" then
     fail("zufe-thesis.report-style must be 0, 1, or 2")
   end
+  local review = options["review-form"]
+  if review == nil then review = "append"
+  elseif pandoc.utils.type(review) == "Inlines" then review = stringify(review) end
+  if review ~= "append" and review ~= "separate" and review ~= "none" then
+    fail("zufe-thesis.review-form must be append, separate, or none")
+  end
   local anonymous = boolean(options, "anonymous", false)
   local provenance = boolean(options, "provenance", true)
-  if not options["date-cn"] and meta.date and stringify(meta.date) == "Invalid Date" then
-    fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording")
-  end
   -- Keep ctex class options, but prevent a second degree/anonymity source.
   if meta.classoption then
     local classoptions = meta.classoption
@@ -96,17 +145,19 @@ local function configure(meta)
   local result = pandoc.MetaMap({
     degree = pandoc.MetaString(degree),
     ["report-style"] = pandoc.MetaString(report),
+    ["review-form"] = pandoc.MetaString(review),
     anonymous = anonymous,
     provenance = provenance,
-    ["subtitle-enabled"] = boolean(options, "subtitle-enabled", false),
     ["docx-toc"] = boolean(options, "docx-toc", true),
     author = author_name(meta),
-    date = options["date-cn"] or meta.date or pandoc.MetaInlines({}),
     appendices = pandoc.MetaList({}),
   })
   for _, field in ipairs(text_fields) do
     result[field] = options[field] or pandoc.MetaInlines({})
   end
+  result.date, result["date-en"] = completion_dates(meta, options)
+  result.subtitle = optional_text(options.subtitle)
+  result["subtitle-en"] = result.subtitle and optional_text(options["subtitle-en"])
   result["keywords-cn"] = keywords(options["keywords-cn"], "；")
   result["keywords-en"] = keywords(options["keywords-en"], "; ")
   meta.zufe = result
@@ -155,4 +206,4 @@ local function arrange(doc)
   return doc
 end
 
-return {configure = configure, arrange = arrange, fail = fail}
+return {configure = configure, arrange = arrange, fail = fail, execution_format = execution_format}

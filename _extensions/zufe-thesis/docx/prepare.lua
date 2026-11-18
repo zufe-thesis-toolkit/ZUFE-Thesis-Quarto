@@ -2,6 +2,8 @@
 -- Arrange semantic thesis sections before Quarto resolves DOCX cross-references.
 local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
+local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
+local review_pages = dofile(pandoc.path.join({directory, "review.lua"}))
 local latex = dofile(pandoc.path.join({directory, "latex.lua"}))
 local stringify = pandoc.utils.stringify
 
@@ -41,12 +43,6 @@ end
 local function identity(zufe, key)
   if zufe.anonymous then return "匿名" end
   return zufe[key]
-end
-
-local function date_cn(meta, zufe)
-  if (meta["zufe-thesis"] or {})["date-cn"] then return zufe.date end
-  local year, month = stringify(zufe.date):match("^(%d%d%d%d)%-(%d%d)%-%d%d$")
-  return year and (year .. "年" .. tonumber(month) .. "月") or zufe.date
 end
 
 local function xml(text)
@@ -106,7 +102,7 @@ local function cover(meta, zufe)
   local title = pandoc.Inlines({pandoc.Str("题目：")})
   title:extend(inline(meta.title))
   result:insert(line(title, "Thesis Cover Title"))
-  if zufe["subtitle-enabled"] then
+  if zufe.subtitle then
     local subtitle = pandoc.Inlines({pandoc.Str("——")})
     subtitle:extend(inline(zufe.subtitle))
     result:insert(line(subtitle, "Thesis Cover Subtitle"))
@@ -116,7 +112,7 @@ local function cover(meta, zufe)
                   {"所在学院", "department"}, {"专业名称", "major"}}
   if degree == "bachelor" then fields[#fields + 1] = {"班级", "class"} end
   result:insert(cover_fields(zufe, fields))
-  result:insert(line(date_cn(meta, zufe), "Thesis Cover Date"))
+  result:insert(line(zufe.date, "Thesis Cover Date"))
   result:insert(section_break(false, 850))
   if degree == "bachelor" and report == "0" then
     result:insert(line("声明及论文使用的授权", "Thesis Statement Title"))
@@ -138,8 +134,9 @@ local function cover(meta, zufe)
       result:insert(page_break())
       result:insert(line(language == "cn" and kind or (degree == "master" and "Master's Thesis" or "Doctoral Dissertation"), "Thesis Cover Type"))
       result:insert(line(language == "cn" and meta.title or zufe["title-en"], "Thesis Cover Title"))
-      if zufe["subtitle-enabled"] then result:insert(line(language == "cn" and zufe.subtitle or zufe["subtitle-en"], "Thesis Cover Subtitle")) end
-      result:insert(line(language == "cn" and date_cn(meta, zufe) or zufe["date-en"], "Thesis Cover Date"))
+      local subtitle = zufe[language == "cn" and "subtitle" or "subtitle-en"]
+      if subtitle then result:insert(line(subtitle, "Thesis Cover Subtitle")) end
+      result:insert(line(language == "cn" and zufe.date or zufe["date-en"], "Thesis Cover Date"))
     end
   else
     return result
@@ -159,9 +156,10 @@ local function abstracts(meta, zufe)
       title_block.identifier = "zufe-abstract-" .. language
       title_block.attributes["toc-title"] = language == "cn" and "摘    要" or "Abstract"
       result:insert(title_block)
-      if zufe["subtitle-enabled"] then
+      local value = zufe[language == "cn" and "subtitle" or "subtitle-en"]
+      if value then
         local subtitle = pandoc.Inlines({pandoc.Str("——")})
-        subtitle:extend(inline(language == "cn" and zufe.subtitle or zufe["subtitle-en"]))
+        subtitle:extend(inline(value))
         result:insert(line(subtitle, "Thesis Abstract Subtitle"))
       end
       local content = pandoc.Blocks(blocks)
@@ -256,6 +254,7 @@ function Pandoc(doc)
       result:insert(line(text, "Thesis Back Cover"))
     end
   end
+  review_pages(meta, directory, review)
   -- The cover is authored above; suppress Pandoc's generic title block and metadata leakage.
   meta.title, meta.subtitle, meta.author, meta.authors, meta.date = nil, nil, nil, nil, nil
   -- The extracted sections now live in the body. Keeping copies in metadata

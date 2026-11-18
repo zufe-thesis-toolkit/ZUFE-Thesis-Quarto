@@ -283,19 +283,28 @@ def build(destination: Path) -> None:
     element(element(run, "rPr"), "sz", val=18)
     element(run, "t").text = "学位论文"
     files["word/header1.xml"] = ET.tostring(header, encoding="utf-8", xml_declaration=True)
+    # A new review section needs explicit empty parts to stop Word from
+    # inheriting the thesis running header and footer across a section break.
+    for name, tag in (("header", "hdr"), ("footer", "ftr")):
+        empty = ET.Element(f"{{{W}}}{tag}")
+        element(empty, "p")
+        files[f"word/{name}2.xml"] = ET.tostring(empty, encoding="utf-8", xml_declaration=True)
+
     relationships = ET.fromstring(files["word/_rels/document.xml.rels"])
+    content_types = ET.fromstring(files["[Content_Types].xml"])
     for part in ("footer", "header"):
-        ET.SubElement(relationships, f"{{{REL}}}Relationship", {
-            "Id": f"rIdZufe{part.title()}", "Type": f"{R}/{part}", "Target": f"{part}1.xml",
-        })
+        for number, prefix in ((1, "rIdZufe"), (2, "rIdZufeReview")):
+            name = f"{part}{number}.xml"
+            ET.SubElement(relationships, f"{{{REL}}}Relationship", {
+                "Id": prefix + part.title(), "Type": f"{R}/{part}", "Target": name,
+            })
+            ET.SubElement(content_types, f"{{{CT}}}Override", {
+                "PartName": f"/word/{name}",
+                "ContentType": f"application/vnd.openxmlformats-officedocument.wordprocessingml.{part}+xml",
+            })
     # Pandoc copies relationship nodes into a fresh root; avoid orphaned ns0 prefixes.
     ET.register_namespace("", REL)
     files["word/_rels/document.xml.rels"] = ET.tostring(relationships, encoding="utf-8", xml_declaration=True)
-    content_types = ET.fromstring(files["[Content_Types].xml"])
-    for part in ("footer", "header"):
-        ET.SubElement(content_types, f"{{{CT}}}Override", {
-            "PartName": f"/word/{part}1.xml", "ContentType": f"application/vnd.openxmlformats-officedocument.wordprocessingml.{part}+xml",
-        })
     ET.register_namespace("", CT)
     files["[Content_Types].xml"] = ET.tostring(content_types, encoding="utf-8", xml_declaration=True)
     settings = ET.fromstring(files["word/settings.xml"])

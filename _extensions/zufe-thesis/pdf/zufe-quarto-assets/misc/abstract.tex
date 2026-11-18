@@ -49,11 +49,11 @@
   \centering
   \zihao{3}\textbf{\thesisTitleEN}
   \vspace{2mm}
-  \ifhaveSubTitle
+  \ifdefvoid{\thesisSubTitleEN}{}{%
   \begin{spacing}{1.2}
     \sihao\selectfont{\textmd{{-----}\thesisSubTitleEN}}
   \end{spacing}
-  \fi
+  }
 \end{spacing}
 
 \vspace*{0mm}

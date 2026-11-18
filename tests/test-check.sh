@@ -86,6 +86,7 @@ for artifacts in "$@"; do
     [ -f "$artifacts/environment/runtime.json" ] || fail 'runtime record not retained'
 done
 [ "$(grep -c '^render-complete$' "$state/calls")" = 1 ] || fail 'full regression did not run exactly once'
+grep -q 'tests/test-review-forms.py -v$' "$state/calls" || fail 'review form renders missing'
 printf 'PASS shared check: independent runs preserve the preinstalled runtime\n'
 run_check render 42
 grep -q 'intentional render failure' "$state/output" || fail 'tee hid the render error'
@@ -99,5 +100,6 @@ printf 'PASS shared check: runtime record failure cannot report success\n'
 run_check '' 0 --contracts
 ! grep -q '^render-complete$' "$state/calls" || fail 'contracts rendered PDFs'
 ! grep -q 'tests/test-packaging.py --render$' "$state/calls" || fail 'contracts ran PDF checks'
+! grep -q 'tests/test-review-forms.py' "$state/calls" || fail 'contracts rendered review forms'
 grep -q 'Contract checks complete' "$state/output" || fail 'contract scope not reported'
 printf 'PASS shared check: contract mode excludes font-dependent renders\n'

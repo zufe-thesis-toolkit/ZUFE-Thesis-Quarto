@@ -97,5 +97,6 @@ fi
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
 run_step packaging-pdf python3 tests/test-packaging.py --render
 run_step anonymity python3 tests/test-anonymity.py
+run_step review-forms python3 tests/test-review-forms.py -v
 run_step abstract-spacing python3 tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
 run_step render python3 scripts/verify.py --work-dir "$scratch/verify"

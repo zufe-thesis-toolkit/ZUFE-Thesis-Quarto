@@ -75,14 +75,13 @@ quarto render index.qmd --to zufe-thesis-docx
 title: "基于 Quarto 的论文写作方法"  # 中文封面题目
 author: "张同学"  # 作者姓名
 date: "2026-06-01"  # 完成日期，使用 YYYY-MM-DD 格式
-date-format: "YYYY年M月"  # 中文日期的显示格式
 bibliography: references.bib  # 参考文献的 BibTeX 文件路径
 zufe-thesis:  # 论文模板的专用设置
   degree: bachelor  # 学位类型：bachelor 本科、master 硕士、doctor 博士占位模板
   report-style: 0  # 本科类型：0 毕业论文，1 / 2 专业实践；硕博无需设置
   anonymous: false  # 是否生成匿名稿，true 开启、false 关闭
+  review-form: append  # 评阅表默认附在文末
   title-en: "Thesis Writing with Quarto"  # 英文题目
-  subtitle-enabled: true  # 是否显示副标题
   subtitle: "从源文件到 PDF"  # 中文副标题
   subtitle-en: "From Source Files to PDF"  # 英文副标题
   department: "金融学院"  # 所在学院
@@ -90,13 +89,12 @@ zufe-thesis:  # 论文模板的专用设置
   student-id: "202200000001"  # 学号，保留引号以免丢失前导零
   supervisor: "李老师"  # 指导教师姓名
   class: "金融学2201"  # 班级名称
-  date-en: "June 2026"  # 英文完成日期，需独立填写
   keywords-cn: [论文写作, 协作, 可复现]  # 中文关键词列表
   keywords-en: [Thesis writing, Collaboration, Reproducibility]  # 英文关键词列表
 ---
 ```
 
-详情可见 [`index.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/index.qmd#L1-L24)
+详情可见 [`index.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/index.qmd)
 
 | 用途 | `degree` | `report-style` |
 | --- | --- | --- |
@@ -105,11 +103,13 @@ zufe-thesis:  # 论文模板的专用设置
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板 | `doctor` | 无需设置 |
 
-没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`，`provenance: false` 关闭模板来源元数据。
+没有副标题时省略 `subtitle`。中英文完成年月由 `date` 生成，摘要独立标题用 `abstract-title`。
 
-`anonymous: true` 会替换封面身份信息、省略致谢和封底、关闭模板来源元数据；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性。
+`anonymous: true` 会替换封面身份信息、省略致谢和封底；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性。
 
-博士页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
+评阅表默认附在文末（`append`）。选 `separate` 会在论文旁生成 `*-review.pdf` 或可编辑的 `*-review.docx`，格式跟随渲染命令。选 `none` 可省略。匿名稿遇到默认值或 `append` 会在终端提示并单独生成评阅表，送盲审时只提交论文主文件。
+
+博士论文主体页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
 
 全部选项见[参数参考](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 
