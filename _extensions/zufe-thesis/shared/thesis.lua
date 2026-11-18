@@ -4,7 +4,7 @@ local stringify = pandoc.utils.stringify
 local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class"}
 local allowed_options = {}
 for _, key in ipairs(text_fields) do allowed_options[key] = true end
-for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "date-cn", "date-en", "keywords-cn", "keywords-en", "docx-toc"}) do
+for _, key in ipairs({"degree", "report-style", "review-form", "anonymous", "provenance", "date-cn", "date-en", "keywords-cn", "keywords-en", "docx-toc"}) do
   allowed_options[key] = true
 end
 
@@ -58,6 +58,15 @@ local function optional_text(value)
   end
 end
 
+local merged_format
+local function execution_format()
+  if not merged_format then
+    local info = os.getenv("QUARTO_EXECUTE_INFO")
+    merged_format = info and pandoc.json.decode(pandoc.system.read_file(info)).format or {}
+  end
+  return merged_format
+end
+
 local month_names = {"January", "February", "March", "April", "May", "June",
                      "July", "August", "September", "October", "November", "December"}
 
@@ -70,15 +79,17 @@ local function completion_dates(meta, options)
     if chinese then return chinese, english end
     fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording")
   end
-  -- Quarto has already applied date-format by the time either writer runs.
-  local year, month = text:match("^(%d%d%d%d)年(%d%d?)月")
-  if not year then
-    local iso = pandoc.utils.normalize_date(text)
-    if iso then year, month = iso:match("^(%d%d%d%d)%-(%d%d)") end
-  end
+  -- A display format such as "YYYY" may omit the month entirely.
+  local metadata = execution_format().metadata or {}
+  local raw = metadata.date
+  if type(raw) == "table" then raw = raw.value end
+  local iso = raw and pandoc.utils.normalize_date(tostring(raw)) or pandoc.utils.normalize_date(text)
+  local year, month
+  if iso then year, month = iso:match("^(%d%d%d%d)%-(%d%d)") end
+  if not year then year, month = text:match("^(%d%d%d%d)年(%d%d?)月") end
   month = tonumber(month)
   if month_names[month] then
-    if not meta["date-format"] then chinese = chinese or (year .. "年" .. month .. "月") end
+    if not meta["date-format"] and type(metadata.date) ~= "table" then chinese = chinese or (year .. "年" .. month .. "月") end
     english = english or (month_names[month] .. " " .. year)
   end
   return chinese or date, english
@@ -106,6 +117,12 @@ local function configure(meta)
   if report ~= "0" and report ~= "1" and report ~= "2" then
     fail("zufe-thesis.report-style must be 0, 1, or 2")
   end
+  local review = options["review-form"]
+  if review == nil then review = "append"
+  elseif pandoc.utils.type(review) == "Inlines" then review = stringify(review) end
+  if review ~= "append" and review ~= "separate" and review ~= "none" then
+    fail("zufe-thesis.review-form must be append, separate, or none")
+  end
   local anonymous = boolean(options, "anonymous", false)
   local provenance = boolean(options, "provenance", true)
   -- Keep ctex class options, but prevent a second degree/anonymity source.
@@ -125,6 +142,7 @@ local function configure(meta)
   local result = pandoc.MetaMap({
     degree = pandoc.MetaString(degree),
     ["report-style"] = pandoc.MetaString(report),
+    ["review-form"] = pandoc.MetaString(review),
     anonymous = anonymous,
     provenance = provenance,
     ["docx-toc"] = boolean(options, "docx-toc", true),
@@ -185,4 +203,4 @@ local function arrange(doc)
   return doc
 end
 
-return {configure = configure, arrange = arrange, fail = fail}
+return {configure = configure, arrange = arrange, fail = fail, execution_format = execution_format}

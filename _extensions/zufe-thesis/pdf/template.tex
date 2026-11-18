@@ -44,6 +44,9 @@ $if(zufe.subtitle)$\haveSub{}$endif$
 \newcommand{\abstractEN}{$zufe.abstract-en$}
 \newcommand{\keywordsCN}{$zufe.keywords-cn$}
 \newcommand{\keywordsEN}{$zufe.keywords-en$}
+$if(zufe.review-pages)$
+\input{zufe-quarto-assets/review/forms.tex}
+$endif$
 
 \hypersetup{hidelinks,pdftitle={$title-meta$}}
 $if(zufe.anonymous)$$else$
@@ -101,4 +104,7 @@ $for(include-after)$
 $include-after$
 $endfor$
 \zufeMakeBackCover
+$if(zufe.review-pages)$
+$zufe.review-pages$
+$endif$
 \end{document}
