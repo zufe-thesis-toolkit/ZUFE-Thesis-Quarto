@@ -21,6 +21,14 @@ local function output_stem(ext, execution_format)
       if filename:sub(-4) ~= ".pdf" then filename = filename .. ".pdf" end
       output = path.join({path.directory(output), filename})
     end
+  elseif quarto.project.output_directory and quarto.project.directory then
+    -- A YAML output-file may reach the Word writer as an absolute path in
+    -- the source tree. Quarto moves the document to output-dir afterwards.
+    local outdir = quarto.project.output_directory
+    local relative = path.make_relative(output, quarto.project.directory, false)
+    if path.is_relative(relative) and path.is_absolute(path.make_relative(output, outdir, false)) then
+      output = path.join({outdir, relative})
+    end
   end
   return path.split_extension(output)
 end
@@ -74,7 +82,7 @@ local function resolve(meta, ext, execution_format)
   end
   local owned = owned_sheet(destination)
   if mode == "separate" then
-    assert(owned ~= false, "ZUFE Thesis: a different file already exists at " .. destination)
+    assert(owned ~= false, "ZUFE Thesis：请先将已有的评阅表改名或移走，再生成新表：" .. destination)
   elseif owned then
     system.remove(destination)
   end
@@ -88,7 +96,7 @@ local function publish(destination, bytes)
   system.with_temporary_directory(parent, ".zufe-review-", function(tmp)
     local file = path.join({tmp, "review" .. ext})
     system.write_file(file, mark(bytes, ext))
-    assert(owned_sheet(destination) ~= false, "ZUFE Thesis: a different file already exists at " .. destination)
+    assert(owned_sheet(destination) ~= false, "ZUFE Thesis：请先将已有的评阅表改名或移走，再生成新表：" .. destination)
     system.rename(file, destination)
   end)
 end

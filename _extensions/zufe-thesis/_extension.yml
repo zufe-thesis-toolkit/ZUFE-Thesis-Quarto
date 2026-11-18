@@ -5,6 +5,7 @@ quarto-required: ">=1.10.18"
 contributes:
   formats:
     docx:
+      template: docx/template.openxml
       reference-doc: docx/reference.docx
       csl: docx/gb7714-2015-numeric.csl
       cite-method: citeproc

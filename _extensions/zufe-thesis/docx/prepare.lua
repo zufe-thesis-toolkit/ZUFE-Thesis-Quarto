@@ -2,6 +2,8 @@
 -- Arrange semantic thesis sections before Quarto resolves DOCX cross-references.
 local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
+local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
+local review_pages = dofile(pandoc.path.join({directory, "review.lua"}))
 local latex = dofile(pandoc.path.join({directory, "latex.lua"}))
 local stringify = pandoc.utils.stringify
 
@@ -252,6 +254,7 @@ function Pandoc(doc)
       result:insert(line(text, "Thesis Back Cover"))
     end
   end
+  review_pages(meta, directory, review)
   -- The cover is authored above; suppress Pandoc's generic title block and metadata leakage.
   meta.title, meta.subtitle, meta.author, meta.authors, meta.date = nil, nil, nil, nil, nil
   -- The extracted sections now live in the body. Keeping copies in metadata
