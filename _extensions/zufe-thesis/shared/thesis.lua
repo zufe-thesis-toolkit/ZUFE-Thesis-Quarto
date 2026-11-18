@@ -81,15 +81,18 @@ local function completion_dates(meta, options)
   end
   -- A display format such as "YYYY" may omit the month entirely.
   local metadata = execution_format().metadata or {}
-  local raw = metadata.date
-  if type(raw) == "table" then raw = raw.value end
+  local raw, display_format = metadata.date, meta["date-format"]
+  if type(raw) == "table" then
+    display_format = raw.format or display_format
+    raw = raw.value
+  end
   local iso = raw and pandoc.utils.normalize_date(tostring(raw)) or pandoc.utils.normalize_date(text)
   local year, month
   if iso then year, month = iso:match("^(%d%d%d%d)%-(%d%d)") end
   if not year then year, month = text:match("^(%d%d%d%d)年(%d%d?)月") end
   month = tonumber(month)
   if month_names[month] then
-    if not meta["date-format"] and type(metadata.date) ~= "table" then chinese = chinese or (year .. "年" .. month .. "月") end
+    if not display_format then chinese = chinese or (year .. "年" .. month .. "月") end
     english = english or (month_names[month] .. " " .. year)
   end
   return chinese or date, english

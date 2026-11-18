@@ -201,6 +201,13 @@ class DocxTests(unittest.TestCase):
         self.assertEqual(text.count("完成 2027"), 2)
         self.assertIn("March 2027", text)
 
+        source = METADATA.replace("degree: bachelor", "degree: doctor").replace(
+            "date: 2026-10-01", 'date: {value: "2027-03-01"}')
+        document, _, _ = self.render("structured-date", source + "# 正文")
+        text = self.text(document)
+        self.assertEqual(text.count("2027年3月"), 2)
+        self.assertIn("March 2027", text)
+
     def test_native_tables_math_footnotes_and_media(self):
         self.assertEqual(len(self.data_tables(self.document)), 2)
         self.assertGreaterEqual(len(self.document.findall(".//m:oMath", NS)), 4)
