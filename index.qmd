@@ -7,6 +7,7 @@ zufe-thesis:
   degree: bachelor
   report-style: 0
   anonymous: false
+  review-form: append
   title-en: "A Collaborative Thesis Writing Method Based on Quarto"
   subtitle: "从结构化源文件到可复现的 PDF"
   subtitle-en: "From Structured Sources to Reproducible PDF"

@@ -80,6 +80,7 @@ zufe-thesis:  # 论文模板的专用设置
   degree: bachelor  # 学位类型：bachelor 本科、master 硕士、doctor 博士占位模板
   report-style: 0  # 本科类型：0 毕业论文，1 / 2 专业实践；硕博无需设置
   anonymous: false  # 是否生成匿名稿，true 开启、false 关闭
+  review-form: append  # 评阅表默认附在文末
   title-en: "Thesis Writing with Quarto"  # 英文题目
   subtitle: "从源文件到 PDF"  # 中文副标题
   subtitle-en: "From Source Files to PDF"  # 英文副标题
@@ -93,7 +94,7 @@ zufe-thesis:  # 论文模板的专用设置
 ---
 ```
 
-详情可见 [`index.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/index.qmd#L1-L24)
+详情可见 [`index.qmd`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/index.qmd)
 
 | 用途 | `degree` | `report-style` |
 | --- | --- | --- |
@@ -102,11 +103,13 @@ zufe-thesis:  # 论文模板的专用设置
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板 | `doctor` | 无需设置 |
 
-没有副标题时省略 `subtitle`；中英文完成年月由 `date` 生成，摘要独立标题用 `abstract-title`。
+没有副标题时省略 `subtitle`。中英文完成年月由 `date` 生成，摘要独立标题用 `abstract-title`。
 
 `anonymous: true` 会替换封面身份信息、省略致谢和封底；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性。
 
-博士页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
+评阅表默认附在文末（`append`）。选 `separate` 会在论文旁生成 `*-review.pdf` 或可编辑的 `*-review.docx`，格式跟随渲染命令。选 `none` 可省略。匿名稿遇到默认值或 `append` 会在终端提示并单独生成评阅表，送盲审时只提交论文主文件。
+
+博士论文主体页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
 
 全部选项见[参数参考](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 
