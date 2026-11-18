@@ -4,7 +4,7 @@ local stringify = pandoc.utils.stringify
 local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class", "date-en"}
 local allowed_options = {}
 for _, key in ipairs(text_fields) do allowed_options[key] = true end
-for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "subtitle-enabled", "date-cn", "keywords-cn", "keywords-en", "docx-toc"}) do
+for _, key in ipairs({"degree", "report-style", "anonymous", "provenance", "date-cn", "keywords-cn", "keywords-en", "docx-toc"}) do
   allowed_options[key] = true
 end
 
@@ -50,6 +50,12 @@ local function author_name(meta)
     if type(author) == "table" and author.literal then author = author.literal end
   end
   return author or pandoc.MetaInlines({})
+end
+
+local function optional_text(value)
+  if value and stringify(value):gsub(utf8.char(160), " "):gsub("　", " "):find("%S") then
+    return value
+  end
 end
 
 local function configure(meta)
@@ -98,7 +104,6 @@ local function configure(meta)
     ["report-style"] = pandoc.MetaString(report),
     anonymous = anonymous,
     provenance = provenance,
-    ["subtitle-enabled"] = boolean(options, "subtitle-enabled", false),
     ["docx-toc"] = boolean(options, "docx-toc", true),
     author = author_name(meta),
     date = options["date-cn"] or meta.date or pandoc.MetaInlines({}),
@@ -107,6 +112,8 @@ local function configure(meta)
   for _, field in ipairs(text_fields) do
     result[field] = options[field] or pandoc.MetaInlines({})
   end
+  result.subtitle = optional_text(options.subtitle)
+  result["subtitle-en"] = result.subtitle and optional_text(options["subtitle-en"])
   result["keywords-cn"] = keywords(options["keywords-cn"], "；")
   result["keywords-en"] = keywords(options["keywords-en"], "; ")
   meta.zufe = result

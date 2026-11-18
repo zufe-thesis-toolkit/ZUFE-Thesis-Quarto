@@ -82,7 +82,6 @@ zufe-thesis:  # 论文模板的专用设置
   report-style: 0  # 本科类型：0 毕业论文，1 / 2 专业实践；硕博无需设置
   anonymous: false  # 是否生成匿名稿，true 开启、false 关闭
   title-en: "Thesis Writing with Quarto"  # 英文题目
-  subtitle-enabled: true  # 是否显示副标题
   subtitle: "从源文件到 PDF"  # 中文副标题
   subtitle-en: "From Source Files to PDF"  # 英文副标题
   department: "金融学院"  # 所在学院
@@ -105,7 +104,7 @@ zufe-thesis:  # 论文模板的专用设置
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板 | `doctor` | 无需设置 |
 
-没有副标题时设 `subtitle-enabled: false`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`。
+没有副标题时省略 `subtitle`；自由中文日期可用 `date-cn`，摘要独立标题用 `abstract-title`。
 
 `anonymous: true` 会替换封面身份信息、省略致谢和封底；声明与扉页仍按学位类型输出。YAML 作者可以照常填写，匿名 PDF 不自动写入作者属性。
 

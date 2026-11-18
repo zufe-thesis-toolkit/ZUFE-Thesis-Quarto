@@ -106,7 +106,7 @@ local function cover(meta, zufe)
   local title = pandoc.Inlines({pandoc.Str("题目：")})
   title:extend(inline(meta.title))
   result:insert(line(title, "Thesis Cover Title"))
-  if zufe["subtitle-enabled"] then
+  if zufe.subtitle then
     local subtitle = pandoc.Inlines({pandoc.Str("——")})
     subtitle:extend(inline(zufe.subtitle))
     result:insert(line(subtitle, "Thesis Cover Subtitle"))
@@ -138,7 +138,8 @@ local function cover(meta, zufe)
       result:insert(page_break())
       result:insert(line(language == "cn" and kind or (degree == "master" and "Master's Thesis" or "Doctoral Dissertation"), "Thesis Cover Type"))
       result:insert(line(language == "cn" and meta.title or zufe["title-en"], "Thesis Cover Title"))
-      if zufe["subtitle-enabled"] then result:insert(line(language == "cn" and zufe.subtitle or zufe["subtitle-en"], "Thesis Cover Subtitle")) end
+      local subtitle = zufe[language == "cn" and "subtitle" or "subtitle-en"]
+      if subtitle then result:insert(line(subtitle, "Thesis Cover Subtitle")) end
       result:insert(line(language == "cn" and date_cn(meta, zufe) or zufe["date-en"], "Thesis Cover Date"))
     end
   else
@@ -159,9 +160,10 @@ local function abstracts(meta, zufe)
       title_block.identifier = "zufe-abstract-" .. language
       title_block.attributes["toc-title"] = language == "cn" and "摘    要" or "Abstract"
       result:insert(title_block)
-      if zufe["subtitle-enabled"] then
+      local value = zufe[language == "cn" and "subtitle" or "subtitle-en"]
+      if value then
         local subtitle = pandoc.Inlines({pandoc.Str("——")})
-        subtitle:extend(inline(language == "cn" and zufe.subtitle or zufe["subtitle-en"]))
+        subtitle:extend(inline(value))
         result:insert(line(subtitle, "Thesis Abstract Subtitle"))
       end
       local content = pandoc.Blocks(blocks)

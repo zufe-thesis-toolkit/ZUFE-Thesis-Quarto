@@ -27,8 +27,7 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。配置写�
 | `docx-toc` | 布尔，`true` | 仅 Word：在摘要后插入目录；不要改成通用的 `toc: true` |
 | `title-en` | 文本 | 英文题目 |
 | `abstract-title` | 文本，默认 `title` | 摘要页中文题目 |
-| `subtitle-enabled` | 布尔，`false` | 是否显示副标题 |
-| `subtitle` / `subtitle-en` | 文本 | 中 / 英文副标题 |
+| `subtitle` / `subtitle-en` | 文本 | 中文副标题与英文译文；省略或留空 `subtitle` 时隐藏副标题 |
 | `department` / `major` | 文本 | 学院 / 专业 |
 | `student-id` | 文本 | 学号，带引号保留前导零 |
 | `supervisor` / `class` | 文本 | 导师 / 班级 |
@@ -38,7 +37,7 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。配置写�
 
 字体由模板直接加载；本机放置字体的方式见[依赖说明](dependency.md#二字体与许可)。
 
-使用自由日期文本时可省略 `date`，直接填写 `zufe-thesis.date-cn`。关闭副标题只需设 `subtitle-enabled: false`，无需删除内容。完整配置可直接修改 [入口示例](../index.qmd)。
+使用自由日期文本时可省略 `date`，直接填写 `zufe-thesis.date-cn`。完整配置可直接修改 [入口示例](../index.qmd)。
 
 封面题目需断行时可用 Markdown 硬换行，摘要题目单独设置：
 

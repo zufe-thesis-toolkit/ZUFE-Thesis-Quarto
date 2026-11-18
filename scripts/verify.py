@@ -282,7 +282,7 @@ def case_metadata(case: RenderCase) -> dict:
             "anonymous": case.anonymous, "provenance": True,
             "title-en": "Complete thesis rendering verification",
             "abstract-title": "摘要独立标题验证",
-            "subtitle-enabled": True, "subtitle": "副标题SUBTITLEMARK",
+            "subtitle": "副标题SUBTITLEMARK",
             "subtitle-en": "English SUBTITLEMARK",
             "department": "DeptIdentityX", "major": "MajorIdentityX",
             "student-id": "StudentIdentityX", "supervisor": "MentorIdentityX",
@@ -476,7 +476,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     else:
         require("摘要独立标题验证" not in text and "这是用于验证完整排版链的中文摘要" not in text,
                 "Missing abstract Divs produced an abstract page")
-    if metadata["zufe-thesis"]["subtitle-enabled"]:
+    if metadata["zufe-thesis"].get("subtitle", "").strip():
         require("SUBTITLEMARK" in text, "Enabled subtitle is missing")
     require(text.count("TheTeXbook") == 1, "Bibliography was printed more than once")
     if omit_appendices:
@@ -598,11 +598,11 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(normalize(expected_date) in page_texts[0], "Graduate cover overflowed: date left its first page")
         require(normalize(expected_date) in page_texts[chinese_title_pages[0]],
                 "Chinese title page overflowed: date left the title page")
-        if metadata["zufe-thesis"]["subtitle-enabled"]:
+        if metadata["zufe-thesis"].get("subtitle", "").strip():
             for page_index in (0, chinese_title_pages[0], english_title_pages[0]):
                 require("SUBTITLEMARK" in page_texts[page_index],
                         f"Graduate subtitle missing from page {page_index + 1}")
-    if not metadata["zufe-thesis"]["subtitle-enabled"]:
+    if not metadata["zufe-thesis"].get("subtitle", "").strip():
         require("SUBTITLEMARK" not in text, "Disabled subtitle still appears")
     if "  \n" in metadata["title"]:
         title_definition = tex.split(r"\newcommand{\thesisTitle}", 1)[1].split(r"\newcommand", 1)[0]
@@ -1061,7 +1061,7 @@ def main() -> int:
         if full_run:
             extra = RenderCase("bachelor-no-provenance-or-subtitle", "bachelor")
             summary["cases"].append(render_case(extra, source, work_dir,
-                options={"provenance": False, "subtitle-enabled": False, "date-cn": None,
+                options={"provenance": False, "subtitle": None, "date-cn": None,
                          "keywords-cn": "排版；交叉引用；复现", "keywords-en": "typesetting; reproducibility"},
                 alternate_layout=True))
             for toc in (True, False):
@@ -1071,7 +1071,7 @@ def main() -> int:
             for subtitle in (True, False):
                 graduate = RenderCase(f"master-long-{'subtitle' if subtitle else 'no-subtitle'}", "master")
                 summary["cases"].append(render_case(graduate, source, work_dir,
-                    options={"subtitle-enabled": subtitle}, long_frontmatter=True))
+                    options={} if subtitle else {"subtitle": "　 "}, long_frontmatter=True))
             negative_checks(source, work_dir)
             lifecycle_checks(source, work_dir)
         summary["status"] = "passed"

@@ -19,9 +19,9 @@
 \begin{center}
   \begin{spacing}{1.45}
     {\bfseries\zihao{-1}\thesisTitleEN}%
-    \ifhaveSubTitle
+    \ifdefvoid{\thesisSubTitleEN}{}{%
       \par\vspace{4mm}{\bfseries\zihao{3}-----\thesisSubTitleEN}%
-    \fi
+    }
   \end{spacing}
 \end{center}
 

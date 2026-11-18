@@ -9,7 +9,6 @@ zufe-thesis:
   report-style: 0
   anonymous: false
   title-en: "A Collaborative Thesis Writing Method Based on Quarto"
-  subtitle-enabled: true
   subtitle: "从结构化源文件到可复现的 PDF"
   subtitle-en: "From Structured Sources to Reproducible PDF"
   department: "示例学院"
