@@ -285,6 +285,7 @@ class DocxTests(unittest.TestCase):
         marked = [text for text in instructions if text.strip().startswith("TC ")]
         for marker in ("LISTED", "VISIBLE", "DEEP", "UNNUMBERED", "QUOTED"):
             self.assertEqual(sum(marker in text for text in marked), 1)
+        self.assertRegex(next(field for field in marked if "DEEP" in field), r"1\.2\.1\s+DEEP")
         self.assertIn(r'\"title\" & <tag> C:\path', "".join(marked))
         self.assertIn(r'\“curly\”', "".join(marked))
         for paragraph in document.findall(".//w:p", NS):

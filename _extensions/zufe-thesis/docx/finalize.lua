@@ -151,7 +151,9 @@ function Pandoc(doc)
       local letter = header.attributes["zufe-appendix"]
       if not letter then
         if header.attributes.number and header.content[1] and header.content[1].t == "Str" then
-          header.content[1].text = header.level == 1 and header.content[1].text:gsub("%.$", "") or (graduate and header.content[1].text or header.content[1].text:gsub("%.", ". "))
+          if header.level == 1 then
+            header.content[1].text = header.content[1].text:gsub("%.$", "")
+          end
           if header.content[2] then header.content[2] = pandoc.Str(" ") end
         end
         return header
