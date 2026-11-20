@@ -15,7 +15,7 @@
 ```text
 ctex zhnumber xecjk fontspec lm
 geometry titlesec setspace graphics fancyhdr pdfpages booktabs multirow caption
-pgf etoolbox hyperref xcolor tools amsmath amsfonts
+pgf etoolbox hyperref xcolor tools amsmath amsfonts bigfoot
 biblatex logreq biblatex-gb7714-2015 xstring
 algorithms algorithmicx float lipsum listings
 iftex fancyvrb framed footnotehyper bookmark pdflscape babel babel-english

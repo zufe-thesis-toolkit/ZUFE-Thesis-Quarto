@@ -31,6 +31,9 @@ The second paragraph verifies the original template's abstract layout.
 \makeatletter
 \typeout{ZUFE-BODY-FONTSIZE=\f@size}
 \typeout{ZUFE-BODY-PARINDENT=\the\parindent}
+\typeout{ZUFE-BODY-BASELINE=\the\baselineskip}
+\typeout{ZUFE-BODY-LEFT=\the\dimexpr1in+\oddsidemargin\relax}
+\typeout{ZUFE-BODY-TOP=\the\dimexpr1in+\topmargin+\headheight+\headsep\relax}
 \makeatother
 ```
 
