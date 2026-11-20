@@ -190,7 +190,7 @@ def build(destination: Path) -> None:
         ("ThesisAbstractSubtitle", "Thesis Abstract Subtitle", dict(size=14, cjk="KaiTi", align="center", after=940, line_height=20, keep_next=True)),
         ("ThesisAbstractSubtitleEN", "Thesis Abstract Subtitle EN", dict(size=12, bold=True, align="center", keep_next=True)),
         ("GraduateAbstractHeading", "Graduate Abstract Heading", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
-        ("GraduateAbstractHeadingEN", "Graduate Abstract Heading EN", dict(size=16, bold=True, align="center", keep_next=True)),
+        ("GraduateAbstractHeadingEN", "Graduate Abstract Heading EN", dict(size=16, bold=True, align="center", keep_next=True, page_break=True)),
         ("GraduateKeywords", "Graduate Keywords", dict(indent=480, before=400)),
         ("GraduateTOCHeading", "Graduate TOC Heading", dict(size=16, cjk="SimHei", align="center", keep_next=True, page_break=True)),
         ("GraduateImageCaption", "Graduate Image Caption", dict(size=10.5, align="center")),
@@ -236,6 +236,9 @@ def build(destination: Path) -> None:
         line_spacing(identifier, before_lines=before, after_lines=after)
     for identifier in ("GraduateAbstractHeading", "GraduateAbstractHeadingEN", "GraduateTOCHeading"):
         line_spacing(identifier, line=480, before_lines=200, after_lines=100 if identifier != "GraduateTOCHeading" else 200)
+    # Word honours the 2/1 line units after a paragraph page break. LibreOffice
+    # reads the corresponding twips from the style (one line is 12 pt in Word).
+    element(style_properties("GraduateAbstractHeadingEN"), "spacing", before=480, after=240)
     for identifier in ("GraduateEquation", "GraduateEquationNumber"):
         element(style_properties(identifier), "spacing", line=240, lineRule="auto", before=120, after=120)
     element(style_properties("GraduateAppendixHeading"), "outlineLvl", val=0)

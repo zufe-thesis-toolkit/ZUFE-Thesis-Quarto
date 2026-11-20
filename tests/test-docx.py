@@ -495,6 +495,10 @@ LATEXTABLE & 2 \\
             return styles.find(f"w:style[@w:styleId='{style}']/{path}", NS).get(W + attr)
 
         self.assertEqual(prop("GraduateHeading1", "w:pPr/w:spacing", "line"), "480")
+        self.assertEqual(prop("GraduateAbstractHeadingEN", "w:pPr/w:pageBreakBefore"), "1")
+        for unit, value in (("beforeLines", "200"), ("afterLines", "100"), ("line", "480"),
+                            ("before", "480"), ("after", "240")):
+            self.assertEqual(prop("GraduateAbstractHeadingEN", "w:pPr/w:spacing", unit), value)
         self.assertEqual(prop("GraduateHeading2", "w:pPr/w:jc"), "center")
         self.assertEqual(prop("GraduateHeading3", "w:pPr/w:ind", "firstLine"), "480")
         self.assertEqual(prop("GraduateImageCaption", "w:rPr/w:rFonts", "eastAsia"), "SimSun")
@@ -510,7 +514,9 @@ LATEXTABLE & 2 \\
             self.assertEqual([margins.get(W + attr) for attr in ("top", "bottom", "left", "right")],
                              ["1701", "1134", "1701", "1701"])
         paragraphs = body.findall(".//w:p", NS)
-        self.assertTrue(any(self.text(p) == "ABSTRACT" and p.find("w:pPr/w:pStyle[@w:val='GraduateAbstractHeadingEN']", NS) is not None for p in paragraphs))
+        english = next(i for i, p in enumerate(paragraphs) if self.text(p) == "ABSTRACT")
+        self.assertIsNotNone(paragraphs[english].find("w:pPr/w:pStyle[@w:val='GraduateAbstractHeadingEN']", NS))
+        self.assertIsNone(paragraphs[english - 1].find(".//w:br[@w:type='page']", NS))
         entries = [node.text for node in document.findall(".//w:instrText", NS) if (node.text or "").strip().startswith("TC ")]
         self.assertTrue(entries)
         self.assertFalse(any("Abstract" in entry or "摘" in entry for entry in entries))

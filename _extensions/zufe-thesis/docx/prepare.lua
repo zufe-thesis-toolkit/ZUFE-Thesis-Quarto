@@ -153,7 +153,6 @@ local function abstracts(meta, zufe)
   for _, language in ipairs({"cn", "en"}) do
     local blocks = zufe["abstract-" .. language]
     if blocks then
-      if language == "en" and stringify(zufe.degree) ~= "bachelor" and #result > 0 then result:insert(page_break()) end
       if graduate_degree then
         result:insert(line(language == "cn" and "摘　要" or "ABSTRACT",
           language == "cn" and "Graduate Abstract Heading" or "Graduate Abstract Heading EN"))
