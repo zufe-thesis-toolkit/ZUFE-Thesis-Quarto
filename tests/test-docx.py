@@ -338,6 +338,11 @@ class DocxTests(unittest.TestCase):
                 cover = next(t for t in document.findall("w:body/w:tbl", NS)
                              if t.find("w:tblPr/w:tblCaption[@w:val='Graduate cover fields']", NS) is not None)
                 rows = [[self.text(cell) for cell in row.findall("w:tc", NS)] for row in cover.findall("w:tr", NS)]
+                # Room for three title lines and a subtitle before Word moves the completion date to page two.
+                heights = cover.findall("w:tr/w:trPr/w:trHeight", NS)
+                self.assertEqual(len(heights), len(rows))
+                self.assertTrue(all(height.get(W + "hRule") == "atLeast" for height in heights))
+                self.assertLessEqual(sum(int(height.get(W + "val")) for height in heights), 280 * 20)
                 self.assertIn(["作者学号", "StudentIdentityX"], rows)
                 self.assertEqual([name for name, _ in rows], ["论文题目", "作者姓名", "作者学号", "专　　业", "所在学院", "指导教师", "完成日期"])
                 self.assertIn("11482", text)

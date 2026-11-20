@@ -33,7 +33,8 @@ local function cover_table(result, meta, zufe, line)
   local fields = {{"论文题目", meta.title}, {"作者姓名", zufe.author}, {"作者学号", zufe["student-id"]}, {"专　　业", zufe.major},
                   {"所在学院", zufe.department}, {"指导教师", zufe.supervisor}, {"完成日期", zufe.date}}
   for i, field in ipairs(fields) do
-    raw('<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="940" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="1440" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>')
+    -- Leave room above the section break for the title and subtitle to wrap.
+    raw('<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="800" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="1440" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>')
     result:insert(line(field[1], "Graduate Field Label"))
     raw('</w:tc><w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>')
     local value = zufe.anonymous and i > 1 and i < #fields and "匿名" or field[2]
