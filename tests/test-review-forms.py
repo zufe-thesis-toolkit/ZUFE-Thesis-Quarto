@@ -232,6 +232,20 @@ class ReviewFormTests(unittest.TestCase):
                             self.assertFalse(any(re.fullmatch(r"[-–—]+", word.text or "")
                                                  for word in page.iterfind(".//{*}word")))
 
+    def test_doctoral_committee_is_only_printed_in_the_named_thesis(self):
+        options = {"defense-committee": ["评委甲", "评委乙"], "keywords-en": ["Coastal Research"]}
+        for variant in ("pdf", "docx"):
+            for anonymous in (False, True):
+                with self.subTest(variant=variant, anonymous=anonymous):
+                    self.render("doctor", "none", variant=variant, anonymous=anonymous, options=options)
+                    if variant == "pdf":
+                        text = "".join(page_text(page) for page in pages(self.output))
+                    else:
+                        text = word_text(word_body(self.output.with_suffix(".docx")))
+                    for name in options["defense-committee"]:
+                        self.assertEqual(text.count(name), int(not anonymous))
+                    self.assertIn("coastalresearch", text)
+
     def test_modes_preserve_the_same_body_and_sheet(self):
         self.render("master", "none")
         body = raster_hashes(self.output)
