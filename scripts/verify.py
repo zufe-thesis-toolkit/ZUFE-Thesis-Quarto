@@ -32,7 +32,7 @@ import threading
 import time
 import zipfile
 import zlib
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from ctypes import c_double, c_int, create_string_buffer
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -408,6 +408,27 @@ def assert_aux_number(aux: str, label: str, number: str) -> None:
     require(re.search(expression, aux) is not None, f"{label} must be numbered {number}")
 
 
+def check_graduate_abstract_position(pdf: Path, page_index: int, margin: float) -> None:
+    with (pdfium.PdfDocument(pdf) as document, closing(document[page_index]) as page,
+          closing(page.get_textpage()) as text):
+        origins = []
+        for word in ("ABSTRACT", "This"):
+            with closing(text.search(word, match_case=True, match_whole_word=True)) as search:
+                match = search.get_next()
+                require(match is not None, f"Missing graduate abstract layout anchor: {word}")
+                x, y = c_double(), c_double()
+                require(pdfium.raw.FPDFText_GetCharOrigin(text, match[0], x, y),
+                        f"Cannot read graduate abstract baseline for {word}")
+                origins.append((x.value, page.get_height() - y.value))
+    (_, title_y), (first_x, first_y) = origins
+    # The Word specimen puts 2 × 12 pt before the title and one line after its double-spaced line box.
+    require(abs(title_y - margin - 2 * 12 - 15.3) < 1,
+            "English abstract heading lost its two-line space above the title")
+    require(abs(first_y - title_y - 50) < 1.5,
+            "English abstract body lost the one-line spacing below the double-spaced title")
+    require(abs(first_x - margin - 24) < 0.1, "English abstract lost its two-character first-line indent")
+
+
 def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, *, omit_appendices: bool = False) -> dict:
     pdf = paper.with_suffix(".pdf")
     require(pdf.is_file(), f"Missing rendered PDF: {pdf}")
@@ -479,6 +500,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         else:
             require("ABSTRACT" in page_texts[en_page] and "Keywords:" in page_texts[en_page],
                     "Graduate English abstract lacks its dedicated heading or keyword label")
+            check_graduate_abstract_position(pdf, en_page, 3 * 72 / 2.54)
             require("摘要独立标题验证" not in page_texts[cn_page] and
                     normalize(metadata["zufe-thesis"]["title-en"]) not in page_texts[en_page],
                     "Graduate abstract repeated the title-page metadata")

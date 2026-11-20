@@ -40,6 +40,7 @@
 \else
 
 % 《博士、硕士学位论文撰写规定》：摘要标题独立排版，目录从正文开始。
+\ifdefempty{\abstractCN}{}{%
 \begin{center}
   {\heiti\zihao{3}摘\quad 要\par}
 \end{center}
@@ -48,13 +49,22 @@
 {\heiti 关键词：}%
 \expandafter\ignorespaces\keywordsCN
 \newpage
-\vspace*{2\baselineskip}
-\begin{center}
-  {\bfseries\fontsize{16bp}{32bp}\selectfont ABSTRACT\par}
-\end{center}
-\vspace{\baselineskip}
+}
+\ifdefempty{\abstractEN}{}{%
+% 学校的段前两行、段后一行以小四（12 磅）计。把标题作为页首行框，
+% 避免 center 的上下列表间距和页首 \topskip 重复加入。
+\vbox{%
+  \vskip2em
+  \centering\bfseries\zihao{3}%
+  % Times New Roman 单倍行高约 1.1em，行框顶到基线约 .95em。
+  \baselineskip=2.2em
+  \rule{0pt}{.95em}ABSTRACT\par
+  \vskip.5\baselineskip
+}
+\vskip1em
 \abstractEN\par
 \vspace{\baselineskip}
 {\bfseries Keywords:}\space\expandafter\ignorespaces\keywordsEN
+}
 \fi
 \newpage
