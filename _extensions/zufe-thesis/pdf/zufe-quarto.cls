@@ -3,10 +3,10 @@
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
 % 上游基线见仓库 docs/docker.md。
-\newcommand{\zufeTemplateVersion}{2.1.0}
+\newcommand{\zufeTemplateVersion}{2.1.1}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
-    [2026/11/18 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
+    [2026/11/20 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
 
 % 学位类型（本科 / 硕士 / 博士），三者互斥，默认为本科
 \newif\ifzufeBachelor
@@ -61,7 +61,12 @@
 
 \LoadClass[UTF8,zihao=-4,oneside,openany,fontset=none]{ctexbook}
 
-\RequirePackage[a4paper,left=2.5cm,right=2.5cm,top=3.5cm,bottom=2.5cm]{geometry}
+% 在 geometry 计算版心前固定页眉高度，避免换用正式页眉后正文整体下移。
+\RequirePackage[a4paper,left=2.5cm,right=2.5cm,top=3.5cm,bottom=2.5cm,
+                headheight=20pt,headsep=5mm,footskip=5mm]{geometry}
+\ifzufeBachelor\else
+  \geometry{left=3cm,right=3cm,top=3cm,bottom=2cm}
+\fi
 \RequirePackage{xeCJK}
 \RequirePackage{titletoc}
   % \RequirePackage{fontspec}
@@ -79,6 +84,21 @@
 \RequirePackage{array}
 \RequirePackage{amsmath}
 \RequirePackage{amssymb}
+\ifzufeBachelor\else
+  \RequirePackage{perpage}
+  \counterwithout*{footnote}{chapter}
+  \MakePerPage{footnote}
+  % The locked SimSun contains ①–⑩. Draw larger numbers with the same digits.
+  \xeCJKDeclareCharClass{CJK}{"2460 -> "2469}
+  \DeclareRobustCommand{\zufeCircledNumber}[1]{%
+    \tikz[baseline=(digit.base)]\node[draw,circle,inner sep=.1ex,line width=.3pt](digit){#1};}
+  \renewcommand{\thefootnote}{\ifcase\value{footnote}\or ①\or ②\or ③\or ④\or ⑤\or ⑥\or ⑦\or ⑧\or ⑨\or ⑩\else\zufeCircledNumber{\arabic{footnote}}\fi}
+  \AtBeginDocument{%
+    \pretocmd{\@makefntext}{\linespread{1}\zihao{5}\songti}{}{}%
+    \everydisplay\expandafter{\the\everydisplay
+      \abovedisplayskip=6bp \belowdisplayskip=6bp
+      \abovedisplayshortskip=6bp \belowdisplayshortskip=6bp}}
+\fi
 
 \hypersetup{
   hypertexnames=false,
@@ -278,33 +298,28 @@
 }
 
 % 封面字段内的副标题行：楷体小四，破折号前缀。
-% 五个连字符经 TeX 连字展开为「——」，与本科封面、摘要页的副标题前缀一致。
+% 副标题统一使用两个破折号，与 Word 输出一致。
 % 副标题与末行主标题的基线距离取 \zufe@titlebaseline，与主标题自身换行的行距一致：
 % 先排副标题，再按「目标基线距 - 末行主标题深度 - 副标题行高」补足竖向间距。
 \newbox\zufe@subtitlebox
 \newcommand{\zufeCoverSubField}[1]{%
   \par
-  \setbox\zufe@subtitlebox\hbox{\mystkaiti\zihao{-4}-----#1}%
+  \setbox\zufe@subtitlebox\hbox{\mystkaiti\zihao{-4}——#1}%
   \vspace{\dimexpr\zufe@titlebaseline-\prevdepth-\ht\zufe@subtitlebox\relax}%
   \centerline{\box\zufe@subtitlebox}%
 }
 
 \fancypagestyle{ZUFEThesis}{
-  % 页眉高度
-  \setlength{\headheight}{20pt}
-  % 页码高度（不完美，比规定稍微靠下 2mm）
-  \setlength{\footskip}{14pt}
-
   \fancyhf{}
   % 定义页眉、页码
   \ifzufeBachelor
     \ifnum\reportStyle=0
-      \fancyhead[C]{\xiaowu\ziju{0.08}\songti{\schoolName 本科生毕业论文（设计）}}
+      \fancyhead[C]{\zihao{5}\ziju{0.08}\songti{\schoolName 本科生毕业论文（设计）}}
     \else
-      \fancyhead[C]{\xiaowu\ziju{0.08}\songti{\schoolName 本科生专业实践报告（专业实践{\reportStyle}）}}
+      \fancyhead[C]{\zihao{5}\ziju{0.08}\songti{\schoolName 本科生专业实践报告（专业实践{\reportStyle}）}}
     \fi
   \else
-    \fancyhead[C]{\xiaowu\ziju{0.08}\songti{\schoolName\zufeDegreeName 学位论文}}
+    \fancyhead[C]{\zihao{5}\ziju{0.08}\songti{\schoolName\zufeDegreeName 学位论文}}
   \fi
   \fancyfoot[C]{\songti\zihao{5} \thepage}
   % 页眉分割线稍微粗一些
@@ -327,7 +342,7 @@
 }
 
 \ctexset{section={
-    number = {\thechapter.\hspace{4bp}\arabic{section}},
+    number = {\thechapter.\arabic{section}},
     format = {\xihei \raggedright \bfseries \zihao{4}},
     aftername = \hspace{8bp},
     beforeskip = 20bp plus 1ex minus .2ex,
@@ -337,7 +352,7 @@
 }
 
 \ctexset{subsection={
-    number = {\thechapter.\hspace{3bp}\arabic{section}.\hspace{3bp}\arabic{subsection}},
+    number = {\thechapter.\arabic{section}.\arabic{subsection}},
     format = {\xihei \bfseries \raggedright \zihao{-4}},
     aftername = \hspace{7bp},
     beforeskip = 17bp plus 1ex minus .2ex,
@@ -345,6 +360,21 @@
     fixskip = true,
   }
 }
+
+% 五号页眉和小四正文；正文实际基线间距为 20 个 PDF 磅。
+\newcommand{\zufeBodyFont}{\setstretch{1}\fontsize{12bp}{20bp}\selectfont}
+\newcommand{\zufePrepareBody}{%
+  \zufeBodyFont
+  \ifzufeBachelor
+    \ifnum\reportStyle=0
+      \ctexset{chapter={break={\par},beforeskip=20bp,afterskip=16bp}}%
+    \fi
+  \fi}
+\ifzufeBachelor\else
+  \ctexset{chapter={beforeskip=32bp,afterskip=16bp},
+    section={format={\xihei\centering\zihao{4}}},
+    subsection={format={\xihei\raggedright\zihao{-4}},indent=2\ccwd}}%
+\fi
 
 \addtocontents{toc}{\protect\hypersetup{hidelinks}}
 
@@ -356,10 +386,13 @@
 \titlecontents{chapter}[0pt]{\songti \zihao{-4}}
 {\thecontentslabel\hspace{\ccwd}}{}
 {\hspace{.5em}\titlerule*{.}\contentspage}
-\titlecontents{section}[1\ccwd]{\songti \zihao{-4}}
+\newlength{\zufe@tocindent}
+\setlength{\zufe@tocindent}{\ccwd}
+\ifzufeBachelor\else\setlength{\zufe@tocindent}{2\ccwd}\fi
+\titlecontents{section}[\zufe@tocindent]{\songti \zihao{-4}}
 {\thecontentslabel\hspace{\ccwd}}{}
 {\hspace{.5em}\titlerule*{.}\contentspage}
-\titlecontents{subsection}[2\ccwd]{\songti \zihao{-4}}
+\titlecontents{subsection}[2\zufe@tocindent]{\songti \zihao{-4}}
 {\thecontentslabel\hspace{\ccwd}}{}
 {\hspace{.5em}\titlerule*{.}\contentspage}
 
@@ -376,13 +409,39 @@
 \setlength{\abovecaptionskip}{11pt}
 \setlength{\belowcaptionskip}{9pt}
 
-\renewcommand{\thefigure}{\thechapter.\arabic{figure}}
-\DeclareCaptionFont{mystkaiti}{\mystkaiti}
-\captionsetup[figure]{font=mystkaiti,labelsep=quad}
+% 本科图表题用五号楷体，研究生用五号宋体。长题也按整行居中。
+\DeclareCaptionFont{zufecaption}{\linespread{1}\zihao{5}\ifzufeBachelor\mystkaiti\else\mystsong\fi}
+\captionsetup[figure]{font=zufecaption,labelsep=quad,justification=centering}
+\captionsetup[table]{font=zufecaption,labelsep=quad,justification=centering,skip=2pt}
+\newcommand{\zufeFloatNumber}[1]{\arabic{chapter}\ifzufeBachelor.\else-\fi\arabic{#1}}
+\renewcommand{\thefigure}{\zufeFloatNumber{figure}}
+\renewcommand{\thetable}{\zufeFloatNumber{table}}
 
-\renewcommand{\thetable}{\thechapter.\arabic{table}}
-\DeclareCaptionFont{mystkaiti}{\mystkaiti}
-\captionsetup[table]{font={mystkaiti},labelsep=quad,skip=2pt}
+% Pandoc uses p{width} for wrapped columns. In graduate data tables these
+% should align at the middle of each row, including explicitly sized columns.
+\ExplSyntaxOn
+\cs_new_protected:Npn \zufeCenteredTableColumns {
+  \cs_set_eq:NN \zufe_original_longtable: \longtable
+  \RenewDocumentCommand \longtable { O{c} m } {
+    \tl_set:Nn \l_tmpa_tl {##2}
+    \tl_replace_all:Nnn \l_tmpa_tl {p} {m}
+    \exp_args:NnV \zufe_begin_longtable:nn {##1} \l_tmpa_tl
+  }
+}
+\cs_new_protected:Npn \zufe_begin_longtable:nn #1#2 {\zufe_original_longtable:[#1]{#2}}
+\ExplSyntaxOff
+
+\newcommand{\zufeTableStyle}{%
+  \linespread{1}\zihao{5}\songti\selectfont
+  \ifzufeBachelor\else
+    \zufeCenteredTableColumns
+    \setlength{\heavyrulewidth}{1.5bp}%
+    \setlength{\lightrulewidth}{0.75bp}%
+  \fi}
+% longtable 在第二页起重复表头；无题或只有一页的表不会出现续表题。
+\newcommand{\zufeContinuationTitle}[1]{%
+  \let\zufeEndFirstHead\endfirsthead
+  \def\endfirsthead{\zufeEndFirstHead\caption*{续表\thetable\quad #1}\tabularnewline}}
 
 \tolerance=1
 \emergencystretch=\maxdimen
@@ -416,12 +475,16 @@
   \renewcommand{\theequation}{\thechapter\arabic{equation}}%
   % 结论、致谢用 \ctexset{section/number = \arabic{section}} 改写的是全局格式，
   % 若不在附录入口恢复，附录小节会显示为 1、2，与其子节的 A.1.1 不一致。
-  \ctexset{section={number={\thechapter.\hspace{4bp}\arabic{section}}}}%
+  \ctexset{section={number={\thechapter.\arabic{section}}}}%
   \setcounter{section}{0}%
   \setcounter{figure}{0}%
   \setcounter{table}{0}%
   \setcounter{equation}{0}%
-  \chapter*{\vskip 10bp\textmd{附录\thechapter~~~~#1} \vskip -6bp}%
+  \ifzufeBachelor
+    \chapter*{\vskip 10bp\textmd{附录\thechapter~~~~#1} \vskip -6bp}%
+  \else
+    \chapter*{\normalfont\songti\zihao{-4}附录\thechapter\quad #1}%
+  \fi%
   \phantomsection
   \addcontentsline{toc}{chapter}{附录\thechapter~~~~#1}%
 }
@@ -430,12 +493,12 @@
 % 封面：按学位类型选择 misc/<degree>/cover.tex
 \newcommand{\zufeMakeCover}{\input{zufe-quarto-assets/misc/\zufeDegreeDir/cover}}
 
-% 声明/授权页：本科仅在毕业论文（reportStyle=0）时输出，其余学位均输出
+% 本科毕业论文保留声明，硕博盲审稿依学校装订规定省略声明与授权。
 \newcommand{\zufeMakeStatement}{%
   \ifzufeBachelor
     \ifnum\reportStyle=0 \input{zufe-quarto-assets/misc/bachelor/statement}\fi
   \else
-    \input{zufe-quarto-assets/misc/\zufeDegreeDir/statement}%
+    \ifanony\else\input{zufe-quarto-assets/misc/\zufeDegreeDir/statement}\fi%
   \fi}
 
 % 中英文扉页：仅硕士/博士
@@ -447,11 +510,12 @@
     \endgroup
   \fi}
 
-% 封底：仅硕士/博士，且匿名（盲审）版本不输出
-% 封底整页为校名与联系方式，匿名时无法脱敏，直接不生成该页
+% 硕博盲审稿需保留封底，但不能暴露学校地址、网址等来源信息。
 \newcommand{\zufeMakeBackCover}{%
-  \ifanony\else
-    \ifzufeBachelor\else
+  \ifzufeBachelor\else
+    \ifanony
+      \clearpage\thispagestyle{empty}\null\clearpage
+    \else
       \input{zufe-quarto-assets/misc/\zufeDegreeDir/backcover}%
     \fi
   \fi}

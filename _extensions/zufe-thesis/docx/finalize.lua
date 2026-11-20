@@ -3,7 +3,7 @@
 local stringify = pandoc.utils.stringify
 local code = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "code.lua"}))
 
-local function size_text_table(tab)
+local function size_text_table(tab, available_width)
   for _, spec in ipairs(tab.colspecs) do if spec[2] then return end end
   local widths, simple = {}, true
   for index in ipairs(tab.colspecs) do widths[index] = 18 end
@@ -34,9 +34,9 @@ local function size_text_table(tab)
   if not simple then return end
   local total = 0
   for _, width in ipairs(widths) do total = total + width end
-  local scale = math.min(1, 453.54 / total)
+  local scale = math.min(1, available_width / total)
   local specifications = {}
-  for index, width in ipairs(widths) do specifications[index] = {tab.colspecs[index][1], width * scale / 453.54} end
+  for index, width in ipairs(widths) do specifications[index] = {tab.colspecs[index][1], width * scale / available_width} end
   tab.colspecs = specifications
 end
 
@@ -81,7 +81,7 @@ local function populate_toc(doc)
       if header.level <= depth then
         local link = pandoc.Link(header.title, "#" .. header.target)
         local content = {pandoc.Span({link}, pandoc.Attr("", {}, {["custom-style"] = "Thesis TOC Link"}))}
-        content[#content + 1] = pandoc.RawInline("openxml", '<w:r><w:tab/></w:r><w:fldSimple w:instr=" PAGEREF ' .. header.target .. ' \\h "><w:r><w:t> </w:t></w:r></w:fldSimple>')
+        content[#content + 1] = pandoc.RawInline("openxml", '<w:r><w:ptab w:alignment="right" w:relativeTo="margin" w:leader="dot"/></w:r><w:fldSimple w:instr=" PAGEREF ' .. header.target .. ' \\h "><w:r><w:t> </w:t></w:r></w:fldSimple>')
         entries:insert(pandoc.Div({pandoc.Para(content)}, pandoc.Attr("", {}, {["custom-style"] = "toc " .. header.level})))
       end
     end
@@ -97,6 +97,17 @@ local function populate_toc(doc)
 end
 
 function Pandoc(doc)
+  local graduate = doc.meta["zufe-graduate-body"] == true
+  local text_width = graduate and 8504 or 9072  -- twips inside the official page margins
+  local equation_style = graduate and "Graduate Equation" or "Thesis Equation"
+  local function chapter_float_number(content)
+    for _, item in ipairs(content) do
+      if item.t == "Str" and item.text:match("^%d+%.%d+$") then
+        item.text = item.text:gsub("%.", "-", 1)
+        return
+      end
+    end
+  end
   local targets = {}
   local labels = doc.meta["zufe-latex-labels"] or {}
   -- Collect identifiers after Quarto has lowered floats to ordinary Pandoc
@@ -140,7 +151,9 @@ function Pandoc(doc)
       local letter = header.attributes["zufe-appendix"]
       if not letter then
         if header.attributes.number and header.content[1] and header.content[1].t == "Str" then
-          header.content[1].text = header.level == 1 and header.content[1].text:gsub("%.$", "") or header.content[1].text:gsub("%.", ". ")
+          if header.level == 1 then
+            header.content[1].text = header.content[1].text:gsub("%.$", "")
+          end
           if header.content[2] then header.content[2] = pandoc.Str(" ") end
         end
         return header
@@ -164,6 +177,11 @@ function Pandoc(doc)
         link.classes = {}
         return link
       end
+      if graduate and target and not targets[target] and (target:match("^fig%-") or target:match("^tbl%-"))
+        and link.classes:includes("quarto-xref") then
+        chapter_float_number(link.content)
+        return link
+      end
       if target and targets[target] and link.classes:includes("quarto-xref") then
         replace_number(link.content, stringify(targets[target]), target:match("^sec%-") ~= nil)
         return link
@@ -175,7 +193,8 @@ function Pandoc(doc)
         -- Captions are the first paragraph in Quarto's native figure/table wrapper.
         for index, block in ipairs(div.content) do
           if block.t == "Para" then
-            if letter then replace_number(block.content, letter, false) end
+            if letter then replace_number(block.content, letter, false)
+            elseif graduate then chapter_float_number(block.content) end
             -- Quarto emits ImageCaption even for tables, as an inline pPr.
             -- Replace that fragment with one native paragraph style: retaining
             -- it creates duplicate pPr nodes and applies figure spacing to tables.
@@ -183,6 +202,7 @@ function Pandoc(doc)
               return not (item.t == "RawInline" and item.format == "openxml" and item.text:match("<w:pPr>"))
             end)
             local style = div.identifier:match("^tbl%-") and "Table Caption" or "Image Caption"
+            if graduate then style = "Graduate " .. style end
             div.content[index] = pandoc.Div({block}, pandoc.Attr("", {}, {["custom-style"] = style}))
           end
         end
@@ -201,11 +221,28 @@ function Pandoc(doc)
           end
         end
       end
-      size_text_table(tab)
-      tab.attributes["custom-style"] = "ThesisTableStyle"
-      tab = tab:walk({
-        Para = function(para) return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Table"})) end,
-        Plain = function(plain) return pandoc.Div({pandoc.Para(plain.content)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Table"})) end,
+      size_text_table(tab, text_width / 20)
+      tab.attributes["custom-style"] = graduate and "GraduateTableStyle" or "ThesisTableStyle"
+      local function align_cells(row, is_header)
+        for index, cell in ipairs(row.cells) do
+          if graduate or is_header then cell.alignment = "AlignCenter"
+          elseif cell.alignment == "AlignDefault" and tab.colspecs[index] and tab.colspecs[index][1] == "AlignDefault" then
+            local value = stringify(cell.contents)
+            cell.alignment = value:match("^%s*[+−%-]?[%d][%d,%.]*%%?%s*$") and "AlignRight" or "AlignLeft"
+          end
+        end
+      end
+      for _, row in ipairs(tab.head.rows) do align_cells(row, true) end
+      for _, body in ipairs(tab.bodies) do
+        for _, row in ipairs(body.head) do align_cells(row, true) end
+        for _, row in ipairs(body.body) do align_cells(row, false) end
+      end
+      for _, row in ipairs(tab.foot.rows) do align_cells(row, false) end
+      local table_text = graduate and "Graduate Table Text" or "Thesis Table"
+      tab = tab:walk({traverse = "topdown",
+        Note = function() return nil, false end,
+        Para = function(para) return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = table_text})), false end,
+        Plain = function(plain) return pandoc.Div({pandoc.Para(plain.content)}, pandoc.Attr("", {}, {["custom-style"] = table_text})), false end,
       })
       for _, row in ipairs(tab.head.rows) do
         for _, cell in ipairs(row.cells) do
@@ -231,7 +268,7 @@ function Pandoc(doc)
     Para = function(para)
       local has_image = false
       pandoc.Pandoc({para}):walk({Image = function(image)
-        if image.src ~= "zufe-school-logo.png" then has_image = true end
+        if image.src ~= "zufe-school-logo.png" and not image.src:match("^zufe%-cover%-") then has_image = true end
       end})
       if has_image then
         return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Figure"}))
@@ -239,7 +276,7 @@ function Pandoc(doc)
       if #para.content ~= 1 then return nil end
       local span = para.content[1]
       if span.t == "Math" and span.mathtype == "DisplayMath" then
-        return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Equation"}))
+        return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = equation_style}))
       end
       if span.t ~= "Span" or not span.identifier:match("^eq%-") then return nil end
       local math = span.content[1]
@@ -248,17 +285,17 @@ function Pandoc(doc)
       if not expression then return nil end
       -- A display-math cell preserves large operators and limits in Word.
       -- Inline math followed by tabs shrinks the same formula in Word itself.
-      local opening = '<w:tbl><w:tblPr><w:tblStyle w:val="TableNormal"/><w:tblW w:w="9072" w:type="dxa"/>'
+      local opening = '<w:tbl><w:tblPr><w:tblStyle w:val="TableNormal"/><w:tblW w:w="' .. text_width .. '" w:type="dxa"/>'
         .. '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
         .. '<w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/></w:tblCellMar><w:tblCaption w:val="Thesis equation"/></w:tblPr>'
-        .. '<w:tblGrid><w:gridCol w:w="720"/><w:gridCol w:w="7632"/><w:gridCol w:w="720"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'
+        .. '<w:tblGrid><w:gridCol w:w="720"/><w:gridCol w:w="' .. (text_width - 1440) .. '"/><w:gridCol w:w="720"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'
         .. '<w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
-        .. '<w:tc><w:tcPr><w:tcW w:w="7632" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
+        .. '<w:tc><w:tcPr><w:tcW w:w="' .. (text_width - 1440) .. '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
       local closing = '</w:tc><w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
-        .. '<w:p><w:pPr><w:pStyle w:val="ThesisEquationNumber"/></w:pPr><w:r><w:t>(' .. number .. ')</w:t></w:r></w:p>'
+        .. '<w:p><w:pPr><w:pStyle w:val="' .. (graduate and "GraduateEquationNumber" or "ThesisEquationNumber") .. '"/></w:pPr><w:r><w:t>(' .. number .. ')</w:t></w:r></w:p>'
         .. '</w:tc></w:tr></w:tbl>'
       return pandoc.Div({pandoc.RawBlock("openxml", opening),
-        pandoc.Div({pandoc.Para({pandoc.Math("DisplayMath", expression)})}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Equation"})),
+        pandoc.Div({pandoc.Para({pandoc.Math("DisplayMath", expression)})}, pandoc.Attr("", {}, {["custom-style"] = equation_style})),
         pandoc.RawBlock("openxml", closing)}, pandoc.Attr(span.identifier))
     end,
     Plain = function(plain)
@@ -269,8 +306,33 @@ function Pandoc(doc)
       end
     end,
   })
+  if graduate then
+    -- Restrict prose spacing to body paragraphs. Table cells, captions and
+    -- display equations already have independent Word styles and must keep them.
+    doc = doc:walk({traverse = "topdown",
+      Table = function() return nil, false end,
+      Div = function(div)
+        if div.attributes["custom-style"] then return nil, false end
+      end,
+      Note = function() return nil, false end,
+      Para = function(para)
+        for _, item in ipairs(para.content) do
+          if item.t == "Math" and item.mathtype == "InlineMath" then
+            return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Graduate Inline Math"})), false
+          end
+        end
+      end,
+    })
+  end
   doc = populate_toc(doc)
   doc = doc:walk({Header = function(header)
+    if graduate then
+      local style = header.identifier:match("^zufe%-appendix%-") and header.level == 1 and "Graduate Appendix Heading"
+        or "Graduate Heading " .. header.level
+      return pandoc.Div({pandoc.Para(header.content)}, pandoc.Attr(header.identifier, {}, {
+        ["custom-style"] = style
+      }))
+    end
     if header.level == 1 and header.classes:includes("unnumbered") then
       return pandoc.Div({pandoc.Para(header.content)}, pandoc.Attr(header.identifier, {}, {["custom-style"] = "Thesis Unnumbered Chapter"}))
     end
@@ -281,6 +343,6 @@ function Pandoc(doc)
   end
   doc = doc:walk({RawBlock = check_raw, RawInline = check_raw})
   doc.meta.zufe, doc.meta["zufe-thesis"] = nil, nil
-  doc.meta["zufe-latex-labels"] = nil
+  doc.meta["zufe-latex-labels"], doc.meta["zufe-graduate-body"] = nil, nil
   return doc
 end

@@ -18,7 +18,8 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 NS = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
       "m": "http://schemas.openxmlformats.org/officeDocument/2006/math",
-      "r": "http://schemas.openxmlformats.org/package/2006/relationships"}
+      "r": "http://schemas.openxmlformats.org/package/2006/relationships",
+      "docrel": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
 W = "{" + NS["w"] + "}"
 
 METADATA = """---
@@ -284,6 +285,7 @@ class DocxTests(unittest.TestCase):
         marked = [text for text in instructions if text.strip().startswith("TC ")]
         for marker in ("LISTED", "VISIBLE", "DEEP", "UNNUMBERED", "QUOTED"):
             self.assertEqual(sum(marker in text for text in marked), 1)
+        self.assertRegex(next(field for field in marked if "DEEP" in field), r"1\.2\.1\s+DEEP")
         self.assertIn(r'\"title\" & <tag> C:\path', "".join(marked))
         self.assertIn(r'\“curly\”', "".join(marked))
         for paragraph in document.findall(".//w:p", NS):
@@ -319,6 +321,10 @@ class DocxTests(unittest.TestCase):
         self.assertNotIn("声明及论文使用的授权", text)
         self.assertNotIn("ACKIDENTITYX", text)
         self.assertIn("专业实践1", text)
+        cover_lines = {p.find("w:pPr/w:pStyle", NS).get(W + "val"): self.text(p)
+                       for p in document.findall("w:body/w:p", NS) if p.find("w:pPr/w:pStyle", NS) is not None}
+        self.assertEqual("".join(cover_lines["ThesisPracticeType"].split()), "本科生专业实践报告")
+        self.assertEqual(cover_lines["ThesisPracticeNumber"], "（专业实践1）")
 
     def test_graduate_front_and_back_matter(self):
         for degree, name in (("master", "硕士"), ("doctor", "博士")):
@@ -329,6 +335,33 @@ class DocxTests(unittest.TestCase):
                 self.assertIn("学位论文使用授权书", text)
                 self.assertIn("邮编：310018", text)
                 self.assertIn("Word Export Verification", text)
+                cover = next(t for t in document.findall("w:body/w:tbl", NS)
+                             if t.find("w:tblPr/w:tblCaption[@w:val='Graduate cover fields']", NS) is not None)
+                rows = [[self.text(cell) for cell in row.findall("w:tc", NS)] for row in cover.findall("w:tr", NS)]
+                # Room for three title lines and a subtitle before Word moves the completion date to page two.
+                heights = cover.findall("w:tr/w:trPr/w:trHeight", NS)
+                self.assertEqual(len(heights), len(rows))
+                self.assertTrue(all(height.get(W + "hRule") == "atLeast" for height in heights))
+                self.assertLessEqual(sum(int(height.get(W + "val")) for height in heights), 280 * 20)
+                self.assertIn(["作者学号", "StudentIdentityX"], rows)
+                self.assertEqual([name for name, _ in rows], ["论文题目", "作者姓名", "作者学号", "专　　业", "所在学院", "指导教师", "完成日期"])
+                self.assertIn("11482", text)
+                self.assertEqual("答辩组成员" in text, degree == "doctor")
+                body = document.find("w:body", NS)
+                back = next(i for i, item in enumerate(body) if "邮编：310018" in self.text(item))
+                section = next(s for node in list(body)[back:] for s in node.iter(W + "sectPr"))
+                for element, relation in (("headerReference", "rIdZufeReviewHeader"), ("footerReference", "rIdZufeReviewFooter")):
+                    self.assertEqual(section.find("w:" + element, NS).get("{" + NS["docrel"] + "}id"), relation)
+
+    def test_blind_doctoral_cover_and_declarations(self):
+        source = METADATA.replace("degree: bachelor", 'degree: doctor\n  anonymous: true\n  defense-committee: ["ReviewerIdentityA"]')
+        document, files, _ = self.render("blind-doctoral", source + CONTENT)
+        text = self.text(document)
+        for private in ("ReviewerIdentityA", "原创性声明", "使用授权书", "浙江财经大学", "11482", "作者签名", "邮编：310018"):
+            self.assertNotIn(private, text)
+        self.assertIn("XXXXX", text)
+        self.assertNotIn(b"ReviewerIdentityA", b"".join(data for name, data in files.items() if name.endswith(".xml")))
+
 
     def test_starter_preserves_algorithms_code_fonts_and_pdf_illustration(self):
         for name in ("article", "assets"):
@@ -450,13 +483,56 @@ LATEXTABLE & 2 \\
         styles = ET.fromstring(self.files["word/styles.xml"])
         body = styles.find("w:style[@w:styleId='BodyText']", NS)
         self.assertEqual(body.find("w:rPr/w:sz", NS).get(W + "val"), "24")
-        self.assertEqual(body.find("w:pPr/w:spacing", NS).get(W + "line"), "441")
+        self.assertEqual(body.find("w:pPr/w:spacing", NS).get(W + "line"), "400")
         self.assertEqual(body.find("w:pPr/w:ind", NS).get(W + "firstLine"), "480")
-        for identifier, bold in (("Heading1", "1"), ("ThesisUnnumberedChapter", "0")):
+        for identifier, page_break in (("Heading1", "0"), ("ThesisUnnumberedChapter", "1")):
             style = styles.find(f"w:style[@w:styleId='{identifier}']", NS)
-            self.assertEqual(style.find("w:rPr/w:b", NS).get(W + "val"), bold)
+            self.assertEqual(style.find("w:rPr/w:b", NS).get(W + "val"), "0")
             self.assertEqual(style.find("w:rPr/w:sz", NS).get(W + "val"), "32")
-            self.assertEqual(style.find("w:pPr/w:pageBreakBefore", NS).get(W + "val"), "1")
+            self.assertEqual(style.find("w:pPr/w:pageBreakBefore", NS).get(W + "val"), page_break)
+
+    def test_graduate_body_uses_the_school_layout(self):
+        continuation = '\n::: {custom-style="Graduate Table Caption"}\n续[@tbl-first]　正文表格\n:::\n'
+        document, files, _ = self.render("graduate-layout", METADATA.replace("degree: bachelor", "degree: master") + CONTENT + continuation)
+        styles = ET.fromstring(files["word/styles.xml"])
+
+        def prop(style, path, attr="val"):
+            return styles.find(f"w:style[@w:styleId='{style}']/{path}", NS).get(W + attr)
+
+        self.assertEqual(prop("GraduateHeading1", "w:pPr/w:spacing", "line"), "480")
+        self.assertEqual(prop("GraduateAbstractHeadingEN", "w:pPr/w:pageBreakBefore"), "1")
+        for unit, value in (("beforeLines", "200"), ("afterLines", "100"), ("line", "480"),
+                            ("before", "480"), ("after", "240")):
+            self.assertEqual(prop("GraduateAbstractHeadingEN", "w:pPr/w:spacing", unit), value)
+        self.assertEqual(prop("GraduateHeading2", "w:pPr/w:jc"), "center")
+        self.assertEqual(prop("GraduateHeading3", "w:pPr/w:ind", "firstLine"), "480")
+        self.assertEqual(prop("GraduateImageCaption", "w:rPr/w:rFonts", "eastAsia"), "SimSun")
+        self.assertEqual(prop("GraduateImageCaption", "w:rPr/w:sz"), "21")
+        for side in ("top", "bottom"):
+            self.assertEqual(prop("GraduateTableStyle", "w:tblPr/w:tblBorders/w:" + side, "sz"), "12")
+        body = document.find("w:body", NS)
+        for fmt in ("upperRoman", "decimal"):
+            section = next(s for s in body.findall(".//w:sectPr", NS) if s.find(f"w:pgNumType[@w:fmt='{fmt}']", NS) is not None)
+            self.assertEqual(section.find("w:footnotePr/w:numFmt", NS).get(W + "val"), "decimalEnclosedCircle")
+            self.assertEqual(section.find("w:footnotePr/w:numRestart", NS).get(W + "val"), "eachPage")
+            margins = section.find("w:pgMar", NS)
+            self.assertEqual([margins.get(W + attr) for attr in ("top", "bottom", "left", "right")],
+                             ["1701", "1134", "1701", "1701"])
+        paragraphs = body.findall(".//w:p", NS)
+        english = next(i for i, p in enumerate(paragraphs) if self.text(p) == "ABSTRACT")
+        self.assertIsNotNone(paragraphs[english].find("w:pPr/w:pStyle[@w:val='GraduateAbstractHeadingEN']", NS))
+        self.assertIsNone(paragraphs[english - 1].find(".//w:br[@w:type='page']", NS))
+        entries = [node.text for node in document.findall(".//w:instrText", NS) if (node.text or "").strip().startswith("TC ")]
+        self.assertTrue(entries)
+        self.assertFalse(any("Abstract" in entry or "摘" in entry for entry in entries))
+        continued = next(p for p in paragraphs if self.text(p).startswith("续表"))
+        self.assertIn("1-1", self.text(continued))
+        self.assertEqual(continued.find("w:hyperlink", NS).get(W + "anchor"), "tbl-first")
+        notes = ET.fromstring(files["word/footnotes.xml"])
+        note = next(p for p in notes.findall(".//w:p", NS) if "FOOTNOTEMARK" in self.text(p))
+        self.assertIsNotNone(note.find(".//w:footnoteRef", NS))
+        self.assertIn("1-1", self.text(document))
+        self.assertIsNotNone(document.find(".//w:tblStyle[@w:val='GraduateTableStyle']", NS))
 
     def test_unsupported_raw_content_fails_instead_of_disappearing(self):
         log = self.render("unsupported", METADATA + "\n# 正文\n\n```{=latex}\n\\unknowncommand{MUSTNOTDISAPPEAR}\n```\n", succeeds=False)

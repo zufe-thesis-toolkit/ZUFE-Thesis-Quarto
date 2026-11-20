@@ -32,7 +32,7 @@ import threading
 import time
 import zipfile
 import zlib
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from ctypes import c_double, c_int, create_string_buffer
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -286,6 +286,7 @@ def case_metadata(case: RenderCase) -> dict:
             "department": "DeptIdentityX", "major": "MajorIdentityX",
             "student-id": "StudentIdentityX", "supervisor": "MentorIdentityX",
             "class": "ClassIdentityX", "date-cn": "20xx年6月",
+            "defense-committee": ["MemberOne", "MemberTwo"],
             "keywords-cn": ["排版", "交叉引用", "复现"],
             "keywords-en": ["typesetting", "cross-reference", "reproducibility"],
         },
@@ -403,9 +404,29 @@ def inspect_font_roles(pdf: Path, expectations: list[FontExpectation]) -> dict:
 
 
 def assert_aux_number(aux: str, label: str, number: str) -> None:
-    aux = re.sub(r"\\hspace\s*\{[^}]*\}", "", aux)
     expression = rf"\\newlabel\{{{re.escape(label)}\}}\{{\{{{re.escape(number)}\}}"
     require(re.search(expression, aux) is not None, f"{label} must be numbered {number}")
+
+
+def check_graduate_abstract_position(pdf: Path, page_index: int, margin: float) -> None:
+    with (pdfium.PdfDocument(pdf) as document, closing(document[page_index]) as page,
+          closing(page.get_textpage()) as text):
+        origins = []
+        for word in ("ABSTRACT", "This"):
+            with closing(text.search(word, match_case=True, match_whole_word=True)) as search:
+                match = search.get_next()
+                require(match is not None, f"Missing graduate abstract layout anchor: {word}")
+                x, y = c_double(), c_double()
+                require(pdfium.raw.FPDFText_GetCharOrigin(text, match[0], x, y),
+                        f"Cannot read graduate abstract baseline for {word}")
+                origins.append((x.value, page.get_height() - y.value))
+    (_, title_y), (first_x, first_y) = origins
+    # The Word specimen puts 2 × 12 pt before the title and one line after its double-spaced line box.
+    require(abs(title_y - margin - 2 * 12 - 15.3) < 1,
+            "English abstract heading lost its two-line space above the title")
+    require(abs(first_y - title_y - 50) < 1.5,
+            "English abstract body lost the one-line spacing below the double-spaced title")
+    require(abs(first_x - margin - 24) < 0.1, "English abstract lost its two-character first-line indent")
 
 
 def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, *, omit_appendices: bool = False) -> dict:
@@ -439,12 +460,23 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             "Conclusion sections must restart at 1 without a chapter prefix")
     for token in ("TheTeXbook", "垚瑄"):
         require(token in text, f"Missing PDF content: {token}")
+    if case.degree != "bachelor":
+        require("①这是用于验证脚注及链接的内容" in text,
+                "Graduate footnotes must start at circled one on the printed page")
     body_size = re.search(r"ZUFE-BODY-FONTSIZE=([\d.]+)", final_log)
     require(body_size is not None and abs(float(body_size.group(1)) - 12.045) < 0.001,
             "Body must use 小四 (12 bp / 12.045 TeX pt), regardless of optional frontmatter")
     body_indent = re.search(r"ZUFE-BODY-PARINDENT=([\d.]+)pt", final_log)
     require(body_indent is not None and abs(float(body_indent.group(1)) - 24.09) < 0.01,
             "Body first-line indent must remain two Chinese characters after graduate title pages")
+    # TeX logs physical dimensions in TeX pt (72.27 per inch); handbook uses PDF pt/cm.
+    pt_per_cm = 72.27 / 2.54
+    for name, expected in (("BASELINE", 20 * 72.27 / 72),
+                           ("LEFT", (2.5 if case.degree == "bachelor" else 3) * pt_per_cm),
+                           ("TOP", (3.5 if case.degree == "bachelor" else 3) * pt_per_cm)):
+        measurement = re.search(rf"ZUFE-BODY-{name}=([\d.]+)pt", final_log)
+        require(measurement is not None and abs(float(measurement.group(1)) - expected) < 0.03,
+                f"Body {name.lower()} differs from the degree-specific layout")
     require((r"\tableofcontents" in tex) == case.toc, "Table of contents option was ignored")
     citation = re.search(r"本章验证引用(.+?)、中文生僻字", text)
     require(citation is not None and "[" in citation.group(1) and "]" in citation.group(1),
@@ -455,12 +487,27 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     expected_date = metadata["zufe-thesis"].get("date-cn", "2026年10月")
     require(normalize(expected_date) in text, f"Completion date lost literal wording: {expected_date}")
     if case.include_abstracts:
-        for token in ("摘要独立标题验证", "Completethesisrenderingverification", "排版", "reproducibility"):
+        for token in ("排版", "reproducibility"):
             require(token in text, f"Missing configured abstract metadata: {token}")
         require(text.count("这是用于验证完整排版链的中文摘要") == 1, "Chinese abstract was duplicated")
         cn_page = next(i for i, page in enumerate(page_texts) if "这是用于验证完整排版链的中文摘要" in page)
         en_page = next(i for i, page in enumerate(page_texts) if "Thisabstractchecks" in page)
         body_page = next(i for i, page in enumerate(page_texts) if "本章验证引用" in page)
+        if case.degree == "bachelor":
+            require("摘要独立标题验证" in page_texts[cn_page] and
+                    normalize(metadata["zufe-thesis"]["title-en"]) in page_texts[en_page],
+                    "Bachelor abstracts must display the Chinese and English titles")
+        else:
+            require("ABSTRACT" in page_texts[en_page] and "Keywords:" in page_texts[en_page],
+                    "Graduate English abstract lacks its dedicated heading or keyword label")
+            check_graduate_abstract_position(pdf, en_page, 3 * 72 / 2.54)
+            require("摘要独立标题验证" not in page_texts[cn_page] and
+                    normalize(metadata["zufe-thesis"]["title-en"]) not in page_texts[en_page],
+                    "Graduate abstract repeated the title-page metadata")
+            if case.toc:
+                toc = paper.with_suffix(".toc").read_text()
+                require("Abstract" not in toc and "摘" not in toc,
+                        "Graduate table of contents included an abstract")
         # PDF 页标签和实际印刷页脚都需连续；仅检查标签会漏掉错误的页脚重置。
         roman_pages = reader.page_labels[cn_page:body_page]
         require(roman_pages == [roman_number(i + 1) for i in range(len(roman_pages))],
@@ -507,9 +554,13 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         last_pages = [index for index, page in enumerate(page_texts) if last in page]
         require(bool(first_pages) and bool(last_pages) and first_pages[0] < last_pages[-1],
                 f"Expected {first} through {last} to survive across page boundaries")
-    for label, number in (("fig-first", "1.1"), ("tbl-first", "1.1"), ("eq-first", "1.1"),
-                          ("fig-second", "2.1"), ("tbl-second", "2.1"), ("eq-second", "2.1")):
-        assert_aux_number(aux, label, number)
+    float_separator = "." if case.degree == "bachelor" else "-"
+    for chapter, suffix in ((1, "first"), (2, "second")):
+        for kind in ("fig", "tbl"):
+            assert_aux_number(aux, f"{kind}-{suffix}", f"{chapter}{float_separator}1")
+        assert_aux_number(aux, f"eq-{suffix}", f"{chapter}.1")
+    require(any("续表" in page and "跨页数据表" in page for page in page_texts),
+            "Continued tables must repeat their number and title")
     require(paper.with_suffix(".bbl").is_file(), "Biber did not produce a bibliography")
     for pattern in (r"Missing character:", r"Citation .+ undefined", r"Reference .+ undefined",
                     r"There were undefined (?:references|citations)"):
@@ -527,19 +578,25 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         FontExpectation("chapter-heading", "引言", "SimHei", "本章验证引用"),
         FontExpectation("body", "本章验证引用", "SimSun"),
     ]
-    if case.degree != "bachelor":
+    if case.degree != "bachelor" and not case.anonymous:
         expected_roles.extend([
             FontExpectation("declaration-heading", "研究生学位论文原创性声明", "SimHei"),
             FontExpectation("authorization-heading", "研究生学位论文使用授权书", "SimHei"),
         ])
-    elif case.report_style == 0:
+    elif case.degree == "bachelor" and case.report_style == 0:
         expected_roles.append(FontExpectation("declaration-heading", "声明及论文使用的授权", "SimHei"))
     if case.include_abstracts:
         expected_roles.extend([
-            FontExpectation("abstract-heading", "摘要独立标题验证", "SimHei"),
-            FontExpectation("abstract-body", "这是用于验证完整排版链的中文摘要", "KaiTi"),
+
+            FontExpectation("abstract-body", "这是用于验证完整排版链的中文摘要",
+                            "KaiTi" if case.degree == "bachelor" else "SimSun"),
             FontExpectation("english-abstract", "This abstract checks", "TimesNewRomanPSMT"),
         ])
+        if case.degree == "bachelor":
+            expected_roles.append(FontExpectation("abstract-heading", "摘要独立标题验证", "SimHei"))
+        else:
+            expected_roles.append(FontExpectation("abstract-heading", "ABSTRACT", "TimesNewRomanPS-BoldMT",
+                                                  page_number=en_page + 1))
     font_roles = inspect_font_roles(pdf, expected_roles)
     acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)
     require(("ACKIDENTITYX" in text) == acknowledgement_expected, "Acknowledgement inclusion is incorrect")
@@ -559,6 +616,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     else:
         require((reader.metadata or {}).get("/Author") == metadata["author"],
                 "Named PDF lost its author property")
+        require("StudentIdentityX" in page_texts[0], "Named cover lost student ID")
         for identity in IDENTITIES[:4]:
             require(identity in text, f"Named PDF lost identity field: {identity}")
         if case.degree == "bachelor":
@@ -568,6 +626,9 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             require("zufe" in pdf_metadata.lower(), "Named PDF is missing enabled template provenance")
         else:
             require("zufe" not in pdf_metadata.lower(), "Disabled provenance still exposes template signature")
+    show_committee = case.degree == "doctor" and not case.anonymous
+    require(("答辩组成员" in text) == show_committee and ("MemberOne、MemberTwo" in text) == show_committee,
+            "Defense committee must appear together on the named doctoral title page only")
     if case.degree == "bachelor":
         expected = "本科生毕业论文" if case.report_style == 0 else f"专业实践{case.report_style}"
         require(expected in text, f"Wrong bachelor report label: {expected}")
@@ -576,8 +637,11 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     else:
         label = "MASTERTHESIS" if case.degree == "master" else "DOCTORALTHESIS"
         require(label in text, f"Wrong degree label: {label}")
-        require("研究生学位论文原创性声明" in text and "研究生学位论文使用授权书" in text,
-                "Graduate declaration/authorization pages are missing")
+        for heading in ("研究生学位论文原创性声明", "研究生学位论文使用授权书"):
+            require((heading in text) == (not case.anonymous),
+                    "Graduate declarations belong only in named copies")
+        if case.anonymous:
+            require(not page_texts[-1], "Graduate blind review must end with an anonymous back cover")
         # Identify dedicated title pages by their own content, allowing blank pages.
         degree_cn = "硕士" if case.degree == "master" else "博士"
         chinese_title_pages = [i for i, page in enumerate(page_texts)
@@ -635,7 +699,13 @@ def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict 
         metadata["classoption"] = ["oneside"]
     if long_frontmatter:
         metadata["title"] = "数字经济环境下企业创新能力研究  \n实证分析 & 百分比 % 下划线 _ 井号 #"
-        metadata["zufe-thesis"]["title-en"] = "Complete thesis rendering verification  \nA longitudinal study of innovation and economic development"
+        metadata["zufe-thesis"]["title-en"] = (
+            "Quantifying Regional Infrastructure Resilience under Compound Climate and Economic Shocks  \n"
+            "through Multiscale Identification, Scenario Analysis and Empirical Validation"
+        )
+        metadata["zufe-thesis"]["subtitle-en"] = (
+            "SUBTITLEMARK Evidence from Public Transport Networks, Longitudinal Observations and Household Mobility Surveys"
+        )
     paper, source_hashes = prepare_fixture(project, metadata, omit_appendices=alternate_layout,
                                           include_abstracts=case.include_abstracts, long_abstract=long_frontmatter)
     run(["quarto", "inspect", "papers/paper.qmd"], project, logs / "inspect.log")

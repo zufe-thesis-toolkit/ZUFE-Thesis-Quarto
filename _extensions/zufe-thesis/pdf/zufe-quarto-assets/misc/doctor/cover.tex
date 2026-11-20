@@ -45,11 +45,12 @@
   \begin{center}
     \begin{tabular}{@{}l@{}}
       % 题目与副标题之间不换行：parbox 内换行会成为换行符，多出一行空白
-      \zufeCoverTitleField{论文题目}{\thesisTitle\ifhaveSubTitle\zufeCoverSubField{\thesisSubTitle}\fi}\\[10mm]
-      \zufeCoverField{作者姓名}{\ifanony 匿名\else \yourName\fi}\\[10mm]
-      \zufeCoverField{专\hspace{2\ccwd}业}{\ifanony 匿名\else \majorName\fi}\\[10mm]
-      \zufeCoverField{所在学院}{\ifanony 匿名\else \deptName\fi}\\[10mm]
-      \zufeCoverField{指导教师}{\ifanony 匿名\else \mentorName\fi}\\[10mm]
+      \zufeCoverTitleField{论文题目}{\thesisTitle\ifhaveSubTitle\zufeCoverSubField{\thesisSubTitle}\fi}\\[8mm]
+      \zufeCoverField{作者姓名}{\ifanony 匿名\else \yourName\fi}\\[8mm]
+      \zufeCoverField{学\hspace{2\ccwd}号}{\ifanony 匿名\else \yourStudentID\fi}\\[8mm]
+      \zufeCoverField{专\hspace{2\ccwd}业}{\ifanony 匿名\else \majorName\fi}\\[8mm]
+      \zufeCoverField{所在学院}{\ifanony 匿名\else \deptName\fi}\\[8mm]
+      \zufeCoverField{指导教师}{\ifanony 匿名\else \mentorName\fi}\\[8mm]
       \zufeCoverField{完成日期}{\Today}
     \end{tabular}
   \end{center}

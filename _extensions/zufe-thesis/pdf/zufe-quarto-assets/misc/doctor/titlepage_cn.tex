@@ -20,11 +20,19 @@
   \begin{spacing}{1.45}
     {\xihei\zihao{-1}\thesisTitle}%
     \ifhaveSubTitle
-      \par\vspace{4mm}{\xihei\zihao{3}-----\thesisSubTitle}\fi
+      \par\vspace{4mm}{\xihei\zihao{3}——\thesisSubTitle}\fi
   \end{spacing}
 \end{center}
 
-\vspace{98mm}
+\ifanony\else
+  \providecommand{\zufeDefenseCommittee}{}
+  \begin{center}
+    {\songti\zihao{-4}答辩组成员：\zufeDefenseCommittee\par}
+  \end{center}
+\fi
+
+% 长标题换行时收紧题目和日期之间的留白，保留至少 10mm。
+\vspace{98mm minus 88mm}
 
 % 完成日期
 \begin{center}
