@@ -41,14 +41,14 @@ end
 -- The abstract/contents and the main text share a text area but restart folios.
 local function text_section(graduate_degree, frontmatter)
   local margins = graduate_degree and
-    'w:top="1701" w:right="1701" w:bottom="1134" w:left="1701"' or
-    'w:top="1984" w:right="1417" w:bottom="1417" w:left="1417"'
+    'w:top="1701" w:right="1701" w:bottom="1134" w:left="1701" w:header="1134"' or
+    'w:top="1984" w:right="1417" w:bottom="1417" w:left="1417" w:header="1417"'
   return '<w:sectPr><w:headerReference w:type="default" r:id="rIdZufeHeader"/>'
     .. '<w:footerReference w:type="default" r:id="rIdZufeFooter"/>'
     .. (graduate_degree and '<w:footnotePr><w:numFmt w:val="decimalEnclosedCircle"/><w:numRestart w:val="eachPage"/></w:footnotePr>' or '')
     .. '<w:type w:val="nextPage"/>'
     .. '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar ' .. margins
-    .. ' w:header="1417" w:footer="1134" w:gutter="0"/><w:pgNumType w:fmt="'
+    .. ' w:footer="1134" w:gutter="0"/><w:pgNumType w:fmt="'
     .. (frontmatter and "upperRoman" or "decimal") .. '" w:start="1"/></w:sectPr>'
 end
 
@@ -113,7 +113,7 @@ local function cover(meta, zufe)
     local image = pandoc.Image({}, "zufe-school-logo.png", "", pandoc.Attr("", {}, {width = "50mm"}))
     result:insert(styled({pandoc.Para({image})}, "Thesis Logo"))
   else
-    result:insert(line(school, "Thesis Abstract Title"))
+    result:insert(line(school, "Thesis Anonymous School"))
   end
   if report == "0" then
     result:insert(line("本 科 生 毕 业 论 文（设计）", "Thesis Cover Type"))
@@ -178,6 +178,7 @@ local function abstracts(meta, zufe)
           subtitle:extend(inline(value))
           result:insert(line(subtitle, language == "cn" and "Thesis Abstract Subtitle" or "Thesis Abstract Subtitle EN"))
         end
+        result:insert(pandoc.RawBlock("openxml", '<w:p><w:pPr><w:pStyle w:val="ThesisAbstractGap"/></w:pPr></w:p>'))
         local content = pandoc.Blocks(blocks)
         local label = language == "cn" and "摘要：" or "Abstract: "
         if content[1] and (content[1].t == "Para" or content[1].t == "Plain") then

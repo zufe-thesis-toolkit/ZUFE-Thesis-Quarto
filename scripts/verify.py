@@ -44,6 +44,7 @@ from pypdf import PdfReader
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 FORMAT = "zufe-thesis-pdf"
+WRAPPED_ABSTRACT_TITLE = "摘要独立标题验证——较长论文题目自动换行后中英文摘要与关键词间距的对照研究"
 IDENTITIES = (
     "AuthIdentityX", "MentorIdentityX", "DeptIdentityX", "MajorIdentityX",
     "ClassIdentityX", "StudentIdentityX", "ACKIDENTITYX",
@@ -408,25 +409,67 @@ def assert_aux_number(aux: str, label: str, number: str) -> None:
     require(re.search(expression, aux) is not None, f"{label} must be numbered {number}")
 
 
-def check_graduate_abstract_position(pdf: Path, page_index: int, margin: float) -> None:
+def abstract_origin(text: pdfium.PdfTextPage, anchor: str) -> tuple[float, float]:
+    """Return the first glyph's x and baseline depth from the top of this PDF page."""
+    with closing(text.search(anchor, match_case=True)) as search:
+        match = search.get_next()
+        require(match is not None, f"Missing abstract layout anchor: {anchor}")
+        x, y = c_double(), c_double()
+        require(pdfium.raw.FPDFText_GetCharOrigin(text, match[0], x, y),
+                f"Cannot read abstract baseline for {anchor}")
+        return x.value, text.page.get_height() - y.value
+
+
+def check_bachelor_abstract_position(pdf: Path, page_index: int, options: dict) -> None:
     with (pdfium.PdfDocument(pdf) as document, closing(document[page_index]) as page,
           closing(page.get_textpage()) as text):
-        origins = []
-        for word in ("ABSTRACT", "This"):
-            with closing(text.search(word, match_case=True, match_whole_word=True)) as search:
-                match = search.get_next()
-                require(match is not None, f"Missing graduate abstract layout anchor: {word}")
-                x, y = c_double(), c_double()
-                require(pdfium.raw.FPDFText_GetCharOrigin(text, match[0], x, y),
-                        f"Cannot read graduate abstract baseline for {word}")
-                origins.append((x.value, page.get_height() - y.value))
-    (_, title_y), (first_x, first_y) = origins
-    # The Word specimen puts 2 × 12 pt before the title and one line after its double-spaced line box.
-    require(abs(title_y - margin - 2 * 12 - 15.3) < 1,
-            "English abstract heading lost its two-line space above the title")
-    require(abs(first_y - title_y - 50) < 1.5,
-            "English abstract body lost the one-line spacing below the double-spaced title")
-    require(abs(first_x - margin - 24) < 0.1, "English abstract lost its two-character first-line indent")
+        cn_title = options["abstract-title"]
+        title_x, title_y = abstract_origin(text, "摘要独立标题验证")
+        title_end_x, title_end_y = abstract_origin(text, cn_title[-1])
+        first_x, first_y = abstract_origin(text, "摘要：")
+        en_x, en_y = abstract_origin(text, "Abstract:")
+        _, en_title_y = abstract_origin(text, "Complete")
+        # 本科两份校样的标题首行基线都是 131 pt。有副标题时从副标题量起，
+        # 否则从主标题最后一行量起，防止换行时丢失或重复插入空行。
+        require(abs(title_y - 131) < 2.5, f"Bachelor abstract title baseline: {title_y:.1f} pt")
+        if cn_title == WRAPPED_ABSTRACT_TITLE:
+            require(title_end_y > title_y + 12, "The long abstract title fixture did not wrap")
+        else:
+            # 短题目全为三号汉字，末字的字宽为 16 pt。
+            require(abs((title_x + title_end_x + 16 - page.get_width()) / 2) < 0.5,
+                    "Bachelor abstract title is not centered")
+        layout_text = normalize(text.get_text_range())
+        if options.get("subtitle"):
+            _, subtitle_y = abstract_origin(text, "副标题")
+            require(abs(subtitle_y - title_end_y - 30) < 3, "Wrong gap above the Chinese abstract subtitle")
+            require("——副标题" in layout_text, "Chinese abstract subtitle lost its leading dash")
+            title_end_y = subtitle_y
+        if options.get("subtitle") and options.get("subtitle-en"):
+            _, en_subtitle_y = abstract_origin(text, "English SUBTITLEMARK")
+            require(abs(en_subtitle_y - en_title_y - 23) < 3, "Wrong gap above the English abstract subtitle")
+            require("——EnglishSUBTITLEMARK" in layout_text, "English abstract subtitle lost its leading dash")
+            en_title_y = en_subtitle_y
+        require(abs(first_y - title_end_y - 42) < 3, "Wrong gap between the Chinese title group and abstract")
+        require(abs(en_y - en_title_y - 39) < 3, "Wrong gap between the English title group and abstract")
+        left_margin = 2.5 * 72 / 2.54
+        for label, x in (("Chinese", first_x), ("English", en_x)):
+            require(abs(x - left_margin - 24) < 0.1, f"{label} abstract lost its two-character first-line indent")
+
+
+def check_graduate_abstract_position(pdf: Path, cn_page: int, en_page: int) -> None:
+    margin = 3 * 72 / 2.54
+    with pdfium.PdfDocument(pdf) as document:
+        for index, heading, start, expected_title, expected_gap in (
+            (cn_page, "摘", "这是用于", 125.8, 53.3),
+            (en_page, "ABSTRACT", "This", 124.3, 50),
+        ):
+            with closing(document[index]) as page, closing(page.get_textpage()) as text:
+                _, title_y = abstract_origin(text, heading)
+                first_x, first_y = abstract_origin(text, start)
+            # 使用同版 Word 实际打印的标题和首段基线，分别核对两种语言的行框。
+            require(abs(title_y - expected_title) < 1, f"Graduate {heading} baseline: {title_y:.1f} pt")
+            require(abs(first_y - title_y - expected_gap) < 1.5, f"Wrong gap below graduate heading {heading}")
+            require(abs(first_x - margin - 24) < 0.1, f"Graduate {heading} lost its two-character first-line indent")
 
 
 def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, *, omit_appendices: bool = False) -> dict:
@@ -497,10 +540,11 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             require("摘要独立标题验证" in page_texts[cn_page] and
                     normalize(metadata["zufe-thesis"]["title-en"]) in page_texts[en_page],
                     "Bachelor abstracts must display the Chinese and English titles")
+            check_bachelor_abstract_position(pdf, cn_page, metadata["zufe-thesis"])
         else:
             require("ABSTRACT" in page_texts[en_page] and "Keywords:" in page_texts[en_page],
                     "Graduate English abstract lacks its dedicated heading or keyword label")
-            check_graduate_abstract_position(pdf, en_page, 3 * 72 / 2.54)
+            check_graduate_abstract_position(pdf, cn_page, en_page)
             require("摘要独立标题验证" not in page_texts[cn_page] and
                     normalize(metadata["zufe-thesis"]["title-en"]) not in page_texts[en_page],
                     "Graduate abstract repeated the title-page metadata")
@@ -1131,6 +1175,7 @@ def main() -> int:
             extra = RenderCase("bachelor-no-provenance-or-subtitle", "bachelor")
             summary["cases"].append(render_case(extra, source, work_dir,
                 options={"provenance": False, "subtitle": None, "date-cn": None,
+                         "abstract-title": WRAPPED_ABSTRACT_TITLE,
                          "keywords-cn": "排版；交叉引用；复现", "keywords-en": "typesetting; reproducibility"},
                 alternate_layout=True))
             for toc in (True, False):

@@ -17,7 +17,7 @@ zufe-thesis:
   supervisor: "示例导师"
   class: "示例班级"
   keywords-cn: [学位论文, 协作写作, 可复现排版]
-  keywords-en: [Thesis, Collaborative writing, Reproducible typesetting]
+  keywords-en: [thesis, collaborative writing, reproducible typesetting]
 ---
 
 {{< include article/abstract.qmd >}}

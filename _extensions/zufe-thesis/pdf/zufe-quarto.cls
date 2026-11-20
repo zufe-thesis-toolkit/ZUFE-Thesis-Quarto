@@ -3,7 +3,7 @@
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
 % 上游基线见仓库 docs/docker.md。
-\newcommand{\zufeTemplateVersion}{2.1.1}
+\newcommand{\zufeTemplateVersion}{2.1.2}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
     [2026/11/20 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]

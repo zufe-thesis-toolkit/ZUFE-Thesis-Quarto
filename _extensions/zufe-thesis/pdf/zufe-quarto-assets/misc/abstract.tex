@@ -3,47 +3,65 @@
 \setlength{\parskip}{0pt}
 \ifzufeBachelor
 
-\vspace*{-10mm}
-\begin{center}
-  {\heiti\zihao{3}\textmd{\ifcsdef{thesisTitleAbs}{\thesisTitleAbs}{\thesisTitle}}\par}
+\ifdefempty{\abstractCN}{}{%
+% 用独立的标题行框保留页首段前一行和可选副标题的段前半行。
+\vbox{%
+  \vskip16bp
+  \centering
+  {\heiti\zihao{3}\rule{0pt}{.95em}\textmd{\ifcsdef{thesisTitleAbs}{\thesisTitleAbs}{\thesisTitle}}\par}
   \ifhaveSubTitle
-    \vspace{.5\baselineskip}
-    {\mystkaiti\zihao{4}——\thesisSubTitle\par}
+    \vskip.5\baselineskip
+    % 首行参与主副标题间距计算，末行保留楷体的降部，换行时仍从末行留白。
+    \vtop{\centering\mystkaiti\zihao{4}%
+      ——\thesisSubTitle\rule[-.18em]{0pt}{1em}\par}
+    \vskip0pt
   \fi
-\end{center}
+}
 \phantomsection
 \addcontentsline{toc}{chapter}{摘~~~~要}
-\vspace{\baselineskip}
+\nobreak\vskip\baselineskip
+\indent
 \textbf{\xihei\xiaosi{摘要：}}%
 {\mystkaiti{\expandafter\ignorespaces\abstractCN}}
 
 \vspace{\baselineskip}
 \textbf{\xihei\xiaosi{关键词：}}%
-{\mystkaiti{\expandafter\ignorespaces\keywordsCN}}
-
-\vspace{2\baselineskip}
-\begin{center}
-  {\zihao{4}\bfseries\thesisTitleEN\par}
+{\mystkaiti{\expandafter\ignorespaces\keywordsCN}}\par
+}
+\ifdefempty{\abstractEN}{}{%
+\ifdefempty{\abstractCN}{}{\vspace{2\baselineskip}}
+{\centering\zihao{4}\bfseries\interlinepenalty=10000
+  \thesisTitleEN\par
   \ifdefvoid{\thesisSubTitleEN}{}{%
-    \vspace{.5\baselineskip}
-    {\zihao{-4}\bfseries\thesisSubTitleEN\par}}
-\end{center}
+    \nobreak\vskip.5\baselineskip
+    {\zihao{-4}——\thesisSubTitleEN\par}}
+}
 \phantomsection
 \addcontentsline{toc}{chapter}{Abstract}
-\vspace{\baselineskip}
+\nobreak\vskip\baselineskip
+\indent
 \textbf{\xihei\xiaosi{Abstract:}}\space
 \expandafter\ignorespaces\abstractEN
 
 \vspace{\baselineskip}
 \textbf{\xiaosi{Key words:}}\space
-\expandafter\ignorespaces\keywordsEN
+\expandafter\ignorespaces\keywordsEN\par
+}
 \else
 
-% 《博士、硕士学位论文撰写规定》：摘要标题独立排版，目录从正文开始。
+% 与 Word 共用段前两行、段后一行的硕博标题版式。黑体和 Times 的行框升降部不同。
+\newcommand{\zufeGraduateAbstractHeading}[2]{%
+  \vbox{%
+    \vskip2em
+    \centering\zihao{3}%
+    \baselineskip=2.2em
+    #1#2\par
+    \vskip.5\baselineskip
+  }%
+  \vskip1em
+}
 \ifdefempty{\abstractCN}{}{%
-\begin{center}
-  {\heiti\zihao{3}摘\quad 要\par}
-\end{center}
+\zufeGraduateAbstractHeading{\heiti\rule[-.25em]{0pt}{1.3em}}{摘\quad 要}
 \abstractCN\par
 \vspace{\baselineskip}
 {\heiti 关键词：}%
@@ -51,17 +69,7 @@
 \newpage
 }
 \ifdefempty{\abstractEN}{}{%
-% 学校的段前两行、段后一行以小四（12 磅）计。把标题作为页首行框，
-% 避免 center 的上下列表间距和页首 \topskip 重复加入。
-\vbox{%
-  \vskip2em
-  \centering\bfseries\zihao{3}%
-  % Times New Roman 单倍行高约 1.1em，行框顶到基线约 .95em。
-  \baselineskip=2.2em
-  \rule{0pt}{.95em}ABSTRACT\par
-  \vskip.5\baselineskip
-}
-\vskip1em
+\zufeGraduateAbstractHeading{\bfseries\rule{0pt}{.95em}}{ABSTRACT}
 \abstractEN\par
 \vspace{\baselineskip}
 {\bfseries Keywords:}\space\expandafter\ignorespaces\keywordsEN

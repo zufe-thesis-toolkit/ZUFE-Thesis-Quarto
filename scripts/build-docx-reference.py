@@ -185,10 +185,12 @@ def build(destination: Path) -> None:
         ("ThesisCoverSubtitle", "Thesis Cover Subtitle", dict(size=16, cjk="KaiTi", align="center", line_height=20)),
         ("ThesisCoverInfo", "Thesis Cover Info", dict(size=16, align="center", after=80)),
         ("ThesisCoverDate", "Thesis Cover Date", dict(size=14, cjk="SimHei", align="center", before=1220, line_height=20)),
-        ("ThesisAbstractTitle", "Thesis Abstract Title", dict(size=16, cjk="SimHei", align="center", before=340, after=260, line_height=20, keep_next=True)),
-        ("ThesisAbstractTitleEN", "Thesis Abstract Title EN", dict(size=14, align="center", after=120, line_height=18, bold=True, keep_next=True)),
-        ("ThesisAbstractSubtitle", "Thesis Abstract Subtitle", dict(size=14, cjk="KaiTi", align="center", after=940, line_height=20, keep_next=True)),
+        ("ThesisAnonymousSchool", "Thesis Anonymous School", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
+        ("ThesisAbstractTitle", "Thesis Abstract Title", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
+        ("ThesisAbstractTitleEN", "Thesis Abstract Title EN", dict(size=14, align="center", bold=True, keep_next=True)),
+        ("ThesisAbstractSubtitle", "Thesis Abstract Subtitle", dict(size=14, cjk="KaiTi", align="center", keep_next=True)),
         ("ThesisAbstractSubtitleEN", "Thesis Abstract Subtitle EN", dict(size=12, bold=True, align="center", keep_next=True)),
+        ("ThesisAbstractGap", "Thesis Abstract Gap", dict(keep_next=True)),
         ("GraduateAbstractHeading", "Graduate Abstract Heading", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
         ("GraduateAbstractHeadingEN", "Graduate Abstract Heading EN", dict(size=16, bold=True, align="center", keep_next=True, page_break=True)),
         ("GraduateKeywords", "Graduate Keywords", dict(indent=480, before=400)),
@@ -201,8 +203,8 @@ def build(destination: Path) -> None:
         ("GraduateEquation", "Graduate Equation", dict(align="center", before=120, after=120)),
         ("GraduateEquationNumber", "Graduate Equation Number", dict(align="right", before=120, after=120)),
         ("ThesisAbstractCN", "Thesis Abstract CN", dict(cjk="KaiTi", indent=480)),
-        ("ThesisKeywords", "Thesis Keywords", dict(indent=480)),
-        ("ThesisKeywordsCN", "Thesis Keywords CN", dict(cjk="KaiTi", indent=480, before=240, after=880)),
+        ("ThesisKeywords", "Thesis Keywords", dict(indent=480, before=400)),
+        ("ThesisKeywordsCN", "Thesis Keywords CN", dict(cjk="KaiTi", indent=480, before=400, after=800)),
         ("ThesisStatementTitle", "Thesis Statement Title", dict(size=22, cjk="SimHei", align="center", before=480, after=1000, line_height=26, keep_next=True)),
         ("ThesisStatement", "Thesis Statement", dict(size=15, indent=600, line_height=25.38)),
         ("ThesisBachelorSignature", "Thesis Bachelor Signature", dict(size=15, align="left", before=1200, line_height=25.38)),
@@ -229,11 +231,15 @@ def build(destination: Path) -> None:
     for identifier in ("GraduateFieldValue", "GraduateCoverSubtitle", "GraduateBackName"):
         style = styles.find(f"{{{W}}}style[@{{{W}}}styleId='{identifier}']")
         element(element(element(style, "pPr"), "pBdr"), "bottom", val="single", sz=4, space=1)
-    for identifier, before, after in (("ThesisAbstractTitle", 100, 0), ("ThesisAbstractTitleEN", 0, 0),
-                                      ("ThesisAbstractSubtitle", 50, 0), ("ThesisAbstractSubtitleEN", 50, 0),
+    for identifier, before, after in (("ThesisAnonymousSchool", 100, 0),
                                       ("GraduateImageCaption", 0, 100), ("GraduateTableCaption", 100, 0),
                                       ("ThesisTable", 0, 0), ("ThesisTableHeader", 0, 0), ("GraduateTableText", 0, 0)):
         line_spacing(identifier, before_lines=before, after_lines=after)
+    # The school sample uses a 15.6 pt grid. Compensate for KaiTi's shorter
+    # line box on both sides of the Chinese subtitle, keeping the blank line at 20 pt.
+    for identifier, before, after in (("ThesisAbstractTitle", 312, 0), ("ThesisAbstractTitleEN", 0, 0),
+                                      ("ThesisAbstractSubtitle", 224, 50), ("ThesisAbstractSubtitleEN", 156, 0)):
+        element(style_properties(identifier), "spacing", before=before, after=after, line=240, lineRule="auto")
     for identifier in ("GraduateAbstractHeading", "GraduateAbstractHeadingEN", "GraduateTOCHeading"):
         line_spacing(identifier, line=480, before_lines=200, after_lines=100 if identifier != "GraduateTOCHeading" else 200)
     # Word honours the 2/1 line units after a paragraph page break. LibreOffice

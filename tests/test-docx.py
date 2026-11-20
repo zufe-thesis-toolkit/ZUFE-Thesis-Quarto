@@ -177,9 +177,27 @@ class DocxTests(unittest.TestCase):
             positions.append(text.index(marker))
         self.assertEqual(positions, sorted(positions))
         self.assertIn("关键词甲；关键词乙", text)
-        self.assertIn("Alpha; Beta", text)
+        self.assertIn("alpha; beta", text)
         self.assertIn("2026年10月", text)
         self.assertIn("声明及论文使用的授权", text)
+
+    def test_bachelor_abstract_has_one_blank_line_after_the_last_title(self):
+        metadata = METADATA.replace("  title-en:", "  subtitle: 中文副标题\n  subtitle-en: English Subtitle\n  title-en:")
+        with_subtitle, _, _ = self.render("abstract-subtitles", metadata + CONTENT)
+        for document, last_titles in (
+            (self.document, ("Word导出验证", "Word Export Verification")),
+            (with_subtitle, ("——中文副标题", "——English Subtitle")),
+        ):
+            paragraphs = document.findall("w:body/w:p", NS)
+            for body_marker, last_title in zip(("ABSTRACTCN", "ABSTRACTEN"), last_titles):
+                with self.subTest(body=body_marker, last_title=last_title):
+                    i = next(i for i, p in enumerate(paragraphs) if body_marker in self.text(p))
+                    self.assertEqual(self.text(paragraphs[i - 2]), last_title)
+                    self.assertEqual(self.text(paragraphs[i - 1]), "")
+                    self.assertIsNotNone(paragraphs[i - 1].find("w:pPr/w:pStyle[@w:val='ThesisAbstractGap']", NS))
+        styles = ET.fromstring(self.files["word/styles.xml"])
+        gap = styles.find("w:style[@w:styleId='ThesisAbstractGap']/w:pPr/w:spacing", NS)
+        self.assertEqual((gap.get(W + "line"), gap.get(W + "lineRule")), ("400", "exact"))
 
     def test_graduate_completion_month_and_literal_overrides(self):
         for degree, iso, chinese, english, overrides in (
@@ -241,6 +259,8 @@ class DocxTests(unittest.TestCase):
         self.assertIn('TOC \\f Z \\l "1-3"', fields)
         numbering = self.document.findall(".//w:sectPr/w:pgNumType", NS)
         self.assertEqual([node.get(W + "fmt") for node in numbering], ["upperRoman", "decimal"])
+        text_margins = self.document.findall(".//w:sectPr[w:pgNumType]/w:pgMar", NS)
+        self.assertEqual([m.get(W + "header") for m in text_margins], ["1417", "1417"])
         styles = ET.fromstring(self.files["word/styles.xml"])
         body = styles.find("w:style[@w:styleId='BodyText']/w:rPr/w:rFonts", NS)
         self.assertEqual(body.get(W + "eastAsia"), "SimSun")
@@ -348,6 +368,9 @@ class DocxTests(unittest.TestCase):
                 self.assertIn("11482", text)
                 self.assertEqual("答辩组成员" in text, degree == "doctor")
                 body = document.find("w:body", NS)
+                text_margins = body.findall(".//w:sectPr[w:pgNumType]/w:pgMar", NS)
+                self.assertEqual([(m.get(W + "top"), m.get(W + "header")) for m in text_margins],
+                                 [("1701", "1134"), ("1701", "1134")])
                 back = next(i for i, item in enumerate(body) if "邮编：310018" in self.text(item))
                 section = next(s for node in list(body)[back:] for s in node.iter(W + "sectPr"))
                 for element, relation in (("headerReference", "rIdZufeReviewHeader"), ("footerReference", "rIdZufeReviewFooter")):
