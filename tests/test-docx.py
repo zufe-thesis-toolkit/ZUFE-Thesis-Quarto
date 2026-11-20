@@ -177,7 +177,7 @@ class DocxTests(unittest.TestCase):
             positions.append(text.index(marker))
         self.assertEqual(positions, sorted(positions))
         self.assertIn("关键词甲；关键词乙", text)
-        self.assertIn("Alpha; Beta", text)
+        self.assertIn("alpha; beta", text)
         self.assertIn("2026年10月", text)
         self.assertIn("声明及论文使用的授权", text)
 

@@ -177,7 +177,7 @@ local function configure(meta)
   result["subtitle-en"] = result.subtitle and optional_text(options["subtitle-en"])
   result["keywords-cn"] = keywords(options["keywords-cn"], "；")
   result["keywords-en"] = keywords(options["keywords-en"], "; ")
-  if degree ~= "bachelor" and pandoc.utils.type(result["keywords-en"]) == "Inlines" then
+  if pandoc.utils.type(result["keywords-en"]) == "Inlines" then
     result["keywords-en"] = result["keywords-en"]:walk({Str = function(word)
       word.text = pandoc.text.lower(word.text)
       return word
