@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -189,6 +190,25 @@ class ReviewFormTests(unittest.TestCase):
             for upper, lower in zip(*origins):
                 self.assertAlmostEqual(upper, lower, delta=0.3)
 
+    def assert_bachelor_cover_centered(self, kind: str, cover: ET.Element):
+        headings = (["本科生毕业论文(设计)"] if kind == "bachelor" else
+                    ["本科生专业实践报告", f"(专业实践{kind[-1]})"])
+        for heading in headings:
+            lines = [line for line in cover.iterfind(".//{*}line") if page_text(line) == heading]
+            self.assertEqual(len(lines), 1, (kind, heading))
+            # 字框包含全角括号的内部留白，只用它定位行高；左右留白按实际墨迹测量。
+            top = math.floor(2 * float(lines[0].get("yMin")))
+            bottom = math.ceil(2 * float(lines[0].get("yMax")))
+            image = subprocess.check_output(["pdftoppm", "-f", "1", "-l", "1", "-singlefile",
+                                             "-gray", "-r", "144", "-y", str(top), "-H", str(bottom - top),
+                                             self.output])
+            _, dimensions, _, pixels = image.split(b"\n", 3)
+            width, _ = map(int, dimensions.split())
+            ink = [x for x in range(width) if min(pixels[x::width]) < 128]
+            self.assertTrue(ink, (kind, heading))
+            # 144 dpi 下左右留白相差 8 像素，相当于行中心偏移 2 PDF 磅（约 0.7 mm）。
+            self.assertAlmostEqual(ink[0], width - 1 - ink[-1], delta=8, msg=(kind, heading))
+
     def test_default_append_uses_each_official_sheet(self):
         for kind in CELLS:
             with self.subTest(kind=kind):
@@ -198,6 +218,8 @@ class ReviewFormTests(unittest.TestCase):
                 rendered = pages(self.output)
                 count = 3 if kind in {"master", "doctor"} else 1
                 self.assert_sheet(kind, rendered[-count:])
+                if kind == "bachelor" or kind.startswith("practice-"):
+                    self.assert_bachelor_cover_centered(kind, rendered[0])
                 body = [page_text(page) for page in rendered[:-count]]
                 self.assertTrue(any("中文副标题样本" in page for page in body))
                 self.assertTrue(any("MainBodyAudit" in page for page in body))
