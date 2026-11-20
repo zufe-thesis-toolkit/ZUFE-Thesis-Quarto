@@ -4,6 +4,7 @@ local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
 local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
 local review_pages = dofile(pandoc.path.join({directory, "review.lua"}))
+local graduate = dofile(pandoc.path.join({directory, "graduate.lua"}))
 local latex = dofile(pandoc.path.join({directory, "latex.lua"}))
 local stringify = pandoc.utils.stringify
 
@@ -26,14 +27,29 @@ local function page_break()
   return pandoc.RawBlock("openxml", '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>')
 end
 
-local function section_break(frontmatter, top)
+local function section_break(frontmatter, top, graduate_margins)
   -- Relationship IDs belong to our shipped reference.docx and survive Pandoc's writer.
   local footer = frontmatter and '<w:headerReference w:type="default" r:id="rIdZufeHeader"/><w:footerReference w:type="default" r:id="rIdZufeFooter"/>' or ''
   local number = frontmatter and '<w:pgNumType w:fmt="upperRoman" w:start="1"/>' or ''
   return pandoc.RawBlock("openxml", '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr><w:sectPr>' .. footer
     .. '<w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/>'
-    .. '<w:pgMar w:top="' .. (top or 1984) .. '" w:right="1417" w:bottom="1417" w:left="1417" w:header="1460" w:footer="850" w:gutter="0"/>'
+    .. (graduate_margins and '<w:pgMar w:top="1701" w:right="1701" w:bottom="1134" w:left="1701" w:header="850" w:footer="680" w:gutter="0"/>'
+        or '<w:pgMar w:top="' .. (top or 1984) .. '" w:right="1417" w:bottom="1417" w:left="1417" w:header="1460" w:footer="850" w:gutter="0"/>')
     .. number .. '</w:sectPr></w:pPr></w:p>')
+end
+
+-- The abstract/contents and the main text share a text area but restart folios.
+local function text_section(graduate_degree, frontmatter)
+  local margins = graduate_degree and
+    'w:top="1701" w:right="1701" w:bottom="1134" w:left="1701"' or
+    'w:top="1984" w:right="1417" w:bottom="1417" w:left="1417"'
+  return '<w:sectPr><w:headerReference w:type="default" r:id="rIdZufeHeader"/>'
+    .. '<w:footerReference w:type="default" r:id="rIdZufeFooter"/>'
+    .. (graduate_degree and '<w:footnotePr><w:numFmt w:val="decimalEnclosedCircle"/><w:numRestart w:val="eachPage"/></w:footnotePr>' or '')
+    .. '<w:type w:val="nextPage"/>'
+    .. '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar ' .. margins
+    .. ' w:header="1417" w:footer="1134" w:gutter="0"/><w:pgNumType w:fmt="'
+    .. (frontmatter and "upperRoman" or "decimal") .. '" w:start="1"/></w:sectPr>'
 end
 
 local function heading(text, identifier)
@@ -87,6 +103,9 @@ local function cover(meta, zufe)
   local kind = degree == "bachelor" and (report == "0" and "本科生毕业论文（设计）" or "本科生专业实践报告（专业实践" .. report .. "）")
     or degree_name .. "学位论文"
   meta.ThesisRunningHeader = pandoc.MetaString(school .. kind)
+  if degree ~= "bachelor" then
+    return graduate.front(meta, zufe, degree_name, line, section_break, page_break, directory)
+  end
   if not zufe.anonymous then
     local file = assert(io.open(pandoc.path.join({directory, "../pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png"}), "rb"))
     pandoc.mediabag.insert("zufe-school-logo.png", "image/png", file:read("*a"))
@@ -96,8 +115,12 @@ local function cover(meta, zufe)
   else
     result:insert(line(school, "Thesis Abstract Title"))
   end
-  local cover_kind = degree == "bachelor" and report == "0" and "本 科 生 毕 业 论 文（设计）" or kind
-  result:insert(line(cover_kind, "Thesis Cover Type"))
+  if report == "0" then
+    result:insert(line("本 科 生 毕 业 论 文（设计）", "Thesis Cover Type"))
+  else
+    result:insert(line("本 科 生 专 业 实 践 报 告", "Thesis Practice Type"))
+    result:insert(line("（专业实践" .. report .. "）", "Thesis Practice Number"))
+  end
   result:insert(pandoc.RawBlock("openxml", '<w:tbl><w:tblPr><w:tblW w:w="9072" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/></w:tblCellMar><w:tblCaption w:val="Thesis cover title"/></w:tblPr><w:tblGrid><w:gridCol w:w="9072"/></w:tblGrid><w:tr><w:trPr><w:trHeight w:val="2974" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="9072" w:type="dxa"/><w:vAlign w:val="top"/></w:tcPr>'))
   local title = pandoc.Inlines({pandoc.Str("题目：")})
   title:extend(inline(meta.title))
@@ -109,68 +132,63 @@ local function cover(meta, zufe)
   end
   result:insert(pandoc.RawBlock("openxml", '</w:tc></w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>'))
   local fields = {{"学生姓名", "author"}, {"学号", "student-id"}, {"指导教师", "supervisor"},
-                  {"所在学院", "department"}, {"专业名称", "major"}}
-  if degree == "bachelor" then fields[#fields + 1] = {"班级", "class"} end
+                  {"所在学院", "department"}, {"专业名称", "major"}, {"班级", "class"}}
   result:insert(cover_fields(zufe, fields))
   result:insert(line(zufe.date, "Thesis Cover Date"))
   result:insert(section_break(false, 850))
-  if degree == "bachelor" and report == "0" then
+  if report == "0" then
     result:insert(line("声明及论文使用的授权", "Thesis Statement Title"))
     result:insert(line("本人郑重声明所呈交的论文是我个人在导师的指导下独立完成的。除了文中特别加以标注和致谢的地方外，论文中不包含其他人已经发表或撰写的研究成果。", "Thesis Statement"))
     result:insert(bachelor_signature())
     result:insert(line("本人同意" .. school .. "有关保留使用学位论文的规定，即：学校有权保留送交论文的复印件，允许论文被查阅和借阅；学校可以上网公布全部内容，可以采用影印、缩印或其他复制手段保存论文。", "Thesis Authorization"))
     result:insert(bachelor_signature())
-  elseif degree ~= "bachelor" then
-    result:insert(line(school .. degree_name .. "研究生学位论文原创性声明", "Thesis Statement Title"))
-    result:insert(line("本人郑重声明：", "Thesis Statement"))
-    result:insert(line("此处所提交的" .. degree_name .. "学位论文是本人在导师指导下，在" .. school .. "攻读" .. degree_name .. "学位期间独立进行研究所取得的成果。据本人所知，论文中除已注明部分外，不包含他人已发表或撰写过的研究成果，对本文的研究工作做出重要贡献的个人和集体均已注明。本声明的法律结果将完全由本人承担。", "Thesis Statement"))
-    result:insert(line("作者签名：________________　日期：　年　月　日", "Thesis Signature"))
-    result:insert(line(school .. degree_name .. "研究生学位论文使用授权书", "Thesis Statement Title"))
-    result:insert(line("本论文系本人在" .. school .. "攻读" .. degree_name .. "学位期间在导师指导下完成的" .. degree_name .. "学位论文。本论文的研究成果归" .. school .. "所有，本论文的研究内容不得以其他单位的名义发表。本人完全了解" .. school .. "关于保存、使用学位论文的规定，同意学校保留并向有关部门送交论文的复印件和电子版本，允许论文被查阅和借阅。本人授权" .. school .. "，可以采用影印、缩印或其他复制手段保存论文，可以公布论文的全部或部分内容。", "Thesis Statement"))
-    result:insert(line("作者签名：________________　日期：　年　月　日", "Thesis Signature"))
-    result:insert(line("经审查，确认该论文已符合" .. school .. degree_name .. "学位论文的要求。", "Thesis Statement"))
-    result:insert(line("导师签名：________________　日期：　年　月　日", "Thesis Signature"))
-    for _, language in ipairs({"cn", "en"}) do
-      result:insert(page_break())
-      result:insert(line(language == "cn" and kind or (degree == "master" and "Master's Thesis" or "Doctoral Dissertation"), "Thesis Cover Type"))
-      result:insert(line(language == "cn" and meta.title or zufe["title-en"], "Thesis Cover Title"))
-      local subtitle = zufe[language == "cn" and "subtitle" or "subtitle-en"]
-      if subtitle then result:insert(line(subtitle, "Thesis Cover Subtitle")) end
-      result:insert(line(language == "cn" and zufe.date or zufe["date-en"], "Thesis Cover Date"))
-    end
-  else
-    return result
+    result:insert(section_break(false))
   end
-  result:insert(section_break(false))
   return result
 end
 
 local function abstracts(meta, zufe)
   local result = pandoc.Blocks({})
+  local graduate_degree = stringify(zufe.degree) ~= "bachelor"
   for _, language in ipairs({"cn", "en"}) do
     local blocks = zufe["abstract-" .. language]
     if blocks then
       if language == "en" and stringify(zufe.degree) ~= "bachelor" and #result > 0 then result:insert(page_break()) end
-      local title = language == "cn" and (stringify(zufe["abstract-title"]) ~= "" and zufe["abstract-title"] or meta.title) or zufe["title-en"]
-      local title_block = line(title, language == "cn" and "Thesis Abstract Title" or "Thesis Abstract Title EN")
-      title_block.identifier = "zufe-abstract-" .. language
-      title_block.attributes["toc-title"] = language == "cn" and "摘    要" or "Abstract"
-      result:insert(title_block)
-      local value = zufe[language == "cn" and "subtitle" or "subtitle-en"]
-      if value then
-        local subtitle = pandoc.Inlines({pandoc.Str("——")})
-        subtitle:extend(inline(value))
-        result:insert(line(subtitle, "Thesis Abstract Subtitle"))
+      if graduate_degree then
+        result:insert(line(language == "cn" and "摘　要" or "ABSTRACT",
+          language == "cn" and "Graduate Abstract Heading" or "Graduate Abstract Heading EN"))
+        result:insert(styled(pandoc.Blocks(blocks), "Body Text"))
+        local label = language == "cn" and "关键词：" or "Keywords: "
+        local keywords = pandoc.Inlines({pandoc.Span({pandoc.Strong({pandoc.Str(label)})},
+          pandoc.Attr("", {}, {["custom-style"] = "Thesis Abstract Label"}))})
+        local value = inline(zufe["keywords-" .. language])
+        if language == "en" then
+          value = value:walk({Str = function(word) return pandoc.Str(pandoc.text.lower(word.text)) end})
+        end
+        keywords:extend(value)
+        result:insert(line(keywords, "Graduate Keywords"))
+      else
+        local title = language == "cn" and (stringify(zufe["abstract-title"]) ~= "" and zufe["abstract-title"] or meta.title) or zufe["title-en"]
+        local title_block = line(title, language == "cn" and "Thesis Abstract Title" or "Thesis Abstract Title EN")
+        title_block.identifier = "zufe-abstract-" .. language
+        title_block.attributes["toc-title"] = language == "cn" and "摘    要" or "Abstract"
+        result:insert(title_block)
+        local value = zufe[language == "cn" and "subtitle" or "subtitle-en"]
+        if value then
+          local subtitle = pandoc.Inlines({pandoc.Str("——")})
+          subtitle:extend(inline(value))
+          result:insert(line(subtitle, language == "cn" and "Thesis Abstract Subtitle" or "Thesis Abstract Subtitle EN"))
+        end
+        local content = pandoc.Blocks(blocks)
+        local label = language == "cn" and "摘要：" or "Abstract: "
+        if content[1] and (content[1].t == "Para" or content[1].t == "Plain") then
+          content[1].content:insert(1, pandoc.Span({pandoc.Strong({pandoc.Str(label)})}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Abstract Label"})))
+        else content:insert(1, pandoc.Para({pandoc.Strong({pandoc.Str(label)})})) end
+        result:insert(styled(content, language == "cn" and "Thesis Abstract CN" or "Body Text"))
+        local keywords = pandoc.Inlines({pandoc.Span({pandoc.Strong({pandoc.Str(language == "cn" and "关键词：" or "Key words: ")})}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Abstract Label"}))})
+        keywords:extend(inline(zufe["keywords-" .. language]))
+        result:insert(line(keywords, language == "cn" and "Thesis Keywords CN" or "Thesis Keywords"))
       end
-      local content = pandoc.Blocks(blocks)
-      local label = language == "cn" and "摘要：" or "Abstract: "
-      if content[1] and (content[1].t == "Para" or content[1].t == "Plain") then
-        content[1].content:insert(1, pandoc.Span({pandoc.Strong({pandoc.Str(label)})}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Abstract Label"})))
-      else content:insert(1, pandoc.Para({pandoc.Strong({pandoc.Str(label)})})) end
-      result:insert(styled(content, language == "cn" and "Thesis Abstract CN" or "Body Text"))
-      local keywords = pandoc.Inlines({pandoc.Span({pandoc.Strong({pandoc.Str(language == "cn" and "关键词：" or "Key words: ")})}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Abstract Label"}))})
-      keywords:extend(inline(zufe["keywords-" .. language]))
-      result:insert(line(keywords, language == "cn" and "Thesis Keywords CN" or "Thesis Keywords"))
     end
   end
   return result
@@ -211,15 +229,21 @@ function Pandoc(doc)
   doc.meta = thesis.configure(doc.meta)
   doc = thesis.arrange(doc)
   local meta, zufe = doc.meta, doc.meta.zufe
+  local graduate_degree = stringify(zufe.degree) ~= "bachelor"
+  meta["zufe-graduate-body"] = graduate_degree
+  meta["zufe-body-section"] = pandoc.MetaBlocks({pandoc.RawBlock("openxml", text_section(graduate_degree, false))})
   local result = cover(meta, zufe)
   result:extend(abstracts(meta, zufe))
   if zufe["docx-toc"] then
-    result:insert(line("目　录", "TOC Heading"))
+    result:insert(line("目　录", graduate_degree and "Graduate TOC Heading" or "TOC Heading"))
     local depth = tonumber(stringify(meta["toc-depth"] or PANDOC_WRITER_OPTIONS.toc_depth or "3")) or 3
     assert(depth >= 1 and depth <= 9 and depth % 1 == 0, "ZUFE Thesis DOCX: toc-depth must be 1..9")
     result:insert(pandoc.Div({}, pandoc.Attr("zufe-word-toc", {}, {["toc-depth"] = tostring(depth)})))
   end
-  if zufe["has-abstract"] or zufe["docx-toc"] then result:insert(section_break(true)) end
+  if zufe["has-abstract"] or zufe["docx-toc"] then
+    result:insert(pandoc.RawBlock("openxml", '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'
+      .. '<w:rPr><w:sz w:val="2"/></w:rPr>' .. text_section(graduate_degree, true) .. '</w:pPr></w:p>'))
+  end
   result:extend(doc.blocks)
   if zufe.conclusion then
     result:insert(heading(zufe["conclusion-title"], "zufe-conclusion"))
@@ -248,11 +272,9 @@ function Pandoc(doc)
     result:insert(heading(zufe["acknowledgements-title"], "zufe-acknowledgements"))
     result:extend(zufe.acknowledgements)
   end
-  if stringify(zufe.degree) ~= "bachelor" and not zufe.anonymous then
-    result:insert(page_break())
-    for _, text in ipairs({"浙江财经大学", "地址：中国杭州市下沙高教园区学源街18号", "邮编：310018", "电话：0571-86735317", "网址：https://gs.zufe.edu.cn"}) do
-      result:insert(line(text, "Thesis Back Cover"))
-    end
+  if stringify(zufe.degree) ~= "bachelor" then
+    meta["zufe-back-cover"] = pandoc.MetaBlocks(graduate.back(line, zufe.anonymous))
+    meta["zufe-back-section"] = pandoc.MetaBlocks({pandoc.RawBlock("openxml", '<w:sectPr><w:headerReference w:type="default" r:id="rIdZufeReviewHeader"/><w:footerReference w:type="default" r:id="rIdZufeReviewFooter"/><w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1701" w:bottom="1134" w:left="1701" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>')})
   end
   review_pages(meta, directory, review)
   -- The cover is authored above; suppress Pandoc's generic title block and metadata leakage.
