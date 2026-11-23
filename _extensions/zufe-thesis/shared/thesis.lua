@@ -4,7 +4,7 @@ local stringify = pandoc.utils.stringify
 local text_fields = {"title-en", "abstract-title", "subtitle", "subtitle-en", "department", "major", "student-id", "supervisor", "class"}
 local allowed_options = {}
 for _, key in ipairs(text_fields) do allowed_options[key] = true end
-for _, key in ipairs({"degree", "report-style", "review-form", "anonymous", "provenance", "date-cn", "date-en", "keywords-cn", "keywords-en", "defense-committee", "docx-toc"}) do
+for _, key in ipairs({"degree", "report-style", "review-form", "anonymous", "provenance", "date-cn", "date-en", "keywords-cn", "keywords-en", "docx-toc"}) do
   allowed_options[key] = true
 end
 
@@ -56,20 +56,6 @@ local function optional_text(value)
   if value and stringify(value):gsub(utf8.char(160), " "):gsub("　", " "):find("%S") then
     return value
   end
-end
-
-local function defense_committee(value)
-  if pandoc.utils.type(value) ~= "List" then
-    fail("zufe-thesis.defense-committee must be a list of names")
-  end
-  local names = pandoc.List()
-  for _, name in ipairs(value) do
-    if pandoc.utils.type(name) ~= "Inlines" or not optional_text(name) then
-      fail("each zufe-thesis.defense-committee entry must be a nonempty name")
-    end
-    names:insert(name)
-  end
-  return names
 end
 
 local merged_format
@@ -170,19 +156,10 @@ local function configure(meta)
     result[field] = options[field] or pandoc.MetaInlines({})
   end
   result.date, result["date-en"] = completion_dates(meta, options)
-  if degree == "doctor" and not anonymous and options["defense-committee"] then
-    result["defense-committee"] = defense_committee(options["defense-committee"])
-  end
   result.subtitle = optional_text(options.subtitle)
   result["subtitle-en"] = result.subtitle and optional_text(options["subtitle-en"])
   result["keywords-cn"] = keywords(options["keywords-cn"], "；")
   result["keywords-en"] = keywords(options["keywords-en"], "; ")
-  if pandoc.utils.type(result["keywords-en"]) == "Inlines" then
-    result["keywords-en"] = result["keywords-en"]:walk({Str = function(word)
-      word.text = pandoc.text.lower(word.text)
-      return word
-    end})
-  end
   meta.zufe = result
   return meta
 end

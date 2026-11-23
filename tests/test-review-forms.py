@@ -190,7 +190,7 @@ class ReviewFormTests(unittest.TestCase):
             for upper, lower in zip(*origins):
                 self.assertAlmostEqual(upper, lower, delta=0.3)
 
-    def assert_bachelor_cover_centered(self, kind: str, cover: ET.Element):
+    def assert_bachelor_cover_matches_upstream(self, kind: str, cover: ET.Element):
         headings = (["本科生毕业论文(设计)"] if kind == "bachelor" else
                     ["本科生专业实践报告", f"(专业实践{kind[-1]})"])
         for heading in headings:
@@ -206,8 +206,10 @@ class ReviewFormTests(unittest.TestCase):
             width, _ = map(int, dimensions.split())
             ink = [x for x in range(width) if min(pixels[x::width]) < 128]
             self.assertTrue(ink, (kind, heading))
-            # 144 dpi 下左右留白相差 8 像素，相当于行中心偏移 2 PDF 磅（约 0.7 mm）。
-            self.assertAlmostEqual(ink[0], width - 1 - ink[-1], delta=8, msg=(kind, heading))
+            # Direct measurements from the locked upstream PDF at 144 dpi.
+            offset = (ink[0] - (width - 1 - ink[-1])) / 4
+            expected = -10.25 if kind == "bachelor" else (-.25 if heading == headings[0] else -10.75)
+            self.assertAlmostEqual(offset, expected, delta=.75, msg=(kind, heading))
 
     def test_default_append_uses_each_official_sheet(self):
         for kind in CELLS:
@@ -219,7 +221,7 @@ class ReviewFormTests(unittest.TestCase):
                 count = 3 if kind in {"master", "doctor"} else 1
                 self.assert_sheet(kind, rendered[-count:])
                 if kind == "bachelor" or kind.startswith("practice-"):
-                    self.assert_bachelor_cover_centered(kind, rendered[0])
+                    self.assert_bachelor_cover_matches_upstream(kind, rendered[0])
                 body = [page_text(page) for page in rendered[:-count]]
                 self.assertTrue(any("中文副标题样本" in page for page in body))
                 self.assertTrue(any("MainBodyAudit" in page for page in body))
@@ -232,19 +234,12 @@ class ReviewFormTests(unittest.TestCase):
                             self.assertFalse(any(re.fullmatch(r"[-–—]+", word.text or "")
                                                  for word in page.iterfind(".//{*}word")))
 
-    def test_doctoral_committee_is_only_printed_in_the_named_thesis(self):
-        options = {"defense-committee": ["评委甲", "评委乙"], "keywords-en": ["Coastal Research"]}
+    def test_removed_doctoral_field_is_rejected_in_both_outputs(self):
         for variant in ("pdf", "docx"):
-            for anonymous in (False, True):
-                with self.subTest(variant=variant, anonymous=anonymous):
-                    self.render("doctor", "none", variant=variant, anonymous=anonymous, options=options)
-                    if variant == "pdf":
-                        text = "".join(page_text(page) for page in pages(self.output))
-                    else:
-                        text = word_text(word_body(self.output.with_suffix(".docx")))
-                    for name in options["defense-committee"]:
-                        self.assertEqual(text.count(name), int(not anonymous))
-                    self.assertIn("coastalresearch", text)
+            with self.subTest(variant=variant):
+                log = self.render("doctor", "none", variant=variant,
+                                  options={"defense-committee": ["评委甲"]}, succeeds=False)
+                self.assertIn("unknown zufe-thesis option: defense-committee", log)
 
     def test_modes_preserve_the_same_body_and_sheet(self):
         self.render("master", "none")

@@ -20,6 +20,8 @@ python3 tests/test-docx.py          # 单独检查 Word 导出
 
 ### 2.2 排版与样式
 
+五类论文的版式以 [sqsssq/ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89) 为基准。调整标题、图表题、页序或前后间距时，用相同内容渲染上游 LaTeX 和 Quarto，并核对 Word 打印页。扩展另行提供的五类评阅表按各自原稿验收。
+
 修改 Word 样式后运行 `python3 scripts/build-docx-reference.py`，并提交生成的 `_extensions/zufe-thesis/docx/reference.docx`。
 
 用 Word 打开样稿，等待分页后更新整个目录，再对照 PDF 检查字体、间距、公式和图表分页。边界样例为 `tests/fixtures/docx-math.qmd`、`docx-pagination.qmd`；后者的 `figure.png` 取自扩展的 `pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png`。XML 检查不能替代目视验收，学位与平台需分别记录。

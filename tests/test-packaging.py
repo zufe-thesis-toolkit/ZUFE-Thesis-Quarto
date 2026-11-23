@@ -210,7 +210,7 @@ class PackagingTests(unittest.TestCase):
         (project / "_quarto.yml").write_text("project:\n  type: default\n", encoding="utf-8")
         shutil.copy2(ROOT / "references.bib", project / "references.bib")
         word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-        for degree, footnote_size, name in (("master", "21", "Knuth, D. E."), ("bachelor", "18", "Knuth D E.")):
+        for degree in ("master", "bachelor"):
             entry = papers / f"{degree}.qmd"
             entry.write_text(f"---\ntitle: 格式检查\nbibliography: ../references.bib\nzufe-thesis:\n"
                              f"  degree: {degree}\n  review-form: none\n---\n\n正文 [@knuth1984]。[^n]\n\n[^n]: 脚注。\n",
@@ -219,9 +219,9 @@ class PackagingTests(unittest.TestCase):
             with zipfile.ZipFile(entry.with_suffix(".docx")) as archive:
                 styles = ET.fromstring(archive.read("word/styles.xml"))
                 size = styles.find(f"{word}style[@{word}styleId='FootnoteText']/{word}rPr/{word}sz")
-                self.assertEqual(size.get(word + "val"), footnote_size)
+                self.assertEqual(size.get(word + "val"), "18")
                 content = ET.fromstring(archive.read("word/document.xml"))
-                self.assertIn(name, "".join(content.itertext()))
+                self.assertIn("Knuth D E.", "".join(content.itertext()))
 
     def test_starter_ignores_generated_files_but_keeps_sources(self):
         project = self.projects["template"]

@@ -39,6 +39,12 @@ The second paragraph verifies the original template's abstract layout.
 
 [^note]: 这是用于验证脚注及链接的内容。
 
+编号前的正文行。
+
+## 二级标题基准
+
+编号后的正文行。
+
 ![第一章示意图 FigureLegend](figure.png){#fig-first width=35mm}
 
 | 项目 | 数值 |

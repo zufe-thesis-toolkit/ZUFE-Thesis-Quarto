@@ -211,12 +211,13 @@ class RunnerTests(unittest.TestCase):
         contents.set_data(b"BT /F1 12 Tf 40 100 Td (ROLEBODY) Tj ET")
         page[NameObject("/Contents")] = writer._add_object(contents)
         writer.write(pdf)
-        valid = runner.FontExpectation("body", "ROLEBODY", "Helvetica", size_bp=12)
+        valid = runner.FontExpectation("body", "ROLEBODY", "Helvetica", size_bp=12, stroke=False)
         found = runner.inspect_font_roles(pdf, [valid])
         self.assertEqual(found["body"][0]["fonts"], ["Helvetica"])
         for message, expectations in (
             ("Wrong body font", [runner.FontExpectation("body", "ROLEBODY", "Times-Roman")]),
             ("Wrong body size", [runner.FontExpectation("body", "ROLEBODY", "Helvetica", size_bp=10.5)]),
+            ("wrong stroke", [runner.FontExpectation("body", "ROLEBODY", "Helvetica", stroke=True)]),
             ("Missing font-role anchor", [runner.FontExpectation("body", "ABSENT", "Helvetica")]),
             ("must be unique", [valid, valid]),
         ):

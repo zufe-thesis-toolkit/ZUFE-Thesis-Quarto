@@ -59,14 +59,14 @@ def measurement_source(template: str) -> tuple[str, list[str]]:
         contents = [("latin", r"R\&D efficiency")]
         if chinese:
             contents.append(("cjk", "效率测度与研究"))
-        label_font = r"\xihei\xiaosi" if name != "keywords-en" else r"\xiaosi"
+        label_font = r"\heiti\xiaosi" if name != "keywords-en" else r"\xiaosi"
         for start, content in contents:
             for whitespace in (False, True):
                 case_name = f"{name}-{start}-{'leading' if whitespace else 'tight'}"
                 case_names.append(case_name)
                 macro_body = (" \n " if whitespace else "") + content
                 reference = rf"\textbf{{{label_font}{{{label}}}}}"
-                reference += (rf"{{\mystkaiti{{{content}}}}}" if chinese
+                reference += (rf"{{\kaishu{{{content}}}}}" if chinese
                               else rf"\space {content}")
                 document.extend([
                     rf"\long\def\{macro}{{{macro_body}}}",
