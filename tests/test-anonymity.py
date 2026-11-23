@@ -75,7 +75,7 @@ AcknowledgementSentinel
                     result = subprocess.run(['xelatex', '-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', 'case.tex'], cwd=tmp, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stdout[-4000:])
                     self.assertEqual('/backcover' in result.stdout, not anonymous and degree != 'bachelor')
-                    self.assertEqual('/statement' in result.stdout, report == 0 if degree == 'bachelor' else not anonymous)
+                    self.assertEqual('/statement' in result.stdout, degree != 'bachelor' or report == 0)
                     self.assertEqual('/titlepage_cn' in result.stdout, degree != 'bachelor')
                     self.assertEqual('/titlepage_en' in result.stdout, degree != 'bachelor')
                     expected_ack = not anonymous and (degree != 'bachelor' or report == 0)

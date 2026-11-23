@@ -1,78 +1,84 @@
-% 本科中英文摘要同页；硕博摘要各自另起页，均沿用前置页连续罗马页码。
-\zufeBodyFont
-\setlength{\parskip}{0pt}
-\ifzufeBachelor
-
+% 中英文摘要章节
+% 本科：中英文摘要排在摘要页内，中文在前、英文在后（本科指导手册「论文装订顺序」要求同页）；
+% 硕士/博士：中文、英文摘要各自另起一页。
+% 前置部分的罗马页码由 main.tex 的 \frontmatter 统一初始化并连续编号，此处不再重置，
+% 否则中文摘要跨页时页码会倒退出现重复的 I（issue #7）。
+\zihao{-4}
 \ifdefempty{\abstractCN}{}{%
-% 用独立的标题行框保留页首段前一行和可选副标题的段前半行。
-\vbox{%
-  \vskip16bp
-  \centering
-  {\heiti\zihao{3}\rule{0pt}{.95em}\textmd{\ifcsdef{thesisTitleAbs}{\thesisTitleAbs}{\thesisTitle}}\par}
+\vspace*{-10mm}
+
+\begin{center}
+  \heiti\zihao{3}\textmd{\ifcsdef{thesisTitleAbs}{\thesisTitleAbs}{\thesisTitle}}
+  \vspace{2mm}
   \ifhaveSubTitle
-    \vskip.5\baselineskip
-    % 首行参与主副标题间距计算，末行保留楷体的降部，换行时仍从末行留白。
-    \vtop{\centering\mystkaiti\zihao{4}%
-      ——\thesisSubTitle\rule[-.18em]{0pt}{1em}\par}
-    \vskip0pt
+  \begin{spacing}{1.2}
+    \sihao\selectfont{\textmd{\kaishu{-----}\thesisSubTitle}}
+  \end{spacing}
   \fi
-}
+\end{center}
+
+\vspace*{0mm}
+
+{\let\clearpage\relax \chapter*{\textmd{}}}
+% 加入目录
 \phantomsection
 \addcontentsline{toc}{chapter}{摘~~~~要}
-\nobreak\vskip\baselineskip
-\indent
-\textbf{\xihei\xiaosi{摘要：}}%
-{\mystkaiti{\expandafter\ignorespaces\abstractCN}}
 
-\vspace{\baselineskip}
-\textbf{\xihei\xiaosi{关键词：}}%
-{\mystkaiti{\expandafter\ignorespaces\keywordsCN}}\par
-}
+\vspace*{-12mm}
+\setstretch{1.53}
+\setlength{\parskip}{0em}
+
+\textbf{\heiti\xiaosi{摘要：}}%
+% 中文摘要正文从这里开始-----------------------------------------------------------------
+{\kaishu{\expandafter\ignorespaces\abstractCN}}
+
+\vspace{1em}
+\textbf{\heiti\xiaosi{关键词：}}%
+{\kaishu{\expandafter\ignorespaces\keywordsCN}}
+
+\par}
+
 \ifdefempty{\abstractEN}{}{%
-\ifdefempty{\abstractCN}{}{\vspace{2\baselineskip}}
-{\centering\zihao{4}\bfseries\interlinepenalty=10000
-  \thesisTitleEN\par
-  \ifdefvoid{\thesisSubTitleEN}{}{%
-    \nobreak\vskip.5\baselineskip
-    {\zihao{-4}——\thesisSubTitleEN\par}}
-}
+% 英文摘要章节
+% 硕士/博士：英文摘要另起一页，页首留出与中文摘要页一致的上边距；
+% 本科：与中文摘要同页、英文在后（见文件开头说明）
+\ifdefempty{\abstractCN}{\vspace*{-10mm}}{%
+\ifzufeBachelor
+  \vspace*{15mm}
+\else
+  \newpage
+  \vspace*{-2.5mm}
+\fi}
+
+\begin{spacing}{0.95}
+  \centering
+  \zihao{3}\textbf{\thesisTitleEN}
+  \vspace{2mm}
+  \ifdefempty{\thesisSubTitleEN}{}{%
+    \begin{spacing}{1.2}
+      \sihao\selectfont{\textmd{{-----}\thesisSubTitleEN}}
+    \end{spacing}}
+\end{spacing}
+
+\vspace*{0mm}
+
+{\let\clearpage\relax \chapter*{\zihao{-3}\textmd{}\vskip -3bp}}
 \phantomsection
 \addcontentsline{toc}{chapter}{Abstract}
-\nobreak\vskip\baselineskip
-\indent
-\textbf{\xihei\xiaosi{Abstract:}}\space
+
+\setstretch{1.53}
+\setlength{\parskip}{0em}
+
+% 四个标签都只保留一个词间空格：标签行末换行和 \abstractXX/\keywordsXX
+% 宏体首行的换行都会各吐一个空格，用 \ignorespaces 吞掉，否则标签与正文之
+% 间会排出 2~3 个空格宽的空隙（issue #10）。
+% 中文侧同样需要：xeCJK 会吃掉 CJK 字符间的单个空格，仅靠换行时中文摘要看
+% 不出问题；但正文若以拉丁字符开头（如「R&D 效率」），多余空格就会显形。
+\textbf{\heiti\xiaosi{Abstract:}}\space
 \expandafter\ignorespaces\abstractEN
 
-\vspace{\baselineskip}
-\textbf{\xiaosi{Key words:}}\space
-\expandafter\ignorespaces\keywordsEN\par
-}
-\else
 
-% 与 Word 共用段前两行、段后一行的硕博标题版式。黑体和 Times 的行框升降部不同。
-\newcommand{\zufeGraduateAbstractHeading}[2]{%
-  \vbox{%
-    \vskip2em
-    \centering\zihao{3}%
-    \baselineskip=2.2em
-    #1#2\par
-    \vskip.5\baselineskip
-  }%
-  \vskip1em
-}
-\ifdefempty{\abstractCN}{}{%
-\zufeGraduateAbstractHeading{\heiti\rule[-.25em]{0pt}{1.3em}}{摘\quad 要}
-\abstractCN\par
-\vspace{\baselineskip}
-{\heiti 关键词：}%
-\expandafter\ignorespaces\keywordsCN
-\newpage
-}
-\ifdefempty{\abstractEN}{}{%
-\zufeGraduateAbstractHeading{\bfseries\rule{0pt}{.95em}}{ABSTRACT}
-\abstractEN\par
-\vspace{\baselineskip}
-{\bfseries Keywords:}\space\expandafter\ignorespaces\keywordsEN
-}
-\fi
+\textbf{\xiaosi{Key words:}}\space
+\expandafter\ignorespaces\keywordsEN
+\par}
 \newpage

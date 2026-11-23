@@ -3,6 +3,29 @@
 local stringify = pandoc.utils.stringify
 local code = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "code.lua"}))
 
+-- Pandoc normally applies one Block Text style at every quote depth. Keep
+-- paragraphs and rich inlines editable, with the margins of LaTeX's quote list.
+local function style_quote(quote, depth)
+  local count = #quote.content
+  for index, block in ipairs(quote.content) do
+    if block.t == "Para" or block.t == "Plain" then
+      local name = "Block Text"
+      if depth > 1 then name = name .. " " .. math.min(depth, 6) end
+      if count == 1 then name = name .. " Only"
+      elseif index == 1 then name = name .. " First"
+      elseif index == count then name = name .. " Last" end
+      quote.content[index] = pandoc.Div({block}, pandoc.Attr("", {}, {["custom-style"] = name}))
+    elseif block.t == "BlockQuote" then
+      quote.content[index] = style_quote(block, depth + 1)
+    else
+      quote.content[index] = block:walk({traverse = "topdown", BlockQuote = function(inner)
+        return style_quote(inner, depth + 1), false
+      end})
+    end
+  end
+  return quote
+end
+
 local function size_text_table(tab, available_width)
   for _, spec in ipairs(tab.colspecs) do if spec[2] then return end end
   local widths, simple = {}, true
@@ -40,26 +63,42 @@ local function size_text_table(tab, available_width)
   tab.colspecs = specifications
 end
 
+-- Preserve a single searchable number, with the extra space after its dots
+-- carried by Word character formatting just as zufe.cls uses horizontal glue.
+local function format_section_number(header)
+  local number = header.content[1]
+  if not number or number.t ~= "Str" or header.classes:includes("unnumbered") then return nil end
+  local level = header.level
+  if level < 1 or level > 3 or not number.text:match("^[%dA-Z]+[.%d]*$") then return nil end
+  local content = pandoc.Inlines({})
+  local point_style = level == 2 and "Thesis Section Point" or "Thesis Subsection Point"
+  for token in number.text:gmatch("[^.]+%.?") do
+    content:insert(pandoc.Str(token:gsub("%.$", "")))
+    if token:sub(-1) == "." then
+      content:insert(pandoc.Span({pandoc.Str(".")}, pandoc.Attr("", {}, {["custom-style"] = point_style})))
+    end
+  end
+  if #header.content >= 2 then
+    -- Word keeps nonbreaking spaces when rebuilding a TOC, but drops en spaces.
+    content:insert(pandoc.Span({pandoc.Str(utf8.char(160, 160))}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Heading Space"})))
+  end
+  for i = 3, #header.content do content:insert(header.content[i]) end
+  header.content = content
+  return header
+end
+
 local function populate_toc(doc)
   local headers = {}
   local function record(content, level, label)
-    local target = "zufe-toc-" .. (#headers + 1)
+    local target = "zufe_toc_" .. (#headers + 1)
     local id = tostring(900000 + #headers)
     local title = pandoc.Span(label or content):walk({
       Note = function() return {} end, Link = function(link) return link.content end,
     }).content
-    headers[#headers + 1] = {target = target, level = level, title = title}
+    headers[#headers + 1] = {target = target, level = level, title = title, abstract = label ~= nil}
     content:insert(1, pandoc.RawInline("openxml", '<w:bookmarkStart w:id="' .. id .. '" w:name="' .. target .. '"/>'))
     content:insert(pandoc.RawInline("openxml", '<w:bookmarkEnd w:id="' .. id .. '"/>'))
-    -- Use the same explicit entries for the cached TOC and Word's regeneration;
-    -- heading styles/outline levels would bring .unlisted headings back.
-    local escaped = stringify(title):gsub('"', '\\"'):gsub('“', '\\“'):gsub('”', '\\”')
-      :gsub('&', '&amp;'):gsub('<', '&lt;'):gsub('>', '&gt;')
-    -- TC has no visible result; hiding its runs makes Word skip the entry.
-    local run = '<w:r>'
-    content:insert(pandoc.RawInline("openxml", run .. '<w:fldChar w:fldCharType="begin"/></w:r>'
-      .. run .. '<w:instrText xml:space="preserve"> TC "' .. escaped .. '" \\f Z \\l ' .. level .. ' </w:instrText></w:r>'
-      .. run .. '<w:fldChar w:fldCharType="end"/></w:r>'))
+
   end
   doc = doc:walk({
     Header = function(header)
@@ -76,38 +115,31 @@ local function populate_toc(doc)
   return doc:walk({Div = function(div)
     if div.identifier ~= "zufe-word-toc" then return nil end
     local depth = tonumber(div.attributes["toc-depth"])
-    local entries = pandoc.Blocks({})
+    local abstracts, entries = pandoc.Blocks({}), pandoc.Blocks({})
     for _, header in ipairs(headers) do
       if header.level <= depth then
         local link = pandoc.Link(header.title, "#" .. header.target)
         local content = {pandoc.Span({link}, pandoc.Attr("", {}, {["custom-style"] = "Thesis TOC Link"}))}
-        content[#content + 1] = pandoc.RawInline("openxml", '<w:r><w:ptab w:alignment="right" w:relativeTo="margin" w:leader="dot"/></w:r><w:fldSimple w:instr=" PAGEREF ' .. header.target .. ' \\h "><w:r><w:t> </w:t></w:r></w:fldSimple>')
-        entries:insert(pandoc.Div({pandoc.Para(content)}, pandoc.Attr("", {}, {["custom-style"] = "toc " .. header.level})))
+        content[#content + 1] = pandoc.RawInline("openxml", '<w:r><w:ptab w:alignment="right" w:relativeTo="margin" w:leader="dot"/></w:r><w:fldSimple w:dirty="true" w:instr=" PAGEREF ' .. header.target .. ' \\h "><w:r><w:t> </w:t></w:r></w:fldSimple>')
+        local group = header.abstract and abstracts or entries
+        group:insert(pandoc.Div({pandoc.Para(content)}, pandoc.Attr("", {}, {["custom-style"] = "toc " .. header.level})))
       end
     end
     if #entries == 0 then entries:insert(pandoc.Div({pandoc.Para("更新目录以显示章节及页码。")})) end
-    -- Cache real links immediately. Word calculates page numbers when updating
-    -- the enclosing native TOC field; do not invent page numbers without layout.
+    -- Abstracts use short labels independently of their printed thesis titles.
+    -- Their bookmarked page references precede the regeneratable heading TOC.
     entries[1].content[1].content:insert(1, pandoc.RawInline("openxml",
-      '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\f Z \\l "1-'
-      .. depth .. '" \\h \\z </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>'))
+      '<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-'
+      .. depth .. '" \\t "Thesis Unnumbered Chapter,1" \\h \\z </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>'))
     entries[#entries].content[1].content:insert(pandoc.RawInline("openxml", '<w:r><w:fldChar w:fldCharType="end"/></w:r>'))
-    return entries
+    abstracts:extend(entries)
+    return abstracts
   end})
 end
 
 function Pandoc(doc)
-  local graduate = doc.meta["zufe-graduate-body"] == true
-  local text_width = graduate and 8504 or 9072  -- twips inside the official page margins
-  local equation_style = graduate and "Graduate Equation" or "Thesis Equation"
-  local function chapter_float_number(content)
-    for _, item in ipairs(content) do
-      if item.t == "Str" and item.text:match("^%d+%.%d+$") then
-        item.text = item.text:gsub("%.", "-", 1)
-        return
-      end
-    end
-  end
+  local text_width = 9072
+  local equation_style = "Thesis Equation"
   local targets = {}
   local labels = doc.meta["zufe-latex-labels"] or {}
   -- Collect identifiers after Quarto has lowered floats to ordinary Pandoc
@@ -177,11 +209,6 @@ function Pandoc(doc)
         link.classes = {}
         return link
       end
-      if graduate and target and not targets[target] and (target:match("^fig%-") or target:match("^tbl%-"))
-        and link.classes:includes("quarto-xref") then
-        chapter_float_number(link.content)
-        return link
-      end
       if target and targets[target] and link.classes:includes("quarto-xref") then
         replace_number(link.content, stringify(targets[target]), target:match("^sec%-") ~= nil)
         return link
@@ -193,8 +220,7 @@ function Pandoc(doc)
         -- Captions are the first paragraph in Quarto's native figure/table wrapper.
         for index, block in ipairs(div.content) do
           if block.t == "Para" then
-            if letter then replace_number(block.content, letter, false)
-            elseif graduate then chapter_float_number(block.content) end
+            if letter then replace_number(block.content, letter, false) end
             -- Quarto emits ImageCaption even for tables, as an inline pPr.
             -- Replace that fragment with one native paragraph style: retaining
             -- it creates duplicate pPr nodes and applies figure spacing to tables.
@@ -202,7 +228,6 @@ function Pandoc(doc)
               return not (item.t == "RawInline" and item.format == "openxml" and item.text:match("<w:pPr>"))
             end)
             local style = div.identifier:match("^tbl%-") and "Table Caption" or "Image Caption"
-            if graduate then style = "Graduate " .. style end
             div.content[index] = pandoc.Div({block}, pandoc.Attr("", {}, {["custom-style"] = style}))
           end
         end
@@ -222,10 +247,10 @@ function Pandoc(doc)
         end
       end
       size_text_table(tab, text_width / 20)
-      tab.attributes["custom-style"] = graduate and "GraduateTableStyle" or "ThesisTableStyle"
+      tab.attributes["custom-style"] = "ThesisTableStyle"
       local function align_cells(row, is_header)
         for index, cell in ipairs(row.cells) do
-          if graduate or is_header then cell.alignment = "AlignCenter"
+          if is_header then cell.alignment = "AlignCenter"
           elseif cell.alignment == "AlignDefault" and tab.colspecs[index] and tab.colspecs[index][1] == "AlignDefault" then
             local value = stringify(cell.contents)
             cell.alignment = value:match("^%s*[+−%-]?[%d][%d,%.]*%%?%s*$") and "AlignRight" or "AlignLeft"
@@ -238,7 +263,7 @@ function Pandoc(doc)
         for _, row in ipairs(body.body) do align_cells(row, false) end
       end
       for _, row in ipairs(tab.foot.rows) do align_cells(row, false) end
-      local table_text = graduate and "Graduate Table Text" or "Thesis Table"
+      local table_text = "Thesis Table"
       tab = tab:walk({traverse = "topdown",
         Note = function() return nil, false end,
         Para = function(para) return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = table_text})), false end,
@@ -292,7 +317,7 @@ function Pandoc(doc)
         .. '<w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
         .. '<w:tc><w:tcPr><w:tcW w:w="' .. (text_width - 1440) .. '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
       local closing = '</w:tc><w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
-        .. '<w:p><w:pPr><w:pStyle w:val="' .. (graduate and "GraduateEquationNumber" or "ThesisEquationNumber") .. '"/></w:pPr><w:r><w:t>(' .. number .. ')</w:t></w:r></w:p>'
+        .. '<w:p><w:pPr><w:pStyle w:val="ThesisEquationNumber"/></w:pPr><w:r><w:t>(' .. number .. ')</w:t></w:r></w:p>'
         .. '</w:tc></w:tr></w:tbl>'
       return pandoc.Div({pandoc.RawBlock("openxml", opening),
         pandoc.Div({pandoc.Para({pandoc.Math("DisplayMath", expression)})}, pandoc.Attr("", {}, {["custom-style"] = equation_style})),
@@ -306,43 +331,28 @@ function Pandoc(doc)
       end
     end,
   })
-  if graduate then
-    -- Restrict prose spacing to body paragraphs. Table cells, captions and
-    -- display equations already have independent Word styles and must keep them.
-    doc = doc:walk({traverse = "topdown",
-      Table = function() return nil, false end,
-      Div = function(div)
-        if div.attributes["custom-style"] then return nil, false end
-      end,
-      Note = function() return nil, false end,
-      Para = function(para)
-        for _, item in ipairs(para.content) do
-          if item.t == "Math" and item.mathtype == "InlineMath" then
-            return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Graduate Inline Math"})), false
-          end
-        end
-      end,
-    })
-  end
-  doc = populate_toc(doc)
+  doc = populate_toc(doc:walk({Header = format_section_number}))
   doc = doc:walk({Header = function(header)
-    if graduate then
-      local style = header.identifier:match("^zufe%-appendix%-") and header.level == 1 and "Graduate Appendix Heading"
-        or "Graduate Heading " .. header.level
-      return pandoc.Div({pandoc.Para(header.content)}, pandoc.Attr(header.identifier, {}, {
-        ["custom-style"] = style
-      }))
+    local unnumbered = header.level == 1 and header.classes:includes("unnumbered")
+    local style
+    if header.classes:includes("unlisted") then
+      style = unnumbered and "Thesis Unlisted Chapter" or ("Thesis Unlisted Heading " .. header.level)
+    elseif unnumbered then
+      style = "Thesis Unnumbered Chapter"
     end
-    if header.level == 1 and header.classes:includes("unnumbered") then
-      return pandoc.Div({pandoc.Para(header.content)}, pandoc.Attr(header.identifier, {}, {["custom-style"] = "Thesis Unnumbered Chapter"}))
+    if style then
+      return pandoc.Div({pandoc.Para(header.content)}, pandoc.Attr(header.identifier, {}, {["custom-style"] = style}))
     end
   end, CodeBlock = code.render})
+  doc = doc:walk({traverse = "topdown", BlockQuote = function(quote)
+    return style_quote(quote, 1), false
+  end})
   -- A leftover raw fragment would disappear in the DOCX writer: never accept that silently.
   local function check_raw(item)
     assert(item.format == "openxml", "ZUFE Thesis DOCX: unconverted " .. item.format .. " content: " .. item.text:sub(1, 160))
   end
   doc = doc:walk({RawBlock = check_raw, RawInline = check_raw})
   doc.meta.zufe, doc.meta["zufe-thesis"] = nil, nil
-  doc.meta["zufe-latex-labels"], doc.meta["zufe-graduate-body"] = nil, nil
+  doc.meta["zufe-latex-labels"] = nil
   return doc
 end

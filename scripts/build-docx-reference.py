@@ -52,7 +52,7 @@ def configure_style(styles: ET.Element, identifier: str, name: str, *, size: flo
                     cjk: str = "SimSun", align: str = "both", indent: int = 480,
                     before: int = 0, after: int = 0, bold: bool = False,
                     page_break: bool = False, keep_next: bool = False,
-                    line_height: float = 20) -> None:
+                    line_height: float = 22.03) -> None:
     style = next((node for node in styles if node.get(f"{{{W}}}styleId") == identifier), None)
     if style is None:
         style = ET.SubElement(styles, f"{{{W}}}style", {
@@ -85,6 +85,37 @@ def configure_style(styles: ET.Element, identifier: str, name: str, *, size: flo
     element(run, "lang", val="en-US", eastAsia="zh-CN")
 
 
+def configure_quote_styles(styles: ET.Element) -> None:
+    """Map the six nested list widths and paragraph skips of the LaTeX book class."""
+    base = styles.find(f"{{{W}}}style[@{{{W}}}styleId='BlockText']")
+    # Widths are cumulative. The original book class sets lengths in TeX pt,
+    # while OOXML uses twentieths of a 1/72-inch point.
+    margin_em = 0.0
+    for depth, (width, boundary, inside) in enumerate((
+        (2.5, 13, 5), (2.2, 13, 2.5), (1.87, 6, 0),
+        (1.7, 3.5, 0), (1, 3.5, 0), (1, 3.5, 0),
+    ), 1):
+        margin_em += width
+        margin = round(margin_em * 12 * 20 * 72 / 72.27)
+        for position, before, after in (("", inside, 0), ("First", boundary, 0),
+                                        ("Last", inside, boundary), ("Only", boundary, boundary)):
+            name = "Block Text" + (f" {depth}" if depth > 1 else "") + (f" {position}" if position else "")
+            if depth == 1 and not position:
+                style = base
+            else:
+                style = ET.SubElement(styles, f"{{{W}}}style", {
+                    f"{{{W}}}type": "paragraph", f"{{{W}}}styleId": name.replace(" ", ""),
+                })
+                element(style, "name", val=name)
+                element(style, "basedOn", val="BlockText")
+                element(style, "next", val="BodyText")
+                element(style, "semiHidden")
+            properties = element(style, "pPr")
+            element(properties, "ind", firstLine=0, left=margin, right=margin)
+            element(properties, "spacing", before=round(before * 20 * 72 / 72.27),
+                    after=round(after * 20 * 72 / 72.27))
+
+
 def build(destination: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="zufe-word-reference-") as temporary:
         base = Path(temporary) / "default.docx"
@@ -94,6 +125,7 @@ def build(destination: Path) -> None:
             files = {name: archive.read(name) for name in archive.namelist()}
 
     styles = ET.fromstring(files["word/styles.xml"])
+    configure_quote_styles(styles)
     defaults = element(element(styles, "docDefaults"), "rPrDefault")
     default_run = element(defaults, "rPr")
     fonts = element(default_run, "rFonts", ascii="Times New Roman", hAnsi="Times New Roman",
@@ -104,107 +136,74 @@ def build(destination: Path) -> None:
     for identifier in ("Normal", "BodyText", "FirstParagraph"):
         configure_style(styles, identifier, identifier)
     configure_style(styles, "Compact", "Compact", indent=0)
-    def style_properties(identifier: str) -> ET.Element:
-        return element(styles.find(f"{{{W}}}style[@{{{W}}}styleId='{identifier}']"), "pPr")
-
-    def line_spacing(identifier: str, line: int = 240, before_lines: int = 0, after_lines: int = 0) -> None:
-        element(style_properties(identifier), "spacing", before=0, after=0, beforeLines=before_lines,
-                afterLines=after_lines, line=line, lineRule="auto")
-
-    for level, size in enumerate((16, 14, 12), 1):
-        identifier = f"Heading{level}"
-        configure_style(styles, identifier, f"heading {level}", size=size, cjk="SimHei",
-                        align="center" if level == 1 else "left", indent=0, keep_next=True)
-        line_spacing(identifier, before_lines=100, after_lines=100)
-        identifier = f"GraduateHeading{level}"
-        configure_style(styles, identifier, f"Graduate Heading {level}", size=size, cjk="SimHei",
-                        align="center" if level <= 2 else "left", indent=480 if level == 3 else 0,
-                        keep_next=True, page_break=level == 1)
-        element(style_properties(identifier), "outlineLvl", val=level - 1)
-        line_spacing(identifier, line=480 if level == 1 else 240,
-                     before_lines={1: 200, 2: 0, 3: 50}[level], after_lines={1: 100, 2: 0, 3: 50}[level])
-    for level in (4, 5, 6):
-        identifier = f"GraduateHeading{level}"
-        configure_style(styles, identifier, f"Graduate Heading {level}", size=12, cjk="SimHei", align="left",
-                        indent=480, keep_next=True)
-        element(style_properties(identifier), "outlineLvl", val=level - 1)
-        line_spacing(identifier)
+    for level, size, before, after in ((1, 16, 680, 400), (2, 14, 210, 150), (3, 12, 120, 65)):
+        configure_style(styles, f"Heading{level}", f"heading {level}", size=size, cjk="SimHei",
+                        align="center" if level == 1 else "left", indent=0,
+                        before=before, after=after, bold=True, page_break=level == 1, keep_next=True,
+                        line_height=24 if level == 1 else 22.03)
     for identifier in ("Caption", "ImageCaption", "TableCaption"):
-        configure_style(styles, identifier, identifier, size=10.5, cjk="KaiTi",
+        configure_style(styles, identifier, identifier, size=12, cjk="KaiTi",
                         align="center", indent=0, before=260 if identifier == "TableCaption" else 200,
                         after=500 if identifier == "ImageCaption" else 80,
                         keep_next=identifier == "TableCaption")
-        line_spacing(identifier, before_lines=100 if identifier == "TableCaption" else 0,
-                     after_lines=100 if identifier == "ImageCaption" else 0)
         # 图表与题注同页时，长题注自身也不能在中间断开。
         caption = next(node for node in styles if node.get(f"{{{W}}}styleId") == identifier)
         element(element(caption, "pPr"), "keepLines", val=1)
     configure_style(styles, "Bibliography", "Bibliography", size=12, indent=480)
-    configure_style(styles, "FootnoteText", "Footnote Text", size=10.5, indent=0)
-    line_spacing("FootnoteText")
+    configure_style(styles, "FootnoteText", "Footnote Text", size=9, indent=0, line_height=11)
     configure_style(styles, "SourceCode", "Source Code", size=10.5, cjk="FangSong", align="left", indent=0, line_height=15)
     code_style = next(node for node in styles if node.get(f"{{{W}}}styleId") == "SourceCode")
     element(element(code_style, "rPr"), "rFonts", ascii="Courier New", hAnsi="Courier New")
     element(element(code_style, "pPr"), "keepLines", val=1)
-    configure_style(styles, "TOCHeading", "TOC Heading", size=16, cjk="SimHei", align="center", indent=0, bold=True,
-                    before=740, after=360, keep_next=True, line_height=24, page_break=True)
-    line_spacing("TOCHeading", before_lines=100, after_lines=100)
+    configure_style(styles, "TOCHeading", "TOC Heading", size=16, cjk="SimHei", align="center", indent=0,
+                    before=660, after=360, keep_next=True, line_height=24, page_break=True)
     for level in range(1, 10):
         configure_style(styles, f"TOC{level}", f"toc {level}", indent=0, line_height=19.44)
         style = next(node for node in styles if node.get(f"{{{W}}}styleId") == f"TOC{level}")
-        line_spacing(f"TOC{level}", line=360)
-        element(element(style, "pPr"), "ind", left=(level - 1) * 480, firstLine=0)
-
+        element(element(style, "pPr"), "ind", left=(level - 1) * 240, firstLine=0)
+        tabs = element(element(style, "pPr"), "tabs")
+        ET.SubElement(tabs, f"{{{W}}}tab", {f"{{{W}}}val": "right", f"{{{W}}}leader": "dot", f"{{{W}}}pos": "9072"})
     custom = [
         ("ThesisLogo", "Thesis Logo", dict(align="right", after=860, line_height=130)),
         ("ThesisCoverType", "Thesis Cover Type", dict(size=26, align="center", after=1260, bold=True, line_height=39)),
         ("ThesisPracticeType", "Thesis Practice Type", dict(size=26, align="center", bold=True, line_height=39, keep_next=True)),
         ("ThesisPracticeNumber", "Thesis Practice Number", dict(size=26, align="center", bold=True, after=480, line_height=39)),
         ("GraduateCode", "Graduate Code", dict(size=14, cjk="KaiTi", bold=True, align="left", line_height=20)),
-        ("GraduateLogo", "Graduate Logo", dict(align="center", before=280, after=720, line_height=58)),
+        ("GraduateLogo", "Graduate Logo", dict(align="center", before=280, after=865, line_height=58)),
         ("GraduateEnglishLabel", "Graduate English Label", dict(size=14, bold=True, align="center", line_height=20)),
-        ("GraduateDegree", "Graduate Degree", dict(size=30, cjk="LiSu", bold=True, align="center", before=360, after=440, line_height=40)),
-        ("GraduateFieldLabel", "Graduate Field Label", dict(size=16, cjk="SimHei", align="left", line_height=22)),
+        ("GraduateDegree", "Graduate Degree", dict(size=30, cjk="LiSu", bold=True, align="center", before=450, after=455, line_height=40)),
+        ("GraduateFieldLabel", "Graduate Field Label", dict(size=16, cjk="SimHei", bold=True, align="left", line_height=22)),
         ("GraduateFieldValue", "Graduate Field Value", dict(size=16, cjk="KaiTi", align="center", line_height=22)),
         ("GraduateCoverTitle", "Graduate Cover Title", dict(size=16, cjk="KaiTi", align="center", line_height=22)),
         ("GraduateCoverSubtitle", "Graduate Cover Subtitle", dict(size=12, cjk="KaiTi", align="center", line_height=16)),
-        ("GraduateStatementTitle", "Graduate Statement Title", dict(size=16, cjk="SimHei", bold=True, align="center", after=620, line_height=24, keep_next=True)),
+        ("GraduateStatementTitle", "Graduate Statement Title", dict(size=16, cjk="SimHei", bold=True, align="center", after=665, line_height=18.4, keep_next=True)),
         ("GraduateStatement", "Graduate Statement", dict(indent=480, line_height=20.3)),
         ("GraduateSalutation", "Graduate Salutation", dict(align="left", line_height=20.3)),
-        ("GraduateSignature", "Graduate Signature", dict(align="center", before=640, after=340, line_height=20.3)),
-        ("GraduateTitleCN", "Graduate Title CN", dict(size=24, cjk="SimHei", align="center", line_height=36)),
-        ("GraduateTitleEN", "Graduate Title EN", dict(size=24, bold=True, align="center", line_height=34)),
-        ("GraduateSubtitleCN", "Graduate Subtitle CN", dict(size=16, cjk="SimHei", align="center", before=180, line_height=24)),
-        ("GraduateSubtitleEN", "Graduate Subtitle EN", dict(size=16, bold=True, align="center", before=180, line_height=24)),
-        ("GraduateCommittee", "Graduate Committee", dict(size=14, align="center", before=580, line_height=22)),
-        ("GraduateDateCN", "Graduate Date CN", dict(size=14, cjk="KaiTi", bold=True, align="center", line_height=22)),
-        ("GraduateDateEN", "Graduate Date EN", dict(size=14, bold=True, align="center", line_height=22)),
+        ("GraduateSignature", "Graduate Signature", dict(align="center", before=900, after=700, line_height=20.3)),
+        ("GraduateLastSignature", "Graduate Last Signature", dict(align="center", before=900, line_height=20.3)),
+        ("GraduateTitleCN", "Graduate Title CN", dict(size=24, cjk="SimHei", align="center", line_height=42)),
+        ("GraduateTitleEN", "Graduate Title EN", dict(size=24, bold=True, align="center", line_height=42)),
+        ("GraduateTitleTextCN", "Graduate Title Text CN", dict(size=24, cjk="SimHei", align="center", line_height=23.4)),
+        ("GraduateTitleTextEN", "Graduate Title Text EN", dict(size=24, bold=True, align="center", line_height=22.5)),
+        ("GraduateSubtitleCN", "Graduate Subtitle CN", dict(size=16, cjk="SimHei", align="center", before=155, line_height=21)),
+        ("GraduateSubtitleEN", "Graduate Subtitle EN", dict(size=16, bold=True, align="center", before=155, line_height=21)),
+        ("GraduateDateCN", "Graduate Date CN", dict(size=14, cjk="KaiTi", bold=True, align="center", before=6420, line_height=22)),
+        ("GraduateDateEN", "Graduate Date EN", dict(size=14, bold=True, align="center", before=6300, line_height=22)),
         ("GraduateBackName", "Graduate Back Name", dict(size=15, align="left", indent=960, after=580, line_height=24)),
         ("GraduateContact", "Graduate Contact", dict(size=14, cjk="KaiTi", align="left", indent=284, line_height=26)),
         ("ThesisCoverTitle", "Thesis Cover Title", dict(size=18, cjk="SimHei", align="center", after=360, line_height=22)),
         ("ThesisCoverSubtitle", "Thesis Cover Subtitle", dict(size=16, cjk="KaiTi", align="center", line_height=20)),
         ("ThesisCoverInfo", "Thesis Cover Info", dict(size=16, align="center", after=80)),
         ("ThesisCoverDate", "Thesis Cover Date", dict(size=14, cjk="SimHei", align="center", before=1220, line_height=20)),
-        ("ThesisAnonymousSchool", "Thesis Anonymous School", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
-        ("ThesisAbstractTitle", "Thesis Abstract Title", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
-        ("ThesisAbstractTitleEN", "Thesis Abstract Title EN", dict(size=14, align="center", bold=True, keep_next=True)),
-        ("ThesisAbstractSubtitle", "Thesis Abstract Subtitle", dict(size=14, cjk="KaiTi", align="center", keep_next=True)),
-        ("ThesisAbstractSubtitleEN", "Thesis Abstract Subtitle EN", dict(size=12, bold=True, align="center", keep_next=True)),
-        ("ThesisAbstractGap", "Thesis Abstract Gap", dict(keep_next=True)),
-        ("GraduateAbstractHeading", "Graduate Abstract Heading", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
-        ("GraduateAbstractHeadingEN", "Graduate Abstract Heading EN", dict(size=16, bold=True, align="center", keep_next=True, page_break=True)),
-        ("GraduateKeywords", "Graduate Keywords", dict(indent=480, before=400)),
-        ("GraduateTOCHeading", "Graduate TOC Heading", dict(size=16, cjk="SimHei", align="center", keep_next=True, page_break=True)),
-        ("GraduateImageCaption", "Graduate Image Caption", dict(size=10.5, align="center")),
-        ("GraduateTableCaption", "Graduate Table Caption", dict(size=10.5, align="center", keep_next=True)),
-        ("GraduateTableText", "Graduate Table Text", dict(size=10.5, align="center")),
-        ("GraduateAppendixHeading", "Graduate Appendix Heading", dict(size=12, align="center", page_break=True, keep_next=True)),
-        ("GraduateInlineMath", "Graduate Inline Math", dict(indent=480)),
-        ("GraduateEquation", "Graduate Equation", dict(align="center", before=120, after=120)),
-        ("GraduateEquationNumber", "Graduate Equation Number", dict(align="right", before=120, after=120)),
+        ("ThesisAbstractTitle", "Thesis Abstract Title", dict(size=16, cjk="SimHei", align="center", before=340, after=260, line_height=20, keep_next=True)),
+        ("ThesisAbstractTitleEN", "Thesis Abstract Title EN", dict(size=16, align="center", after=120, line_height=18, bold=True, keep_next=True)),
+        ("ThesisAbstractSubtitle", "Thesis Abstract Subtitle", dict(size=14, cjk="KaiTi", align="center", after=940, line_height=20, keep_next=True)),
+        ("ThesisAbstractSubtitleEN", "Thesis Abstract Subtitle EN", dict(size=14, align="center", after=940, line_height=20, keep_next=True)),
+        ("GraduateAbstractTitle", "Graduate Abstract Title", dict(size=16, cjk="SimHei", align="center", before=304, after=112, line_height=20, keep_next=True)),
+        ("GraduateAbstractSubtitle", "Graduate Abstract Subtitle", dict(size=14, cjk="KaiTi", align="center", after=1060, line_height=20, keep_next=True)),
         ("ThesisAbstractCN", "Thesis Abstract CN", dict(cjk="KaiTi", indent=480)),
-        ("ThesisKeywords", "Thesis Keywords", dict(indent=480, before=400)),
-        ("ThesisKeywordsCN", "Thesis Keywords CN", dict(cjk="KaiTi", indent=480, before=400, after=800)),
+        ("ThesisKeywords", "Thesis Keywords", dict(indent=480)),
+        ("ThesisKeywordsCN", "Thesis Keywords CN", dict(cjk="KaiTi", indent=480, before=240, after=880)),
         ("ThesisStatementTitle", "Thesis Statement Title", dict(size=22, cjk="SimHei", align="center", before=480, after=1000, line_height=26, keep_next=True)),
         ("ThesisStatement", "Thesis Statement", dict(size=15, indent=600, line_height=25.38)),
         ("ThesisBachelorSignature", "Thesis Bachelor Signature", dict(size=15, align="left", before=1200, line_height=25.38)),
@@ -228,37 +227,20 @@ def build(destination: Path) -> None:
     ]
     for identifier, name, options in custom:
         configure_style(styles, identifier, name, **{"indent": 0, **options})
+    # Without a subtitle, the unnumbered placeholder chapter in the upstream
+    # still leaves room between the thesis title and the abstract paragraph.
+    for identifier, after in (("ThesisAbstractTitle", 740), ("ThesisAbstractTitleEN", 1065),
+                              ("GraduateAbstractTitle", 800)):
+        title = styles.find(f"{{{W}}}style[@{{{W}}}styleId='{identifier}']")
+        only = deepcopy(title)
+        only.set(f"{{{W}}}styleId", identifier + "Only")
+        name = element(only, "name")
+        name.set(f"{{{W}}}val", name.get(f"{{{W}}}val") + " Only")
+        element(element(only, "pPr"), "spacing", after=after)
+        styles.append(only)
     for identifier in ("GraduateFieldValue", "GraduateCoverSubtitle", "GraduateBackName"):
         style = styles.find(f"{{{W}}}style[@{{{W}}}styleId='{identifier}']")
         element(element(element(style, "pPr"), "pBdr"), "bottom", val="single", sz=4, space=1)
-    for identifier, before, after in (("ThesisAnonymousSchool", 100, 0),
-                                      ("GraduateImageCaption", 0, 100), ("GraduateTableCaption", 100, 0),
-                                      ("ThesisTable", 0, 0), ("ThesisTableHeader", 0, 0), ("GraduateTableText", 0, 0)):
-        line_spacing(identifier, before_lines=before, after_lines=after)
-    # The school sample uses a 15.6 pt grid. Compensate for KaiTi's shorter
-    # line box on both sides of the Chinese subtitle, keeping the blank line at 20 pt.
-    for identifier, before, after in (("ThesisAbstractTitle", 312, 0), ("ThesisAbstractTitleEN", 0, 0),
-                                      ("ThesisAbstractSubtitle", 224, 50), ("ThesisAbstractSubtitleEN", 156, 0)):
-        element(style_properties(identifier), "spacing", before=before, after=after, line=240, lineRule="auto")
-    for identifier in ("GraduateAbstractHeading", "GraduateAbstractHeadingEN", "GraduateTOCHeading"):
-        line_spacing(identifier, line=480, before_lines=200, after_lines=100 if identifier != "GraduateTOCHeading" else 200)
-    # Word honours the 2/1 line units after a paragraph page break. LibreOffice
-    # reads the corresponding twips from the style (one line is 12 pt in Word).
-    element(style_properties("GraduateAbstractHeadingEN"), "spacing", before=480, after=240)
-    for identifier in ("GraduateEquation", "GraduateEquationNumber"):
-        element(style_properties(identifier), "spacing", line=240, lineRule="auto", before=120, after=120)
-    element(style_properties("GraduateAppendixHeading"), "outlineLvl", val=0)
-    line_spacing("GraduateAppendixHeading", before_lines=100, after_lines=100)
-    element(style_properties("GraduateInlineMath"), "spacing", line=240, lineRule="auto", before=60, after=60)
-    element(style_properties("GraduateEquation"), "keepLines", val=1)
-    for identifier in ("GraduateImageCaption", "GraduateTableCaption"):
-        element(style_properties(identifier), "keepLines", val=1)
-    grad_logo = styles.find(f"{{{W}}}style[@{{{W}}}styleId='GraduateLogo']")
-    element(element(grad_logo, "pPr"), "spacing", lineRule="atLeast")
-    bachelor_type = styles.find(f"{{{W}}}style[@{{{W}}}styleId='ThesisCoverType']")
-    # The closing full-width parenthesis has nearly half an em of trailing white.
-    # Center the visible title; symmetric practice parentheses need no correction.
-    element(element(bachelor_type, "pPr"), "ind", left=280)
     code_line = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisCodeLine")
     element(element(code_line, "rPr"), "rFonts", ascii="Latin Modern Mono 9 Regular", hAnsi="Latin Modern Mono 9 Regular")
     inline_code = next(node for node in styles if node.get(f"{{{W}}}styleId") == "VerbatimChar")
@@ -277,6 +259,12 @@ def build(destination: Path) -> None:
     logo = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisLogo")
     element(element(logo, "pPr"), "spacing", lineRule="atLeast")
     element(element(logo, "pPr"), "ind", right=540)
+    # The fixed cover label ends in a full-width closing parenthesis. Its right
+    # side bearing shifts the visible ink left of the centered text advance.
+    cover_type = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisCoverType")
+    element(element(cover_type, "pPr"), "ind", left=280)
+    graduate_logo = next(node for node in styles if node.get(f"{{{W}}}styleId") == "GraduateLogo")
+    element(element(graduate_logo, "pPr"), "spacing", lineRule="atLeast")
     figure = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisFigure")
     element(element(figure, "pPr"), "spacing", lineRule="atLeast")
     equation = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisEquation")
@@ -285,16 +273,34 @@ def build(destination: Path) -> None:
     element(element(equation, "pPr"), "keepLines", val=1)
     unnumbered = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisUnnumberedChapter")
     element(element(unnumbered, "pPr"), "outlineLvl", val=0)
+    # Unlisted headings keep the same layout but do not enter Word's native TOC.
+    for suffix, base in [("Chapter", "ThesisUnnumberedChapter"), *[(f"Heading {i}", f"Heading{i}") for i in range(1, 10)]]:
+        name = f"Thesis Unlisted {suffix}"
+        style = ET.SubElement(styles, f"{{{W}}}style", {
+            f"{{{W}}}type": "paragraph", f"{{{W}}}styleId": name.replace(" ", ""),
+        })
+        element(style, "name", val=name)
+        element(style, "basedOn", val=base)
+        element(element(style, "pPr"), "outlineLvl", val=9)
     signature = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisBachelorSignature")
     element(element(signature, "pPr"), "ind", left=900, firstLine=0)
     tabs = element(element(signature, "pPr"), "tabs")
     for position in (7260, 8020, 8760):
         ET.SubElement(tabs, f"{{{W}}}tab", {f"{{{W}}}val": "left", f"{{{W}}}pos": str(position)})
-    configure_style(styles, "Header", "Header", size=10.5, align="center", indent=0, line_height=12)
+    configure_style(styles, "Header", "Header", size=9, align="center", indent=0, line_height=12)
     configure_style(styles, "Footer", "Footer", size=10.5, align="center", indent=0, line_height=12)
     hyperlink = next(node for node in styles if node.get(f"{{{W}}}styleId") == "Hyperlink")
     element(element(hyperlink, "rPr"), "color", val="000000").attrib = {f"{{{W}}}val": "000000"}
     element(element(hyperlink, "rPr"), "u", val="none")
+    # Add the TeX number glue to the dot glyph, without literal spaces in
+    # references, bookmarks, or editable contents entries.
+    for name, twips in (("Section Point", 80), ("Subsection Point", 60), ("Heading Space", 10)):
+        style = ET.SubElement(styles, f"{{{W}}}style", {
+            f"{{{W}}}type": "character", f"{{{W}}}styleId": "Thesis" + name.replace(" ", ""),
+        })
+        element(style, "name", val="Thesis " + name)
+        element(style, "basedOn", val="DefaultParagraphFont")
+        element(element(style, "rPr"), "spacing", val=twips)
     for suffix, font in (("AbstractLabel", "SimHei"), ("Song", "SimSun"), ("Hei", "SimHei"), ("Kai", "KaiTi"),
                          ("Fang", "FangSong"), ("Li", "LiSu")):
         style = ET.SubElement(styles, f"{{{W}}}style", {
@@ -332,18 +338,7 @@ def build(destination: Path) -> None:
     element(table_run, "rFonts", ascii="Times New Roman", hAnsi="Times New Roman", eastAsia="SimSun")
     table_para = element(table, "pPr")
     element(table_para, "ind", firstLine=0)
-    element(table_para, "spacing", before=0, after=0, line=240, lineRule="auto")
-    graduate_table = deepcopy(table)
-    graduate_table.set(f"{{{W}}}styleId", "GraduateTableStyle")
-    element(graduate_table, "name", val="Graduate Table Style")
-    graduate_borders = element(element(graduate_table, "tblPr"), "tblBorders")
-    for side in ("top", "bottom"):
-        element(graduate_borders, side, sz=12)
-    header_row = graduate_table.find(f"{{{W}}}tblStylePr[@{{{W}}}type='firstRow']")
-    element(element(element(header_row, "tcPr"), "tcBorders"), "bottom", sz=6)
-    element(element(graduate_table, "tcPr"), "vAlign", val="center")
-    element(element(graduate_table, "pPr"), "jc", val="center")
-    styles.append(graduate_table)
+    element(table_para, "spacing", before=0, after=0, line=360, lineRule="auto")
     order_properties(styles)
     files["word/styles.xml"] = ET.tostring(styles, encoding="utf-8", xml_declaration=True)
 
@@ -365,7 +360,7 @@ def build(destination: Path) -> None:
     ET.SubElement(section, f"{{{W}}}headerReference", {f"{{{W}}}type": "default", f"{{{R}}}id": "rIdZufeHeader"})
     ET.SubElement(section, f"{{{W}}}footerReference", {f"{{{W}}}type": "default", f"{{{R}}}id": "rIdZufeFooter"})
     element(section, "pgSz", w=11906, h=16838)
-    element(section, "pgMar", top=1984, right=1417, bottom=1417, left=1417, header=1460, footer=850, gutter=0)
+    element(section, "pgMar", top=1984, right=1417, bottom=1417, left=1417, header=1492, footer=932, gutter=0)
     element(section, "pgNumType", fmt="decimal", start=1)
     files["word/document.xml"] = ET.tostring(document, encoding="utf-8", xml_declaration=True)
     footer = ET.Element(f"{{{W}}}ftr")
@@ -384,7 +379,7 @@ def build(destination: Path) -> None:
     element(element(properties, "pBdr"), "bottom", val="single", sz=4, space=2)
     field = ET.SubElement(paragraph, f"{{{W}}}fldSimple", {f"{{{W}}}instr": ' DOCPROPERTY "ThesisRunningHeader" '})
     run = ET.SubElement(field, f"{{{W}}}r")
-    element(element(run, "rPr"), "sz", val=21)
+    element(element(run, "rPr"), "sz", val=18)
     element(run, "t").text = "学位论文"
     files["word/header1.xml"] = ET.tostring(header, encoding="utf-8", xml_declaration=True)
     # A new review section needs explicit empty parts to stop Word from

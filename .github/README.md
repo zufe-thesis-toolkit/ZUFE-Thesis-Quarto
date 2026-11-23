@@ -109,7 +109,7 @@ zufe-thesis:  # 论文模板的专用设置
 
 评阅表默认附在文末（`append`）。选 `separate` 会在论文旁生成 `*-review.pdf` 或可编辑的 `*-review.docx`，格式跟随渲染命令。选 `none` 可省略。匿名稿遇到默认值或 `append` 会在终端提示并单独生成评阅表，送盲审时只提交论文主文件。
 
-博士论文主体页面仍沿用硕士占位资源（依照上游设置），仅替换学位称谓，最终格式请以所在院系要求为准。
+五类稿件的排版以[上游 LaTeX 模板 v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89) 为基准。上游博士模板沿用硕士主体版式并替换学位称谓。
 
 全部选项见[参数参考](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/main/docs/options.md)。
 

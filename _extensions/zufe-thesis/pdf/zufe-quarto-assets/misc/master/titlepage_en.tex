@@ -19,14 +19,13 @@
 \begin{center}
   \begin{spacing}{1.45}
     {\bfseries\zihao{-1}\thesisTitleEN}%
-    \ifdefvoid{\thesisSubTitleEN}{}{%
-      \par\vspace{4mm}{\bfseries\zihao{3}——\thesisSubTitleEN}%
+    \ifdefempty{\thesisSubTitleEN}{}{%
+      \par\vspace{4mm}{\bfseries\zihao{3}-----\thesisSubTitleEN}%
     }
   \end{spacing}
 \end{center}
 
-% 长标题换行时收紧题目和日期之间的留白，保留至少 10mm。
-\vspace{96mm minus 86mm}
+\vspace{96mm}
 
 % 完成日期（英文）
 \begin{center}

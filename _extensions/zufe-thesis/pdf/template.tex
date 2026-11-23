@@ -39,7 +39,6 @@ $if(zufe.subtitle)$\haveSub{}$endif$
 \newcommand{\mentorName}{$zufe.supervisor$}
 \newcommand{\className}{$zufe.class$}
 \newcommand{\Today}{$zufe.date$}
-\newcommand{\zufeDefenseCommittee}{$for(zufe.defense-committee)$$it$$sep$、$endfor$}
 \newcommand{\TodayEN}{$zufe.date-en$}
 \newcommand{\abstractCN}{$zufe.abstract-cn$}
 \newcommand{\abstractEN}{$zufe.abstract-en$}
@@ -50,11 +49,6 @@ $if(zufe.review-pages)$
 $endif$
 
 \hypersetup{hidelinks,pdftitle={$title-meta$}}
-\ifzufeBachelor
-  \ifnum\reportStyle=0 \hypersetup{pdfduplex=Simplex}\fi
-\else
-  \hypersetup{pdfduplex=DuplexFlipLongEdge}
-\fi
 $if(zufe.anonymous)$$else$
 \hypersetup{pdfauthor={$zufe.author$}}
 $endif$
@@ -66,6 +60,10 @@ $endif$
 \frontmatter
 $if(zufe.has-abstract)$
 \input{zufe-quarto-assets/misc/abstract}
+$else$
+% With no abstracts, restore the type and paragraph spacing they normally supply to the TOC.
+\zihao{-4}
+\setlength{\parskip}{0em}
 $endif$
 $for(include-before)$
 $include-before$
@@ -77,13 +75,12 @@ $if(toc)$
 $endif$
 \mainmatter
 \setlength{\parskip}{0em}
-\zufePrepareBody
+\renewcommand{\baselinestretch}{1.53}
+% Upstream normally selects this body size in the abstracts; Quarto can omit them.
+\zihao{-4}
 \interfootnotelinepenalty=10000
 
 $body$
-
-% 参考文献、附录等独立部分另起页。
-\ctexset{chapter/break=\clearpage}
 
 $if(zufe.conclusion)$
 \unnumchapter{$zufe.conclusion-title$}
