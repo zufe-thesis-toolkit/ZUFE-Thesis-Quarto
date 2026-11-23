@@ -2,6 +2,41 @@
 -- Graduate cover, declarations, bilingual title pages and outside back cover.
 local graduate = {}
 
+-- Citeproc accepts formatted CSL journal names. Keep the title of a Chinese
+-- journal and the publisher of a book in roman type.
+function graduate.bibliography(doc)
+  local references = pandoc.utils.references(doc)
+  local changed = false
+  for _, ref in ipairs(references) do
+    local journal = ref["container-title"]
+    if journal and (ref.type == "article-journal" or ref.type == "article-magazine") then
+      local lang = pandoc.text.lower(pandoc.utils.stringify(ref.language or ""))
+      -- Untagged BibTeX entries use the script of the article title, as in the
+      -- PDF bibliography. Curly quotes and dashes do not change its language.
+      local title = pandoc.utils.stringify(ref.title or journal)
+      local latin, other_script = false, false
+      for _, code in utf8.codes(title) do
+        if code < 128 then
+          latin = latin or string.char(code):match("%a") ~= nil
+        elseif code >= 0x00c0 and code <= 0x024f then
+          latin = true
+        elseif code > 0x00bf and not (code >= 0x2000 and code <= 0x206f)
+            and not (code >= 0x0300 and code <= 0x036f) then
+          other_script = true
+        end
+      end
+      if lang == "english" or lang == "en" or lang:match("^en%-")
+          or (lang == "" and latin and not other_script) then
+        if #journal ~= 1 or journal[1].t ~= "Emph" then
+          ref["container-title"] = pandoc.Inlines({pandoc.Emph(journal)})
+          changed = true
+        end
+      end
+    end
+  end
+  if changed then doc.meta.references = pandoc.MetaList(references) end
+end
+
 local function spacer(points)
   return pandoc.RawBlock("openxml", ('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="%d" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>'):format(points * 20))
 end
@@ -51,7 +86,7 @@ function graduate.front(meta, zufe, name, line, section_break, page_break, direc
   local result = pandoc.Blocks({})
   local degree = pandoc.utils.stringify(zufe.degree)
   local school = zufe.anonymous and "XX大学" or "浙江财经大学"
-  local english = degree == "master" and "MASTER THESIS" or "DOCTORAL THESIS"
+  local english = degree == "master" and "MASTER DISSERTATION" or "DOCTOR DISSERTATION"
   identification(result, zufe.anonymous and "XXXXX" or "11482", line)
   local images = pandoc.Inlines({logo(directory, degree, zufe.anonymous and "anonyEmblem" or "emblem", {height = "20mm"})})
   if not zufe.anonymous then

@@ -17,8 +17,34 @@ local function style_table(tab)
     for _, spec in ipairs(columns) do spec[1] = "AlignCenter" end
     tab.colspecs = columns
   end
-  for _, row in ipairs(tab.head.rows) do
-    for _, cell in ipairs(row.cells) do cell.alignment = "AlignCenter" end
+  local function align_row(row, header)
+    local column = 1
+    for _, cell in ipairs(row.cells) do
+      local spec = columns[column]
+      local block = cell.contents[1]
+      if header then cell.alignment = "AlignCenter" end
+      if spec and cell.col_span == 1 and #cell.contents == 1 and (block.t == "Plain" or block.t == "Para") then
+        -- Pandoc applies cell alignment inside width-constrained headers.
+        -- In natural-width columns LaTeX needs stretchable glue around the text.
+        if header and not spec[2] and spec[1] ~= "AlignCenter" then
+          block.content:insert(1, pandoc.RawInline("latex", "\\hspace{0pt}\\hfill{}"))
+          block.content:insert(pandoc.RawInline("latex", "\\hfill\\hspace{0pt}"))
+        elseif not header and spec[1] == "AlignDefault" and cell.alignment == "AlignDefault" then
+          local value = pandoc.utils.stringify(block):gsub("^−", "-")
+          if value:match("^[+-]?%d[%d,.]*%%?$") then
+            block.content:insert(1, pandoc.RawInline("latex", "\\hspace{0pt}\\hfill{}"))
+          end
+        end
+      end
+      column = column + cell.col_span
+    end
+  end
+  for _, row in ipairs(tab.head.rows) do align_row(row, true) end
+  for _, body in ipairs(tab.bodies) do
+    for _, row in ipairs(body.head) do align_row(row, true) end
+    if not graduate then
+      for _, row in ipairs(body.body) do align_row(row, false) end
+    end
   end
   local setup = "\\begingroup\n\\zufeTableStyle"
   if #tab.caption.long > 0 and #tab.head.rows > 0 then

@@ -96,8 +96,30 @@ local function populate_toc(doc)
   end})
 end
 
+local function use_bachelor_footnotes()
+  local ref = PANDOC_WRITER_OPTIONS.reference_doc
+  local path, cwd = pandoc.path, pandoc.system.get_working_directory()
+  local bundled = path.join({path.directory(PANDOC_SCRIPT_FILE), "reference.docx"})
+  if not ref or path.make_relative(ref, cwd, true) ~= path.make_relative(bundled, cwd, true) then return end
+  -- Supply the built-in Footnote Text style to Pandoc's DOCX writer in memory.
+  -- An author-provided reference remains the authority for its own styles.
+  local mime, bytes = pandoc.mediabag.fetch(ref)
+  local zip = require("pandoc.zip")
+  local entries = zip.Archive(bytes).entries
+  local styles, bachelor
+  for i, part in ipairs(entries) do
+    if part.path == "word/styles.xml" then styles = i end
+    if part.path == "zufe/bachelor-styles.xml" then bachelor = i end
+  end
+  if not bachelor then return end  -- The bundled reference may have been replaced in place.
+  entries[styles] = zip.Entry("word/styles.xml", entries[bachelor]:contents())
+  table.remove(entries, bachelor)
+  pandoc.mediabag.insert(ref, mime, zip.Archive(entries):bytestring())
+end
+
 function Pandoc(doc)
   local graduate = doc.meta["zufe-graduate-body"] == true
+  if not graduate then use_bachelor_footnotes() end
   local text_width = graduate and 8504 or 9072  -- twips inside the official page margins
   local equation_style = graduate and "Graduate Equation" or "Thesis Equation"
   local function chapter_float_number(content)

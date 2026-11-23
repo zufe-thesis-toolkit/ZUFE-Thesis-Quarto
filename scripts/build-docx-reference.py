@@ -114,8 +114,14 @@ def build(destination: Path) -> None:
     for level, size in enumerate((16, 14, 12), 1):
         identifier = f"Heading{level}"
         configure_style(styles, identifier, f"heading {level}", size=size, cjk="SimHei",
-                        align="center" if level == 1 else "left", indent=0, keep_next=True)
-        line_spacing(identifier, before_lines=100, after_lines=100)
+                        align="center" if level == 1 else "left", indent=0,
+                        keep_next=True, page_break=level == 1)
+        if level == 1:
+            line_spacing(identifier, before_lines=100, after_lines=100)
+        else:
+            # 校样的二、三级标题段前段后各为一行，Word 保存为 312 twips。
+            element(style_properties(identifier), "spacing", before=312, after=312,
+                    line=240, lineRule="auto")
         identifier = f"GraduateHeading{level}"
         configure_style(styles, identifier, f"Graduate Heading {level}", size=size, cjk="SimHei",
                         align="center" if level <= 2 else "left", indent=480 if level == 3 else 0,
@@ -146,9 +152,6 @@ def build(destination: Path) -> None:
     code_style = next(node for node in styles if node.get(f"{{{W}}}styleId") == "SourceCode")
     element(element(code_style, "rPr"), "rFonts", ascii="Courier New", hAnsi="Courier New")
     element(element(code_style, "pPr"), "keepLines", val=1)
-    configure_style(styles, "TOCHeading", "TOC Heading", size=16, cjk="SimHei", align="center", indent=0, bold=True,
-                    before=740, after=360, keep_next=True, line_height=24, page_break=True)
-    line_spacing("TOCHeading", before_lines=100, after_lines=100)
     for level in range(1, 10):
         configure_style(styles, f"TOC{level}", f"toc {level}", indent=0, line_height=19.44)
         style = next(node for node in styles if node.get(f"{{{W}}}styleId") == f"TOC{level}")
@@ -194,6 +197,8 @@ def build(destination: Path) -> None:
         ("GraduateAbstractHeading", "Graduate Abstract Heading", dict(size=16, cjk="SimHei", align="center", keep_next=True)),
         ("GraduateAbstractHeadingEN", "Graduate Abstract Heading EN", dict(size=16, bold=True, align="center", keep_next=True, page_break=True)),
         ("GraduateKeywords", "Graduate Keywords", dict(indent=480, before=400)),
+        ("ThesisContentsHeading", "Thesis Contents Heading", dict(size=16, cjk="SimHei", align="center", bold=True,
+                                                                     before=400, after=384, keep_next=True, page_break=True)),
         ("GraduateTOCHeading", "Graduate TOC Heading", dict(size=16, cjk="SimHei", align="center", keep_next=True, page_break=True)),
         ("GraduateImageCaption", "Graduate Image Caption", dict(size=10.5, align="center")),
         ("GraduateTableCaption", "Graduate Table Caption", dict(size=10.5, align="center", keep_next=True)),
@@ -240,6 +245,7 @@ def build(destination: Path) -> None:
     for identifier, before, after in (("ThesisAbstractTitle", 312, 0), ("ThesisAbstractTitleEN", 0, 0),
                                       ("ThesisAbstractSubtitle", 224, 50), ("ThesisAbstractSubtitleEN", 156, 0)):
         element(style_properties(identifier), "spacing", before=before, after=after, line=240, lineRule="auto")
+    element(style_properties("ThesisContentsHeading"), "spacing", line=240, lineRule="auto")
     for identifier in ("GraduateAbstractHeading", "GraduateAbstractHeadingEN", "GraduateTOCHeading"):
         line_spacing(identifier, line=480, before_lines=200, after_lines=100 if identifier != "GraduateTOCHeading" else 200)
     # Word honours the 2/1 line units after a paragraph page break. LibreOffice
@@ -346,6 +352,11 @@ def build(destination: Path) -> None:
     styles.append(graduate_table)
     order_properties(styles)
     files["word/styles.xml"] = ET.tostring(styles, encoding="utf-8", xml_declaration=True)
+    # The same built-in Word style also applies to new notes entered after export.
+    note_run = styles.find(f"{{{W}}}style[@{{{W}}}styleId='FootnoteText']/{{{W}}}rPr")
+    for name in ("sz", "szCs"):
+        element(note_run, name, val=18)
+    files["zufe/bachelor-styles.xml"] = ET.tostring(styles, encoding="utf-8", xml_declaration=True)
 
     # TeX's monospaced face may not be registered with the desktop application.
     # Tell Word to choose a fixed-pitch substitute, instead of Times New Roman.

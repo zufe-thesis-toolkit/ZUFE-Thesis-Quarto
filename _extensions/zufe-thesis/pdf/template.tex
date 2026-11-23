@@ -71,8 +71,11 @@ $for(include-before)$
 $include-before$
 $endfor$
 $if(toc)$
+\begingroup
+\zufePrepareContents
 \renewcommand{\baselinestretch}{1.35}
 \tableofcontents
+\endgroup
 \newpage
 $endif$
 \mainmatter

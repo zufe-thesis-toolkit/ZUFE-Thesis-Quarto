@@ -135,8 +135,13 @@
   isbn=false,
 ]{biblatex}
 
-% 参考文献
-% \addbibresource{./Reference.bib}
+% 研究生撰写规定（十五）J：英文姓名用逗号和带点缩写，期刊名用斜体。
+\ifzufeBachelor\else
+  \AtEveryBibitem{\iffieldequalstr{userd}{english}{%
+    \def\gbcaselocalset{\renewrobustcmd*{\bibinitperiod}{\adddot}%
+      \renewcommand*{\revsdnamepunct}{\addcomma}}}{}}
+  \DeclareFieldFormat{journaltitle}{\iffieldequalstr{userd}{english}{\mkbibemph{#1}}{#1}\isdot}
+\fi
 
 
 % 扩展资源中的原版文件优先；没有文件时仅查找同名系统字形。
@@ -209,12 +214,12 @@
 \ifzufeMaster
   \renewcommand{\zufeDegreeDir}{master}
   \renewcommand{\zufeDegreeName}{硕士}
-  \renewcommand{\zufeThesisLabelEN}{MASTER\ \ THESIS}
+  \renewcommand{\zufeThesisLabelEN}{MASTER\ DISSERTATION}
 \fi
 \ifzufeDoctor
   \renewcommand{\zufeDegreeDir}{doctor}
   \renewcommand{\zufeDegreeName}{博士}
-  \renewcommand{\zufeThesisLabelEN}{DOCTORAL\ THESIS}
+  \renewcommand{\zufeThesisLabelEN}{DOCTOR\ DISSERTATION}
 \fi
 
 % 学位类型对应的图片资源目录
@@ -330,20 +335,18 @@
 \ctexset{chapter={
     name = {},
     number = {\arabic{chapter}},
-    format = {\xihei \bfseries \centering \zihao{3}},
+    format = {\xihei \centering \zihao{3}},
     aftername = \hspace{9bp},
     pagestyle = ZUFEThesis,
     beforeskip = 32bp,
     afterskip = 32bp,
     fixskip = true,
-    % 防止 chapter 换页
-    % break = {}
   }
 }
 
 \ctexset{section={
     number = {\thechapter.\arabic{section}},
-    format = {\xihei \raggedright \bfseries \zihao{4}},
+    format = {\xihei \raggedright \zihao{4}},
     aftername = \hspace{8bp},
     beforeskip = 20bp plus 1ex minus .2ex,
     afterskip = 18bp plus .2ex,
@@ -353,7 +356,7 @@
 
 \ctexset{subsection={
     number = {\thechapter.\arabic{section}.\arabic{subsection}},
-    format = {\xihei \bfseries \raggedright \zihao{-4}},
+    format = {\xihei \raggedright \zihao{-4}},
     aftername = \hspace{7bp},
     beforeskip = 17bp plus 1ex minus .2ex,
     afterskip = 14bp plus .2ex,
@@ -365,34 +368,43 @@
 \newcommand{\zufeBodyFont}{\setstretch{1}\fontsize{12bp}{20bp}\selectfont}
 \newcommand{\zufePrepareBody}{%
   \zufeBodyFont
+  % ctex 的 skip 在字形框外。连同行框，本科章题到正文首行约 36–37bp，
+  % 对应学校本科校样的一行段后距；硕博双倍行距的章题到首行约 53bp。
   \ifzufeBachelor
-    \ifnum\reportStyle=0
-      \ctexset{chapter={break={\par},beforeskip=20bp,afterskip=16bp}}%
-    \fi
+    \ctexset{chapter={beforeskip=38.5bp,afterskip=26bp},
+      % 校样中段落与节题的基线距约 34/36bp，小节题约 32/35bp。
+      section={beforeskip=21bp plus 1ex minus .2ex,afterskip=24.25bp plus .2ex},
+      subsection={beforeskip=20.5bp plus 1ex minus .2ex,afterskip=24bp plus .2ex}}%
+  \else
+    \ctexset{chapter={format+={\baselineskip=35.2bp},beforeskip=27bp,afterskip=42.5bp},
+      section={format={\xihei\centering\zihao{4}}},
+      subsection={format={\xihei\raggedright\zihao{-4}},indent=2\ccwd}}%
   \fi}
-\ifzufeBachelor\else
-  \ctexset{chapter={beforeskip=32bp,afterskip=16bp},
-    section={format={\xihei\centering\zihao{4}}},
-    subsection={format={\xihei\raggedright\zihao{-4}},indent=2\ccwd}}%
-\fi
+
+% 本科目录标题下空一行，硕博目录标题下空两行。只在排目录时使用。
+\newcommand{\zufePrepareContents}{%
+  \setlength{\parskip}{0pt}%
+  \ifzufeBachelor
+    \ctexset{chapter={beforeskip=24bp,afterskip=18.5bp}}%
+  \else
+    \ctexset{chapter={beforeskip=28bp,afterskip=43.5bp}}%
+  \fi}
 
 \addtocontents{toc}{\protect\hypersetup{hidelinks}}
 
-\renewcommand{\contentsname}{
-  \fontsize{16pt}{\baselineskip}
-  \normalfont\heiti{目~~~~录}
-  \vspace{-8pt}
-}
-\titlecontents{chapter}[0pt]{\songti \zihao{-4}}
+\renewcommand{\contentsname}{\normalfont\heiti\zihao{3}目\quad 录}
+% 本科校样小四、1.5 倍行距打印为 23.3bp，硕博 Word 目录采用同一条目行距。
+\newcommand{\zufeContentsEntry}{\setstretch{1}\songti\fontsize{12bp}{23.3bp}\selectfont}
+\titlecontents{chapter}[0pt]{\zufeContentsEntry}
 {\thecontentslabel\hspace{\ccwd}}{}
 {\hspace{.5em}\titlerule*{.}\contentspage}
 \newlength{\zufe@tocindent}
 \setlength{\zufe@tocindent}{\ccwd}
 \ifzufeBachelor\else\setlength{\zufe@tocindent}{2\ccwd}\fi
-\titlecontents{section}[\zufe@tocindent]{\songti \zihao{-4}}
+\titlecontents{section}[\zufe@tocindent]{\zufeContentsEntry}
 {\thecontentslabel\hspace{\ccwd}}{}
 {\hspace{.5em}\titlerule*{.}\contentspage}
-\titlecontents{subsection}[2\zufe@tocindent]{\songti \zihao{-4}}
+\titlecontents{subsection}[2\zufe@tocindent]{\zufeContentsEntry}
 {\thecontentslabel\hspace{\ccwd}}{}
 {\hspace{.5em}\titlerule*{.}\contentspage}
 
@@ -413,6 +425,8 @@
 \DeclareCaptionFont{zufecaption}{\linespread{1}\zihao{5}\ifzufeBachelor\mystkaiti\else\mystsong\fi}
 \captionsetup[figure]{font=zufecaption,labelsep=quad,justification=centering}
 \captionsetup[table]{font=zufecaption,labelsep=quad,justification=centering,skip=2pt}
+% 表前默认留一行正文，独立于表内五号字的单倍行距。
+\AddToHook{package/longtable/after}{\setlength{\LTpre}{20bp}}
 \newcommand{\zufeFloatNumber}[1]{\arabic{chapter}\ifzufeBachelor.\else-\fi\arabic{#1}}
 \renewcommand{\thefigure}{\zufeFloatNumber{figure}}
 \renewcommand{\thetable}{\zufeFloatNumber{table}}
@@ -451,8 +465,8 @@
 \renewcommand{\theequation}{\arabic{chapter}.\arabic{equation}}
 
 \newcommand{\unnumchapter}[1]{
-  \chapter*{\vskip 10bp\textmd{#1} \vskip -6bp}
-  \phantomsection
+  \chapter*{\textmd{#1}}
+  % \chapter* 已在标题上方创建导航目标，目录和书签沿用该目标。
   \addcontentsline{toc}{chapter}{#1}
   \setcounter{section}{0}
 }
@@ -481,15 +495,20 @@
   \setcounter{table}{0}%
   \setcounter{equation}{0}%
   \ifzufeBachelor
-    \chapter*{\vskip 10bp\textmd{附录\thechapter~~~~#1} \vskip -6bp}%
+    \chapter*{\textmd{附录\thechapter~~~~#1}}%
   \else
-    \chapter*{\normalfont\songti\zihao{-4}附录\thechapter\quad #1}%
+    % 硕博附录标题单独使用小四宋体的行框，附录结束后恢复正常章题。
+    {\ctexset{chapter={beforeskip=14bp,afterskip=20bp}}%
+     \chapter*{\normalfont\songti\zihao{-4}附录\thechapter\quad #1}}%
+    \@afterheading
   \fi%
-  \phantomsection
   \addcontentsline{toc}{chapter}{附录\thechapter~~~~#1}%
 }
 
 % 学位相关的页面编排入口（供 main.tex 调用，使 main.tex 与学位类型无关）---------
+% Keep the English subtitle prefix in the Latin font selected for the surrounding text.
+\newcommand{\zufeEnglishSubtitleDash}{{\makexeCJKinactive ——}}
+
 % 封面：按学位类型选择 misc/<degree>/cover.tex
 \newcommand{\zufeMakeCover}{\input{zufe-quarto-assets/misc/\zufeDegreeDir/cover}}
 

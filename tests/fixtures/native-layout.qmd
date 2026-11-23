@@ -83,3 +83,45 @@ HEREAFTER follows the figure source.
 ```
 
 ![](tall.png)
+
+# Table caption spacing
+
+BEFORETABLE 各项观测值见下表。
+
+| HEADLEFT | HEADRIGHT |
+|:---------|----------:|
+| LEFTWIDEVALUE | RIGHTWIDEVALUE |
+| LSHORT | RSHORT |
+
+: TABLECAPTION 观测值 {#tbl-default}
+
+```{=latex}
+\begingroup\setlength{\LTpre}{30bp}
+```
+
+BEFOREOVERRIDE 各项观测值见下表。
+
+| 标记 | 默认数值 | 指定左对齐 |
+|:-----|----------|:-----------|
+| 甲 | 731049 | 468052 |
+| 乙 | 179 | 358 |
+
+: OVERRIDECAPTION 观测值 {#tbl-override}
+
+```{=latex}
+\endgroup
+```
+
+# 本章节内标题
+
+SECPREV 校样中放在节标题前的一段。
+
+## SECTITLE 二级字重验证
+
+SECNEXT 校样中紧接节标题的正文。
+
+SUBPREV 校样中放在小节标题前的一段。
+
+### SUBTITLE 三级字重验证
+
+SUBNEXT 校样中紧接小节标题的正文。

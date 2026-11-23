@@ -235,7 +235,7 @@ function Pandoc(doc)
   local result = cover(meta, zufe)
   result:extend(abstracts(meta, zufe))
   if zufe["docx-toc"] then
-    result:insert(line("目　录", graduate_degree and "Graduate TOC Heading" or "TOC Heading"))
+    result:insert(line("目　录", graduate_degree and "Graduate TOC Heading" or "Thesis Contents Heading"))
     local depth = tonumber(stringify(meta["toc-depth"] or PANDOC_WRITER_OPTIONS.toc_depth or "3")) or 3
     assert(depth >= 1 and depth <= 9 and depth % 1 == 0, "ZUFE Thesis DOCX: toc-depth must be 1..9")
     result:insert(pandoc.Div({}, pandoc.Attr("zufe-word-toc", {}, {["toc-depth"] = tostring(depth)})))
@@ -283,5 +283,14 @@ function Pandoc(doc)
   -- would walk/code-number them twice and leak omitted acknowledgement text.
   meta.zufe = nil
   doc = latex.convert(pandoc.Pandoc(result, meta))
+  if graduate_degree and doc.meta.csl and (doc.meta.references or doc.meta.bibliography) then
+    local style = stringify(doc.meta.csl)
+    local installed = pandoc.path.join({directory, "gb7714-2015-numeric.csl"})
+    local cwd = pandoc.system.get_working_directory()
+    if pandoc.path.make_relative(style, cwd, true) == pandoc.path.make_relative(installed, cwd, true) then
+      doc.meta.csl = pandoc.MetaString(pandoc.path.join({pandoc.path.directory(style), "graduate-gb7714-2015-numeric.csl"}))
+      graduate.bibliography(doc)
+    end
+  end
   return doc:walk({Math = check_math, Image = image_for_word})
 end

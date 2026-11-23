@@ -358,6 +358,8 @@ class FontExpectation:
     face: str
     page_context: str = ""
     page_number: int | None = None
+    size_bp: float | None = None
+    fill_only: bool = False
 
 
 def inspect_font_roles(pdf: Path, expectations: list[FontExpectation]) -> dict:
@@ -383,8 +385,9 @@ def inspect_font_roles(pdf: Path, expectations: list[FontExpectation]) -> dict:
                         continue
                     for match in re.finditer(re.escape(normalize(item.text)), text):
                         faces = set()
+                        sizes = set()
                         for index, char in characters[match.start():match.end()]:
-                            if not char.isalpha():
+                            if not (char.isalpha() or char == "—"):
                                 continue
                             flags = c_int()
                             size = pdfium.raw.FPDFText_GetFontInfo(text_page, index, None, 0, flags)
@@ -393,9 +396,17 @@ def inspect_font_roles(pdf: Path, expectations: list[FontExpectation]) -> dict:
                             pdfium.raw.FPDFText_GetFontInfo(text_page, index, buffer, size, flags)
                             name = buffer.value.decode("utf-8", errors="replace")
                             faces.add(re.sub(r"^[A-Z]{6}\+", "", name).removesuffix("-Identity-H"))
-                        found[item.role].append({"page": page_number, "fonts": sorted(faces)})
+                            sizes.add(round(pdfium.raw.FPDFText_GetFontSize(text_page, index), 3))
+                            if item.fill_only:
+                                obj = pdfium.raw.FPDFText_GetTextObject(text_page, index)
+                                require(pdfium.raw.FPDFTextObj_GetTextRenderMode(obj) == pdfium.raw.FPDF_TEXTRENDERMODE_FILL,
+                                        f"{item.role} has an extra stroke on page {page_number}")
+                        found[item.role].append({"page": page_number, "fonts": sorted(faces), "size_bp": sorted(sizes)})
                         require(faces == {item.face},
                                 f"Wrong {item.role} font on page {page_number}: expected {item.face}, got {sorted(faces)}")
+                        if item.size_bp is not None:
+                            require(all(abs(size - item.size_bp) < .05 for size in sizes),
+                                    f"Wrong {item.role} size on page {page_number}: expected {item.size_bp} bp, got {sorted(sizes)}")
             finally:
                 text_page.close()
                 page.close()
@@ -409,26 +420,75 @@ def assert_aux_number(aux: str, label: str, number: str) -> None:
     require(re.search(expression, aux) is not None, f"{label} must be numbered {number}")
 
 
-def abstract_origin(text: pdfium.PdfTextPage, anchor: str) -> tuple[float, float]:
+def char_origin(text: pdfium.PdfTextPage, index: int) -> tuple[float, float]:
+    x, y = c_double(), c_double()
+    require(pdfium.raw.FPDFText_GetCharOrigin(text, index, x, y), "Cannot read printed glyph position")
+    return x.value, text.page.get_height() - y.value
+
+
+def glyph_origin(text: pdfium.PdfTextPage, anchor: str) -> tuple[float, float]:
     """Return the first glyph's x and baseline depth from the top of this PDF page."""
     with closing(text.search(anchor, match_case=True)) as search:
         match = search.get_next()
-        require(match is not None, f"Missing abstract layout anchor: {anchor}")
-        x, y = c_double(), c_double()
-        require(pdfium.raw.FPDFText_GetCharOrigin(text, match[0], x, y),
-                f"Cannot read abstract baseline for {anchor}")
-        return x.value, text.page.get_height() - y.value
+        require(match is not None, f"Missing PDF layout anchor: {anchor}")
+        return char_origin(text, match[0])
+
+
+def check_contents_layout(pdf: Path, pages: list[str], degree: str) -> None:
+    toc_page = next(i for i, page in enumerate(pages) if re.search(r"(?m)^目\s*录\s*$", page))
+    with (pdfium.PdfDocument(pdf) as document, closing(document[toc_page]) as page,
+          closing(page.get_textpage()) as text):
+        left, title_y = glyph_origin(text, "目")
+        right, _ = glyph_origin(text, "录")
+        # The second 16 bp Chinese character extends one em beyond its origin.
+        require(abs((left + right + 16 - page.get_width()) / 2) < .5,
+                "Table of contents heading is not centered")
+        require(abs(right - left - 32) < .5, "Table of contents heading needs a one-character gap")
+        # Read the rightmost page-number column, which aligns all three levels of entries.
+        page_column = page.get_width() - (2.5 if degree == "bachelor" else 3) * 72 / 2.54 - 20
+        baselines = set()
+        for i in range(text.count_chars()):
+            if chr(pdfium.raw.FPDFText_GetUnicode(text, i)) not in "0123456789IVXL":
+                continue
+            x, y = char_origin(text, i)
+            if x > page_column and y > title_y:
+                baselines.add(round(y, 1))
+        entries = sorted(baselines)
+        expected_gap = 36.5 if degree == "bachelor" else 61.5
+        require(len(entries) >= 3 and abs(entries[0] - title_y - expected_gap) < 1,
+                "Wrong gap between contents heading and first entry")
+        for first, second in zip(entries, entries[1:]):
+            require(abs(second - first - 23.3) < .6, "Incorrect spacing between contents entries")
+
+
+def check_titlepage_lines(pdf: Path, cn_page: int, en_page: int, expect_wrap: bool) -> None:
+    with pdfium.PdfDocument(pdf) as document:
+        for page_index, leading in ((cn_page, 36), (en_page, 34)):
+            with closing(document[page_index]) as page, closing(page.get_textpage()) as text:
+                depths = set()
+                for i in range(text.count_chars()):
+                    if abs(pdfium.raw.FPDFText_GetFontSize(text, i) - 24) > .05:
+                        continue
+                    if not chr(pdfium.raw.FPDFText_GetUnicode(text, i)).isalpha():
+                        continue
+                    depths.add(round(char_origin(text, i)[1], 1))
+                # The first 24 bp line identifies the degree. All remaining lines are the thesis title.
+                title_lines = sorted(depths)[1:]
+                require(len(title_lines) >= (2 if expect_wrap else 1), "Missing graduate title-page lines")
+                for first, second in zip(title_lines, title_lines[1:]):
+                    require(abs(second - first - leading) < 1,
+                            f"Graduate title on page {page_index + 1}: line spacing {second - first:.1f} bp")
 
 
 def check_bachelor_abstract_position(pdf: Path, page_index: int, options: dict) -> None:
     with (pdfium.PdfDocument(pdf) as document, closing(document[page_index]) as page,
           closing(page.get_textpage()) as text):
         cn_title = options["abstract-title"]
-        title_x, title_y = abstract_origin(text, "摘要独立标题验证")
-        title_end_x, title_end_y = abstract_origin(text, cn_title[-1])
-        first_x, first_y = abstract_origin(text, "摘要：")
-        en_x, en_y = abstract_origin(text, "Abstract:")
-        _, en_title_y = abstract_origin(text, "Complete")
+        title_x, title_y = glyph_origin(text, "摘要独立标题验证")
+        title_end_x, title_end_y = glyph_origin(text, cn_title[-1])
+        first_x, first_y = glyph_origin(text, "摘要：")
+        en_x, en_y = glyph_origin(text, "Abstract:")
+        _, en_title_y = glyph_origin(text, "Complete")
         # 本科两份校样的标题首行基线都是 131 pt。有副标题时从副标题量起，
         # 否则从主标题最后一行量起，防止换行时丢失或重复插入空行。
         require(abs(title_y - 131) < 2.5, f"Bachelor abstract title baseline: {title_y:.1f} pt")
@@ -440,12 +500,12 @@ def check_bachelor_abstract_position(pdf: Path, page_index: int, options: dict) 
                     "Bachelor abstract title is not centered")
         layout_text = normalize(text.get_text_range())
         if options.get("subtitle"):
-            _, subtitle_y = abstract_origin(text, "副标题")
+            _, subtitle_y = glyph_origin(text, "副标题")
             require(abs(subtitle_y - title_end_y - 30) < 3, "Wrong gap above the Chinese abstract subtitle")
             require("——副标题" in layout_text, "Chinese abstract subtitle lost its leading dash")
             title_end_y = subtitle_y
         if options.get("subtitle") and options.get("subtitle-en"):
-            _, en_subtitle_y = abstract_origin(text, "English SUBTITLEMARK")
+            _, en_subtitle_y = glyph_origin(text, "English SUBTITLEMARK")
             require(abs(en_subtitle_y - en_title_y - 23) < 3, "Wrong gap above the English abstract subtitle")
             require("——EnglishSUBTITLEMARK" in layout_text, "English abstract subtitle lost its leading dash")
             en_title_y = en_subtitle_y
@@ -464,12 +524,50 @@ def check_graduate_abstract_position(pdf: Path, cn_page: int, en_page: int) -> N
             (en_page, "ABSTRACT", "This", 124.3, 50),
         ):
             with closing(document[index]) as page, closing(page.get_textpage()) as text:
-                _, title_y = abstract_origin(text, heading)
-                first_x, first_y = abstract_origin(text, start)
+                _, title_y = glyph_origin(text, heading)
+                first_x, first_y = glyph_origin(text, start)
             # 使用同版 Word 实际打印的标题和首段基线，分别核对两种语言的行框。
             require(abs(title_y - expected_title) < 1, f"Graduate {heading} baseline: {title_y:.1f} pt")
             require(abs(first_y - title_y - expected_gap) < 1.5, f"Wrong gap below graduate heading {heading}")
             require(abs(first_x - margin - 24) < 0.1, f"Graduate {heading} lost its two-character first-line indent")
+
+
+def check_chapter_pages(pdf: Path, reader: PdfReader, pages: list[str], headings: dict[str, str], degree: str) -> None:
+    """Check printed chapter openings and the space before the first backmatter paragraph."""
+    page_texts = [normalize(page) for page in pages]
+    bookmarks = {normalize(item.title): item for item in reader.outline if not isinstance(item, list)}
+    with pdfium.PdfDocument(pdf) as document:
+        for heading, first_words in headings.items():
+            matches = [i for i, text in enumerate(page_texts) if first_words in text]
+            require(len(matches) == 1, f"Expected one page containing {first_words!r}")
+            index = matches[0]
+            rows = [normalize(line) for line in pages[index].splitlines() if line.strip()]
+            # These test pages contain exactly one running header above the chapter.
+            require(len(rows) >= 2 and rows[1] == heading,
+                    f"{heading} must be the first body line on page {index + 1}")
+            title = heading.lstrip("0123456789")
+            bookmark = bookmarks.get(title)
+            require(bookmark is not None and reader.get_destination_page_number(bookmark) == index,
+                    f"{heading} bookmark does not point to its printed page")
+            with closing(document[index]) as page, closing(page.get_textpage()) as text:
+                with closing(text.search(title[0])) as search:
+                    hit = search.get_next()
+                    require(hit is not None, f"Missing printed heading {heading}")
+                    glyph_top = text.get_charbox(hit[0])[3]
+                require(bookmark.top is not None and float(bookmark.top) >= glyph_top,
+                        f"{heading} bookmark scrolls past the heading on page {index + 1}")
+                if heading not in ("结论", "参考文献"):
+                    continue
+                _, title_y = glyph_origin(text, title[0])
+                body_x, body_y = glyph_origin(text, "[1]" if heading == "参考文献" else first_words)
+                if heading == "参考文献":
+                    margin = (2.5 if degree == "bachelor" else 3) * 72 / 2.54
+                    require(abs(body_x - margin - 24) < .15, "Bibliography first line lost its two-character indent")
+            # Measure baselines in PDF points, including the first bibliography label.
+            expected = 36.24 if degree == "bachelor" else 53.28
+            gap = body_y - title_y
+            require(abs(gap - expected) < 2,
+                    f"{heading} on page {index + 1}: title-to-text gap {gap:.2f} pt, expected about {expected} pt")
 
 
 def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, *, omit_appendices: bool = False) -> dict:
@@ -503,6 +601,8 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             "Conclusion sections must restart at 1 without a chapter prefix")
     for token in ("TheTeXbook", "垚瑄"):
         require(token in text, f"Missing PDF content: {token}")
+    name = "KnuthDE." if case.degree == "bachelor" else "Knuth,D.E."
+    require(name in text, "Wrong punctuation of English bibliography names")
     if case.degree != "bachelor":
         require("①这是用于验证脚注及链接的内容" in text,
                 "Graduate footnotes must start at circled one on the printed page")
@@ -521,6 +621,8 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(measurement is not None and abs(float(measurement.group(1)) - expected) < 0.03,
                 f"Body {name.lower()} differs from the degree-specific layout")
     require((r"\tableofcontents" in tex) == case.toc, "Table of contents option was ignored")
+    if case.toc:
+        check_contents_layout(pdf, pages, case.degree)
     citation = re.search(r"本章验证引用(.+?)、中文生僻字", text)
     require(citation is not None and "[" in citation.group(1) and "]" in citation.group(1),
             "Body citations lost the upstream bracket style")
@@ -617,10 +719,21 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             "Expected SimSun body and SimHei headings")
     title_anchor = re.search(r"[\u3400-\u9fff]+", metadata["title"])
     require(title_anchor is not None, "Font regression fixture must have a Chinese title")
+    caption_face = "KaiTi" if case.degree == "bachelor" else "SimSun"
     expected_roles = [
+        FontExpectation("journal-title", "Political Economy",
+                        "TimesNewRomanPSMT" if case.degree == "bachelor" else "TimesNewRomanPS-ItalicMT"),
+        FontExpectation("chinese-journal-title", "示例学报", "SimSun"),
         FontExpectation("cover-title", title_anchor.group(), "SimHei" if case.degree == "bachelor" else "KaiTi", page_number=1),
-        FontExpectation("chapter-heading", "引言", "SimHei", "本章验证引用"),
+        FontExpectation("chapter-heading", "引言", "SimHei", "本章验证引用", fill_only=True),
         FontExpectation("body", "本章验证引用", "SimSun"),
+        FontExpectation("figure-caption", "第一章示意图", caption_face, size_bp=10.5),
+        FontExpectation("table-caption", "第一章数据表", caption_face, size_bp=10.5),
+        FontExpectation("continued-table-caption", "跨页数据表", caption_face, size_bp=10.5),
+        FontExpectation("latin-figure-caption", "FigureLegend", "TimesNewRomanPSMT", size_bp=10.5),
+        FontExpectation("latin-table-caption", "TableLegend", "TimesNewRomanPSMT", size_bp=10.5),
+        FontExpectation("footnote-text", "这是用于验证脚注及链接的内容", "SimSun",
+                        size_bp=9 if case.degree == "bachelor" else 10.5),
     ]
     if case.degree != "bachelor" and not case.anonymous:
         expected_roles.extend([
@@ -638,12 +751,23 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         ])
         if case.degree == "bachelor":
             expected_roles.append(FontExpectation("abstract-heading", "摘要独立标题验证", "SimHei"))
+            if metadata["zufe-thesis"].get("subtitle", "").strip() and metadata["zufe-thesis"].get("subtitle-en"):
+                prefix = "——" + metadata["zufe-thesis"]["subtitle-en"].split()[0]
+                expected_roles.append(FontExpectation("english-abstract-subtitle-prefix", prefix,
+                                                      "TimesNewRomanPS-BoldMT", page_number=en_page + 1))
         else:
             expected_roles.append(FontExpectation("abstract-heading", "ABSTRACT", "TimesNewRomanPS-BoldMT",
                                                   page_number=en_page + 1))
     font_roles = inspect_font_roles(pdf, expected_roles)
     acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)
     require(("ACKIDENTITYX" in text) == acknowledgement_expected, "Acknowledgement inclusion is incorrect")
+    chapter_starts = {"1引言": "本章验证引用", "2方法与结果": "跨章引用仍应",
+                      "结论": "CONCLUSIONMARK", "参考文献": "TheTeXbook"}
+    if not omit_appendices:
+        chapter_starts.update({"附录A补充材料": "APPENDIXALPHA", "附录B复现说明": "APPENDIXBETA"})
+    if acknowledgement_expected:
+        chapter_starts["致谢"] = "ACKIDENTITYX"
+    check_chapter_pages(pdf, reader, pages, chapter_starts, case.degree)
     if acknowledgement_expected:
         preceding = "TheTeXbook" if omit_appendices else "APPENDIXBETA"
         require(text.rfind("ACKIDENTITYX") > text.rfind(preceding), "Acknowledgement precedes backmatter")
@@ -679,8 +803,9 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(("声明及论文使用的授权" in text) == (case.report_style == 0),
                 "Bachelor declaration inclusion differs from upstream")
     else:
-        label = "MASTERTHESIS" if case.degree == "master" else "DOCTORALTHESIS"
-        require(label in text, f"Wrong degree label: {label}")
+        label = "MASTERDISSERTATION" if case.degree == "master" else "DOCTORDISSERTATION"
+        require(label in page_texts[0] and text.count(label) == 2,
+                f"Wrong degree designation on the cover or English title page: {label}")
         for heading in ("研究生学位论文原创性声明", "研究生学位论文使用授权书"):
             require((heading in text) == (not case.anonymous),
                     "Graduate declarations belong only in named copies")
@@ -699,9 +824,15 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(bool(chinese_title_pages) and bool(english_title_pages)
                 and chinese_title_pages[0] < english_title_pages[0],
                 "Graduate Chinese/English title pages are missing or out of order")
+        check_titlepage_lines(pdf, chinese_title_pages[0], english_title_pages[0], "  \n" in metadata["title"])
         font_roles.update(inspect_font_roles(pdf, [
             FontExpectation("chinese-titlepage", title_anchor.group(), "SimHei", page_number=chinese_title_pages[0] + 1),
         ]))
+        if metadata["zufe-thesis"].get("subtitle", "").strip() and metadata["zufe-thesis"].get("subtitle-en"):
+            font_roles.update(inspect_font_roles(pdf, [
+                FontExpectation("english-titlepage-subtitle-prefix", "——", "TimesNewRomanPS-BoldMT",
+                                page_number=english_title_pages[0] + 1, size_bp=16),
+            ]))
         require(normalize(expected_date) in page_texts[0], "Graduate cover overflowed: date left its first page")
         require(normalize(expected_date) in page_texts[chinese_title_pages[0]],
                 "Chinese title page overflowed: date left the title page")
@@ -924,9 +1055,14 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
 
     figure_positions = {"DEFAULT": "tbp", "QMDDEFAULT": document_figure_position or "htbp",
                         "EXPLICIT": "htbp", "BOTTOM": "b", "HERE": "H"}
-    markers = ("LEVELFIVE", "BODYFIVE", "LEVELSIX", "BODYSIX") + tuple(
+    table_markers = ("HEADLEFT", "HEADRIGHT", "LEFTWIDEVALUE", "RIGHTWIDEVALUE", "LSHORT", "RSHORT",
+                     "731049", "179", "468052", "358")
+    section_markers = ("SECPREV", "SECTITLE", "SECNEXT", "SUBPREV", "SUBTITLE", "SUBNEXT")
+    markers = ("LEVELFIVE", "BODYFIVE", "LEVELSIX", "BODYSIX",
+               "BEFORETABLE", "TABLECAPTION", "BEFOREOVERRIDE", "OVERRIDECAPTION") + table_markers + section_markers + tuple(
         prefix + part for prefix in figure_positions for part in ("BEFORE", "CAPTION", "AFTER"))
     positions: dict[str, tuple[int, float, float, float]] = {}
+    column_text: dict[str, tuple[float, float]] = {}
     with pdfium.PdfDocument(paper.with_suffix(".pdf")) as document:
         for page_number, page in enumerate(document, start=1):
             text_page = page.get_textpage()
@@ -944,12 +1080,23 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
                         require(bool(pdfium.raw.FPDFText_GetCharOrigin(text_page, match[0], x, baseline)),
                                 f"Cannot read the baseline of {marker}")
                         positions[marker] = (page_number, x.value, baseline.value, page.get_height())
+                        if marker in table_markers:
+                            start, length = match
+                            left = text_page.get_charbox(start, loose=True)[0]
+                            right = text_page.get_charbox(start + length - 1, loose=True)[2]
+                            column_text[marker] = (left, right)
                     finally:
                         searcher.close()
             finally:
                 text_page.close()
                 page.close()
     require(set(positions) == set(markers), f"Missing native layout markers: {set(markers) - positions.keys()}")
+    # The school's regular SimHei headings use filled glyphs. A synthetic bold
+    # face has the same font name but strokes the glyph outlines as well.
+    inspect_font_roles(paper.with_suffix(".pdf"), [
+        FontExpectation("section-heading", "二级字重验证", "SimHei", fill_only=True),
+        FontExpectation("subsection-heading", "三级字重验证", "SimHei", fill_only=True),
+    ])
     images: dict[str, list[tuple[float, float]]] = {"wide": [], "tall": []}
     for page in PdfReader(paper.with_suffix(".pdf")).pages:
         resources = page["/Resources"].get("/XObject")
@@ -976,6 +1123,20 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
     width_limit, height_limit = (float(limits[key]) * 72 / 72.27 for key in ("LINEWIDTH", "TEXTHEIGHT"))
     placement = re.search(r"ZUFE-NATIVE-FIGURE=([^\s]+)", log)
     checks = {"raw-figure-default-tbp": placement is not None and placement.group(1) == "tbp"}
+    # 学校本科范本上文末行到表题的基线距约 37 磅，其中有一行 20 磅的留白。
+    for before, caption, expected in (("BEFORETABLE", "TABLECAPTION", 37), ("BEFOREOVERRIDE", "OVERRIDECAPTION", 47)):
+        text, title = positions[before], positions[caption]
+        checks[f"{caption}-leading"] = text[0] == title[0] and abs(text[2] - title[2] - expected) < 2
+    for heading, wide, short, aligned_edge in (("HEADLEFT", "LEFTWIDEVALUE", "LSHORT", 0),
+                                               ("HEADRIGHT", "RIGHTWIDEVALUE", "RSHORT", 1)):
+        checks[f"{heading}-center"] = abs(sum(column_text[heading]) / 2 - sum(column_text[wide]) / 2) < 0.5
+        checks[f"{short}-body-alignment"] = abs(column_text[wide][aligned_edge] - column_text[short][aligned_edge]) < 0.5
+    checks["numeric-default-right"] = abs(column_text["731049"][1] - column_text["179"][1]) < 0.5
+    checks["numeric-explicit-left"] = abs(column_text["468052"][0] - column_text["358"][0]) < 0.5
+    for prefix, before, after in (("SEC", 33.7, 35.7), ("SUB", 31.7, 35.0)):
+        prev, title, following = (positions[prefix + role] for role in ("PREV", "TITLE", "NEXT"))
+        checks[f"{prefix}-heading-spacing"] = (prev[0] == title[0] == following[0]
+            and abs(prev[2] - title[2] - before) < 1.5 and abs(title[2] - following[2] - after) < 1.5)
     tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
     figure_options = {}
     for options, content in re.findall(r"\\begin\{figure\}(?:\[([^\]]*)\])?(.*?)\\end\{figure\}", tex, re.DOTALL):

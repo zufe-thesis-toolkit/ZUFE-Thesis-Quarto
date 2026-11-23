@@ -199,6 +199,31 @@ class DocxTests(unittest.TestCase):
         gap = styles.find("w:style[@w:styleId='ThesisAbstractGap']/w:pPr/w:spacing", NS)
         self.assertEqual((gap.get(W + "line"), gap.get(W + "lineRule")), ("400", "exact"))
 
+    def test_bachelor_contents_heading_preserves_school_spacing_after_word_refresh(self):
+        heading = next(p for p in self.document.findall("w:body/w:p", NS)
+                       if "".join(self.text(p).split()) == "目录")
+        self.assertEqual(heading.find("w:pPr/w:pStyle", NS).get(W + "val"), "ThesisContentsHeading")
+        styles = ET.fromstring(self.files["word/styles.xml"])
+        style = styles.find("w:style[@w:styleId='ThesisContentsHeading']", NS)
+        self.assertEqual(style.find("w:basedOn", NS).get(W + "val"), "Normal")
+        space = style.find("w:pPr/w:spacing", NS)
+        self.assertEqual(tuple(space.get(W + k) for k in ("before", "after", "line", "lineRule")),
+                         ("400", "384", "240", "auto"))
+
+    def test_graduate_english_bibliography(self):
+        source = METADATA.replace("bibliography: references.bib", "bibliography: journal.bib")
+        (self.workspace / "journal.bib").write_bytes((ROOT / "tests/fixtures/references.bib").read_bytes())
+        source += "\n# 正文\n\n交叉验证 [@journal1990; @zhang2024; @knuth1984]。\n"
+        for degree in ("master", "bachelor"):
+            doc, _, _ = self.render("journal-" + degree, source.replace("degree: bachelor", "degree: " + degree))
+            expected = "Jensen, M. C." if degree == "master" else "Jensen M C"
+            self.assertIn(expected, self.text(doc))
+            italics = "".join(self.text(run) for run in doc.findall(".//w:r", NS)
+                              if run.find("w:rPr/w:i", NS) is not None)
+            self.assertEqual("Journal of Political Economy" in italics, degree == "master")
+            self.assertNotIn("示例学报", italics)
+            self.assertNotIn("Addison-Wesley", italics)
+
     def test_graduate_completion_month_and_literal_overrides(self):
         for degree, iso, chinese, english, overrides in (
             ("master", "2027-01-02", "2027年1月", "January 2027", ""),
@@ -230,9 +255,34 @@ class DocxTests(unittest.TestCase):
     def test_native_tables_math_footnotes_and_media(self):
         self.assertEqual(len(self.data_tables(self.document)), 2)
         self.assertGreaterEqual(len(self.document.findall(".//m:oMath", NS)), 4)
-        self.assertIn("FOOTNOTEMARK", self.files["word/footnotes.xml"].decode())
+        notes = ET.fromstring(self.files["word/footnotes.xml"])
+        note = next(p for p in notes.findall(".//w:p", NS) if "FOOTNOTEMARK" in self.text(p))
+        self.assertIsNotNone(note.find(".//w:footnoteRef", NS))
+        self.assertIsNotNone(note.find("w:pPr/w:pStyle[@w:val='FootnoteText']", NS))
+        styles = ET.fromstring(self.files["word/styles.xml"])
+        size = styles.find("w:style[@w:styleId='FootnoteText']/w:rPr/w:sz", NS)
+        self.assertEqual(size.get(W + "val"), "18")
         self.assertEqual(len(self.document.findall(".//w:drawing", NS)), 4)
         self.assertIn("TABLECELL甲", self.text(self.document))
+
+    def test_custom_reference_keeps_its_footnote_size(self):
+        source = self.workspace / "_extensions/zufe-thesis/docx/reference.docx"
+        with zipfile.ZipFile(source) as original, zipfile.ZipFile(self.workspace / "custom.docx", "w") as custom:
+            for item in original.infolist():
+                data = original.read(item)
+                if item.filename == "word/styles.xml":
+                    styles = ET.fromstring(data)
+                    style = styles.find("w:style[@w:styleId='FootnoteText']/w:rPr", NS)
+                    for prop in ("sz", "szCs"):
+                        style.find("w:" + prop, NS).set(W + "val", "23")
+                    ET.register_namespace("w", NS["w"])
+                    data = ET.tostring(styles, encoding="utf-8", xml_declaration=True)
+                custom.writestr(item, data)
+        metadata = METADATA.replace("bibliography:", "reference-doc: custom.docx\nbibliography:")
+        _, files, _ = self.render("custom-footnotes", metadata + "\n脚注。[^f]\n\n[^f]: Footnote.")
+        styles = ET.fromstring(files["word/styles.xml"])
+        size = styles.find("w:style[@w:styleId='FootnoteText']/w:rPr/w:sz", NS)
+        self.assertEqual(size.get(W + "val"), "23")
 
     def test_appendix_caption_equation_and_link_numbers(self):
         text = self.text(self.document).replace("\xa0", " ")
@@ -351,6 +401,8 @@ class DocxTests(unittest.TestCase):
             with self.subTest(degree=degree):
                 document, _, _ = self.render(degree, METADATA.replace("degree: bachelor", f"degree: {degree}") + CONTENT)
                 text = self.text(document)
+                english = "MASTER DISSERTATION" if degree == "master" else "DOCTOR DISSERTATION"
+                self.assertEqual(text.count(english), 2)
                 self.assertIn(name + "研究生学位论文原创性声明", text)
                 self.assertIn("学位论文使用授权书", text)
                 self.assertIn("邮编：310018", text)
@@ -508,11 +560,15 @@ LATEXTABLE & 2 \\
         self.assertEqual(body.find("w:rPr/w:sz", NS).get(W + "val"), "24")
         self.assertEqual(body.find("w:pPr/w:spacing", NS).get(W + "line"), "400")
         self.assertEqual(body.find("w:pPr/w:ind", NS).get(W + "firstLine"), "480")
-        for identifier, page_break in (("Heading1", "0"), ("ThesisUnnumberedChapter", "1")):
+        for identifier in ("Heading1", "ThesisUnnumberedChapter"):
             style = styles.find(f"w:style[@w:styleId='{identifier}']", NS)
             self.assertEqual(style.find("w:rPr/w:b", NS).get(W + "val"), "0")
             self.assertEqual(style.find("w:rPr/w:sz", NS).get(W + "val"), "32")
-            self.assertEqual(style.find("w:pPr/w:pageBreakBefore", NS).get(W + "val"), page_break)
+            self.assertEqual(style.find("w:pPr/w:pageBreakBefore", NS).get(W + "val"), "1")
+        for identifier in ("Heading2", "Heading3"):
+            spacing = styles.find(f"w:style[@w:styleId='{identifier}']/w:pPr/w:spacing", NS)
+            for side in ("before", "after"):
+                self.assertEqual(spacing.get(W + side), "312")
 
     def test_graduate_body_uses_the_school_layout(self):
         continuation = '\n::: {custom-style="Graduate Table Caption"}\n续[@tbl-first]　正文表格\n:::\n'
@@ -554,6 +610,8 @@ LATEXTABLE & 2 \\
         notes = ET.fromstring(files["word/footnotes.xml"])
         note = next(p for p in notes.findall(".//w:p", NS) if "FOOTNOTEMARK" in self.text(p))
         self.assertIsNotNone(note.find(".//w:footnoteRef", NS))
+        self.assertIsNotNone(note.find("w:pPr/w:pStyle[@w:val='FootnoteText']", NS))
+        self.assertEqual(prop("FootnoteText", "w:rPr/w:sz"), "21")
         self.assertIn("1-1", self.text(document))
         self.assertIsNotNone(document.find(".//w:tblStyle[@w:val='GraduateTableStyle']", NS))
 

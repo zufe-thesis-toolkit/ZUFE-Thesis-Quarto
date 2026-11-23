@@ -14,15 +14,12 @@
 \vspace{30mm}
 
 % 中文题目（有副标题时，副标题在主标题下方另起一行）
-% 行距用 1.45：\zihao{-1} 为 24bp，1.2 倍（34.7pt）对中文长题目偏紧，
-% 主标题换行时两行会贴得很近。1.45 倍约 42pt，与正文观感一致。
+% 在字号作用域内结束段落，让自动换行和手动换行都使用扉页标题的行距。
 \begin{center}
-  \begin{spacing}{1.45}
-    {\xihei\zihao{-1}\thesisTitle}%
-    \ifhaveSubTitle
-      \par\vspace{4mm}{\xihei\zihao{3}——\thesisSubTitle}%
-    \fi
-  \end{spacing}
+  {\xihei\zihao{-1}\baselineskip=36bp\thesisTitle\par}%
+  \ifhaveSubTitle
+    \vspace{4mm}{\xihei\zihao{3}\baselineskip=24bp ——\thesisSubTitle\par}%
+  \fi
 \end{center}
 
 % 长标题换行时收紧题目和日期之间的留白，保留至少 10mm。

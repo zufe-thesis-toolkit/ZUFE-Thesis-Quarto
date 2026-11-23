@@ -14,15 +14,12 @@
 \vspace{39mm}
 
 % 英文题目（有副标题时，副标题在主标题下方另起一行）
-% 主标题行距用 1.45：\zihao{-1} 为 24bp 的粗体字母，1.2 倍行距（34.7pt）
-% 只比字面高约 2.7pt，两行会几乎贴在一起；1.45 倍约 42pt，行间空隙接近正文观感。
+% Keep wrapped title lines at the same 34 bp baseline as the editable Word title page.
 \begin{center}
-  \begin{spacing}{1.45}
-    {\bfseries\zihao{-1}\thesisTitleEN}%
-    \ifdefvoid{\thesisSubTitleEN}{}{%
-      \par\vspace{4mm}{\bfseries\zihao{3}——\thesisSubTitleEN}%
-    }
-  \end{spacing}
+  {\bfseries\zihao{-1}\baselineskip=34bp\thesisTitleEN\par}%
+  \ifdefvoid{\thesisSubTitleEN}{}{%
+    \vspace{4mm}{\bfseries\zihao{3}\baselineskip=24bp\zufeEnglishSubtitleDash\thesisSubTitleEN\par}%
+  }
 \end{center}
 
 % 长标题换行时收紧题目和日期之间的留白，保留至少 10mm。

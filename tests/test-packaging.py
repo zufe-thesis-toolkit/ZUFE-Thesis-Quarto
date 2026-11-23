@@ -202,6 +202,27 @@ class PackagingTests(unittest.TestCase):
                         if name.endswith((".xml", ".rels")):
                             ET.fromstring(archive.read(name))
 
+    def test_nested_word_entry_selects_bundled_styles(self):
+        project = self.workspace / "nested Word styles"
+        papers = project / "papers"
+        papers.mkdir(parents=True)
+        run(["quarto", "add", str(self.archive), "--no-prompt"], project)
+        (project / "_quarto.yml").write_text("project:\n  type: default\n", encoding="utf-8")
+        shutil.copy2(ROOT / "references.bib", project / "references.bib")
+        word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        for degree, footnote_size, name in (("master", "21", "Knuth, D. E."), ("bachelor", "18", "Knuth D E.")):
+            entry = papers / f"{degree}.qmd"
+            entry.write_text(f"---\ntitle: 格式检查\nbibliography: ../references.bib\nzufe-thesis:\n"
+                             f"  degree: {degree}\n  review-form: none\n---\n\n正文 [@knuth1984]。[^n]\n\n[^n]: 脚注。\n",
+                             encoding="utf-8")
+            run(["quarto", "render", f"papers/{entry.name}", "--to", "zufe-thesis-docx"], project)
+            with zipfile.ZipFile(entry.with_suffix(".docx")) as archive:
+                styles = ET.fromstring(archive.read("word/styles.xml"))
+                size = styles.find(f"{word}style[@{word}styleId='FootnoteText']/{word}rPr/{word}sz")
+                self.assertEqual(size.get(word + "val"), footnote_size)
+                content = ET.fromstring(archive.read("word/document.xml"))
+                self.assertIn(name, "".join(content.itertext()))
+
     def test_starter_ignores_generated_files_but_keeps_sources(self):
         project = self.projects["template"]
         generated = (

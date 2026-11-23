@@ -24,7 +24,7 @@ The second paragraph verifies the original template's abstract layout.
 
 # 引言 {#sec-introduction}
 
-本章验证引用 [@knuth1984; @zhang2024]、中文生僻字和脚注。[^note]
+本章验证引用 [@knuth1984; @zhang2024; @journal1990]、中文生僻字和脚注。[^note]
 图片见 @fig-first，表格见 @tbl-first，公式见 @eq-first。
 
 ```{=latex}
@@ -39,14 +39,14 @@ The second paragraph verifies the original template's abstract layout.
 
 [^note]: 这是用于验证脚注及链接的内容。
 
-![第一章示意图](figure.png){#fig-first width=35mm}
+![第一章示意图 FigureLegend](figure.png){#fig-first width=35mm}
 
 | 项目 | 数值 |
 |:-----|-----:|
 | 甲   | 10   |
 | 乙   | 20   |
 
-: 第一章数据表 {#tbl-first}
+: 第一章数据表 TableLegend {#tbl-first}
 
 $$
 E=mc^2
