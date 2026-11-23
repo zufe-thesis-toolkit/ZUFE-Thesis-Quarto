@@ -259,6 +259,10 @@ def build(destination: Path) -> None:
     logo = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisLogo")
     element(element(logo, "pPr"), "spacing", lineRule="atLeast")
     element(element(logo, "pPr"), "ind", right=540)
+    # The fixed cover label ends in a full-width closing parenthesis. Its right
+    # side bearing shifts the visible ink left of the centered text advance.
+    cover_type = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisCoverType")
+    element(element(cover_type, "pPr"), "ind", left=280)
     graduate_logo = next(node for node in styles if node.get(f"{{{W}}}styleId") == "GraduateLogo")
     element(element(graduate_logo, "pPr"), "spacing", lineRule="atLeast")
     figure = next(node for node in styles if node.get(f"{{{W}}}styleId") == "ThesisFigure")

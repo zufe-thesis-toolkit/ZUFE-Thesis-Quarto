@@ -428,6 +428,18 @@ class DocxTests(unittest.TestCase):
         self.assertEqual(len(document.findall(".//w:drawing", NS)), 4)
         self.assertIn((ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/bachelor/anonyLogo.png").read_bytes(), files.values())
 
+    def test_bachelor_cover_centers_the_printed_parenthesis(self):
+        heading = next(p for p in self.document.findall("w:body/w:p", NS)
+                       if p.find("w:pPr/w:pStyle[@w:val='ThesisCoverType']", NS) is not None)
+        self.assertEqual("".join(self.text(heading).split()), "本科生毕业论文（设计）")
+        styles = ET.fromstring(self.files["word/styles.xml"])
+        layout = styles.find("w:style[@w:styleId='ThesisCoverType']/w:pPr", NS)
+        self.assertEqual(layout.find("w:jc", NS).get(W + "val"), "center")
+        # Centering the character advances alone leaves the visible text 7 pt left.
+        indent = layout.find("w:ind", NS)
+        shift_twips = (int(indent.get(W + "left", 0)) - int(indent.get(W + "right", 0))) / 2
+        self.assertEqual(shift_twips, 7 * 20)
+
     def test_report_omits_statement_and_acknowledgements(self):
         document, _, _ = self.render("report", METADATA.replace("report-style: 0", "report-style: 1") + CONTENT)
         text = self.text(document)
@@ -438,6 +450,30 @@ class DocxTests(unittest.TestCase):
                        for p in document.findall("w:body/w:p", NS) if p.find("w:pPr/w:pStyle", NS) is not None}
         self.assertEqual("".join(cover_lines["ThesisPracticeType"].split()), "本科生专业实践报告")
         self.assertEqual(cover_lines["ThesisPracticeNumber"], "（专业实践1）")
+
+    def graduate_cover_rows(self, document):
+        tables = {caption.get(W + "val"): table for table in document.findall("w:body//w:tbl", NS)
+                  if (caption := table.find("w:tblPr/w:tblCaption", NS)) is not None}
+        title, fields = tables["Graduate cover title"], tables["Graduate cover fields"]
+        cell = next(cell for cell in document.iter(W + "tc") if title in cell)
+        blocks = list(cell)
+        between = blocks[blocks.index(title) + 1:blocks.index(fields)]
+        # Word merges adjacent tables, losing their independent column origins.
+        self.assertEqual([block.tag for block in between], [W + "p"])
+        spacing = between[0].find("w:pPr/w:spacing", NS)
+        self.assertEqual((spacing.get(W + "line"), spacing.get(W + "lineRule")), ("20", "exact"))
+        section = document.find(".//w:sectPr", NS)
+        sheet = int(section.find("w:pgSz", NS).get(W + "w"))
+        margin = int(section.find("w:pgMar", NS).get(W + "left"))
+        label_width, value_width = (int(col.get(W + "w")) for col in title.findall("w:tblGrid/w:gridCol", NS))
+        indent = int(title.find("w:tblPr/w:tblInd", NS).get(W + "w"))
+        # All wrapped lines share this 84 mm value cell. Its center is the paper center.
+        self.assertEqual(value_width, 4762)
+        self.assertEqual(2 * (margin + indent + label_width) + value_width, sheet)
+        self.assertEqual(fields.find("w:tblPr/w:jc", NS).get(W + "val"), "center")
+        self.assertEqual([col.get(W + "w") for col in fields.findall("w:tblGrid/w:gridCol", NS)],
+                         ["1474", "4762"])
+        return title.findall("w:tr", NS) + fields.findall("w:tr", NS)
 
     def test_graduate_front_and_back_matter(self):
         for degree, name in (("master", "硕士"), ("doctor", "博士")):
@@ -450,16 +486,14 @@ class DocxTests(unittest.TestCase):
                 self.assertIn("学位论文使用授权书", text)
                 self.assertIn("邮编：310018", text)
                 self.assertIn("Word Export Verification", text)
-                cover = next(t for t in document.findall("w:body//w:tbl", NS)
-                             if t.find("w:tblPr/w:tblCaption[@w:val='Graduate cover fields']", NS) is not None)
-                rows = [[self.text(cell) for cell in row.findall("w:tc", NS)] for row in cover.findall("w:tr", NS)]
+                rows = self.graduate_cover_rows(document)
                 # Room for three title lines and a subtitle before Word moves the completion date to page two.
-                heights = cover.findall("w:tr/w:trPr/w:trHeight", NS)
-                self.assertEqual(len(heights), len(rows))
+                heights = [row.find("w:trPr/w:trHeight", NS) for row in rows]
                 self.assertTrue(all(height.get(W + "hRule") == "atLeast" for height in heights))
                 self.assertLessEqual(sum(int(height.get(W + "val")) for height in heights), 280 * 20)
-                self.assertNotIn("StudentIdentityX", self.text(cover))
-                self.assertEqual([name for name, _ in rows], ["论文题目", "作者姓名", "专　　业", "所在学院", "指导教师", "完成日期"])
+                self.assertFalse(any("StudentIdentityX" in self.text(row) for row in rows))
+                self.assertEqual([self.text(row.find("w:tc", NS)) for row in rows],
+                                 ["论文题目", "作者姓名", "专　　业", "所在学院", "指导教师", "完成日期"])
                 self.assertIn("11482", text)
                 self.assertNotIn("答辩组成员", text)
                 body = document.find("w:body", NS)
@@ -485,9 +519,8 @@ class DocxTests(unittest.TestCase):
                     for cell in cells:
                         self.assertTrue(any(child.tag in {W + "p", W + "tbl"} for child in cell),
                                         f"{part_name} cell has no block content: {ET.tostring(cell, encoding='unicode')[:1400]}")
-                cover = next(t for t in document.findall("w:body//w:tbl", NS)
-                             if t.find("w:tblPr/w:tblCaption[@w:val='Graduate cover fields']", NS) is not None)
-                labels = [self.text(row.find("w:tc", NS)).replace("　", "") for row in cover.findall("w:tr", NS)]
+                rows = self.graduate_cover_rows(document)
+                labels = [self.text(row.find("w:tc", NS)).replace("　", "") for row in rows]
                 self.assertEqual(labels, ["论文题目", "作者姓名", "专业", "所在学院", "指导教师", "完成日期"])
 
     def test_blind_doctoral_cover_and_declarations(self):

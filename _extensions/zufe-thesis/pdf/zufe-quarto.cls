@@ -232,15 +232,20 @@
   \ooalign{\copy0\cr\rule[\dimexpr#1-#2\relax]{\wd0}{#2}}}}
 
 % 学位论文封面字段：黑体标签 + 楷体下划线取值（硕士/博士封面共用）
+\newlength{\zufe@coverlabelwidth}
+\setlength{\zufe@coverlabelwidth}{26mm}
 \newcommand{\zufeCoverField}[2]{%
-  \makebox[26mm][l]{\heiti\bfseries\zihao{3}#1}%
+  \makebox[\zufe@coverlabelwidth][l]{\heiti\bfseries\zihao{3}#1}%
   \underline{\parbox[b]{84mm}{\centering\kaishu\zihao{3}#2}}%
 }
 
 % 论文题目一栏：封面题目统一走多行版本，
 % 使题目自动换行与用 \\ 手动断行走同一个行距，便于按版面手动选择断点。
 \newcommand{\zufeCoverTitleField}[2]{%
+  % 整张表含左标签。仅题目行左移半个标签宽，使各行主副题居于纸面中线。
+  \hspace*{-.5\zufe@coverlabelwidth}%
   \zufeCoverMultiField{#1}{#2}%
+  \hspace*{.5\zufe@coverlabelwidth}%
 }
 
 % 封面题目的行距：原为 3 号字行距 25.05pt，这里压到近一半的 14pt。
@@ -271,7 +276,7 @@
   \setbox\zufe@coverlabelbox=\hbox{\heiti\bfseries\zihao{3}#1}%
   % 抬高量按两盒子的垂直中心差计算，再减去 \zufe@coverlabelshift；
   % [0pt][0pt] 让标签不参与行高，字段行高始终由取值块决定
-  \makebox[26mm][l]{\raisebox{\dimexpr 0.5\dimexpr\ht\zufe@coverfieldbox
+  \makebox[\zufe@coverlabelwidth][l]{\raisebox{\dimexpr 0.5\dimexpr\ht\zufe@coverfieldbox
     -\dp\zufe@coverfieldbox-\ht\zufe@coverlabelbox+\dp\zufe@coverlabelbox\relax
     -\zufe@coverlabelshift\relax}[0pt][0pt]%
     {\box\zufe@coverlabelbox}}%

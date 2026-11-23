@@ -436,6 +436,51 @@ def glyph_origin(text: pdfium.PdfTextPage, anchor: str) -> tuple[float, float]:
         return char_origin(text, match[0])
 
 
+def check_cover_centers(pdf: Path, case: RenderCase, metadata: dict) -> None:
+    """Measure each printed cover heading and title line against the middle of the sheet."""
+    if case.degree == "bachelor":
+        headings = (["本科生毕业论文（设计）"] if not case.report_style else
+                    ["本科生专业实践报告", f"（专业实践{case.report_style}）"])
+        first, identity, identity_x = "本", "学生姓名", 147.402
+    else:
+        first = "XX UNIVERSITY" if case.anonymous else "ZHEJIANG UNIVERSITY OF FINANCE AND ECONOMICS"
+        headings = [normalize(first), "硕士学位论文" if case.degree == "master" else "博士学位论文",
+                    "MASTERTHESIS" if case.degree == "master" else "DOCTORALTHESIS"]
+        identity, identity_x = "作者姓名", 141.732
+    with (pdfium.PdfDocument(pdf) as document, closing(document[0]) as page,
+          closing(page.get_textpage()) as text):
+        _, first_y = glyph_origin(text, first)
+        x, identity_y = glyph_origin(text, identity)
+        require(abs(x - identity_x) < .2, f"{case.name}: {identity} moved from its original column")
+        label = range(0)
+        if case.degree != "bachelor":
+            # The separately aligned left-hand label can share a baseline with the title.
+            with closing(text.search("论文题目", match_case=True)) as search:
+                match = search.get_next()
+                require(match is not None, f"{case.name}: graduate cover title label is missing")
+                start, length = match
+            label = range(start, start + length)
+        lines = {}
+        for index in range(text.count_chars()):
+            char = chr(pdfium.raw.FPDFText_GetUnicode(text, index))
+            if char.isspace() or index in label:
+                continue
+            _, y = char_origin(text, index)
+            if first_y - .1 <= y < identity_y - .5:
+                left, _, right, _ = text.get_charbox(index)
+                lines.setdefault(round(y, 1), []).append((left, right, char))
+        ordered = [sorted(glyphs) for _, glyphs in sorted(lines.items())]
+        printed = ["".join(char for _, _, char in glyphs) for glyphs in ordered]
+        require(printed[:len(headings)] == headings, f"{case.name}: missing degree heading in {printed}")
+        contents = "".join(printed[len(headings):])
+        for expected in (metadata["title"], metadata["zufe-thesis"].get("subtitle", "")):
+            require(normalize(expected) in contents, f"{case.name}: incomplete cover title: {expected}")
+        for title, glyphs in zip(printed, ordered):
+            # Tight glyph bounds exclude the wide right side bearing of a closing CJK parenthesis.
+            offset = (glyphs[0][0] + max(right for _, right, _ in glyphs) - page.get_width()) / 2
+            require(abs(offset) <= 2, f"{case.name}: cover line {title!r} is off-center by {offset:.2f} bp")
+
+
 def check_section_geometry(pdf: Path) -> None:
     """Match the section number, its two gaps and neighboring baselines to upstream v2.0.2."""
     with pdfium.PdfDocument(pdf) as document:
@@ -749,6 +794,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
                             "TimesNewRomanPS-BoldMT", page_number=en_page + 1, size_bp=16),
         ])
     expected_roles.append(FontExpectation("section-heading", "二级标题基准", "SimHei", "编号前的正文行", size_bp=14, stroke=True))
+    check_cover_centers(pdf, case, metadata)
     check_section_geometry(pdf)
     font_roles = inspect_font_roles(pdf, expected_roles)
     acknowledgement_expected = not case.anonymous and (case.degree != "bachelor" or case.report_style == 0)

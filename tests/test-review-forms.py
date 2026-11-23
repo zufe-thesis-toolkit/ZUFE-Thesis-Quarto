@@ -190,7 +190,7 @@ class ReviewFormTests(unittest.TestCase):
             for upper, lower in zip(*origins):
                 self.assertAlmostEqual(upper, lower, delta=0.3)
 
-    def assert_bachelor_cover_matches_upstream(self, kind: str, cover: ET.Element):
+    def assert_bachelor_cover_headings_centered(self, kind: str, cover: ET.Element):
         headings = (["本科生毕业论文(设计)"] if kind == "bachelor" else
                     ["本科生专业实践报告", f"(专业实践{kind[-1]})"])
         for heading in headings:
@@ -206,10 +206,8 @@ class ReviewFormTests(unittest.TestCase):
             width, _ = map(int, dimensions.split())
             ink = [x for x in range(width) if min(pixels[x::width]) < 128]
             self.assertTrue(ink, (kind, heading))
-            # Direct measurements from the locked upstream PDF at 144 dpi.
             offset = (ink[0] - (width - 1 - ink[-1])) / 4
-            expected = -10.25 if kind == "bachelor" else (-.25 if heading == headings[0] else -10.75)
-            self.assertAlmostEqual(offset, expected, delta=.75, msg=(kind, heading))
+            self.assertAlmostEqual(offset, 0, delta=1, msg=(kind, heading))
 
     def test_default_append_uses_each_official_sheet(self):
         for kind in CELLS:
@@ -221,7 +219,7 @@ class ReviewFormTests(unittest.TestCase):
                 count = 3 if kind in {"master", "doctor"} else 1
                 self.assert_sheet(kind, rendered[-count:])
                 if kind == "bachelor" or kind.startswith("practice-"):
-                    self.assert_bachelor_cover_matches_upstream(kind, rendered[0])
+                    self.assert_bachelor_cover_headings_centered(kind, rendered[0])
                 body = [page_text(page) for page in rendered[:-count]]
                 self.assertTrue(any("中文副标题样本" in page for page in body))
                 self.assertTrue(any("MainBodyAudit" in page for page in body))

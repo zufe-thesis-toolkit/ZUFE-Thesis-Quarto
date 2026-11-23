@@ -29,13 +29,25 @@ end
 
 local function cover_table(result, meta, zufe, line)
   local function raw(xml) result:insert(pandoc.RawBlock("openxml", xml)) end
-  raw('<w:tbl><w:tblPr><w:tblW w:w="6236" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblCaption w:val="Graduate cover fields"/></w:tblPr><w:tblGrid><w:gridCol w:w="1474"/><w:gridCol w:w="4762"/></w:tblGrid>')
+  local function begin_table(caption, position)
+    raw('<w:tbl><w:tblPr><w:tblW w:w="6236" w:type="dxa"/>' .. position .. '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblCaption w:val="' .. caption .. '"/></w:tblPr><w:tblGrid><w:gridCol w:w="1474"/><w:gridCol w:w="4762"/></w:tblGrid>')
+  end
+  -- Keep the title's 84 mm value column on the paper centerline. Its label
+  -- occupies the preceding 26 mm. The other fields retain the centered pair.
+  begin_table("Graduate cover title", '<w:tblInd w:w="681" w:type="dxa"/>')
   local fields = {{"论文题目", meta.title}, {"作者姓名", zufe.author}, {"专　　业", zufe.major},
                   {"所在学院", zufe.department}, {"指导教师", zufe.supervisor}, {"完成日期", zufe.date}}
   for i, field in ipairs(fields) do
+    if i == 2 then
+      raw('</w:tbl>')
+      -- Word joins consecutive tables and recomputes their column widths.
+      result:insert(spacer(1))
+      begin_table("Graduate cover fields", '<w:jc w:val="center"/>')
+    end
     -- The title/subtitle block is followed by the same separation as TeX's
     -- tabular row. Bottom cell margins leave that space below the underline.
-    local margin = i == 1 and '<w:tcMar><w:bottom w:w="260" w:type="dxa"/></w:tcMar>' or ""
+    -- The 1 pt separator below this table completes the 13 pt gap.
+    local margin = i == 1 and '<w:tcMar><w:bottom w:w="240" w:type="dxa"/></w:tcMar>' or ""
     -- The final baseline fits on the cover. Word also reserves the trailing
     -- table paragraph, so the date row ends immediately below its text.
     local last = i == #fields
