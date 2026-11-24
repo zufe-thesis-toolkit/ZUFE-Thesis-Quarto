@@ -20,7 +20,7 @@ python3 tests/test-docx.py          # 单独检查 Word 导出
 
 ### 2.2 排版与样式
 
-五类论文的版式以 [sqsssq/ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89) 为基准。调整标题、图表题、页序或前后间距时，用相同内容渲染上游 LaTeX 和 Quarto，并核对 Word 打印页。本科与实践的类别标题、硕博封面论文题目和副题以纸张中线为准，验收时测量成品文字的左右边缘。扩展另行提供的五类评阅表按各自原稿验收。
+五类论文的版式以 [sqsssq/ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89) 为基准。调整标题、图表题、页序或前后间距时，用相同内容渲染上游 LaTeX 和 Quarto，并核对 Word 打印页。各类封面的类别标题按纸面居中。硕博封面六行字段的标签左边线和下划线两端须对齐，论文题目和副题的每一行均按填写栏中线居中。扩展另行提供的五类评阅表按各自原稿验收。
 
 修改 Word 样式后运行 `python3 scripts/build-docx-reference.py`，并提交生成的 `_extensions/zufe-thesis/docx/reference.docx`。
 

@@ -558,28 +558,27 @@ BODYSECOND 参见""")
         self.assertEqual(cover_lines["ThesisPracticeNumber"], "（专业实践1）")
 
     def graduate_cover_rows(self, document):
-        tables = {caption.get(W + "val"): table for table in document.findall("w:body//w:tbl", NS)
-                  if (caption := table.find("w:tblPr/w:tblCaption", NS)) is not None}
-        title, fields = tables["Graduate cover title"], tables["Graduate cover fields"]
-        cell = next(cell for cell in document.iter(W + "tc") if title in cell)
-        blocks = list(cell)
-        between = blocks[blocks.index(title) + 1:blocks.index(fields)]
-        # Word merges adjacent tables, losing their independent column origins.
-        self.assertEqual([block.tag for block in between], [W + "p"])
-        spacing = between[0].find("w:pPr/w:spacing", NS)
-        self.assertEqual((spacing.get(W + "line"), spacing.get(W + "lineRule")), ("20", "exact"))
-        section = document.find(".//w:sectPr", NS)
-        sheet = int(section.find("w:pgSz", NS).get(W + "w"))
-        margin = int(section.find("w:pgMar", NS).get(W + "left"))
-        label_width, value_width = (int(col.get(W + "w")) for col in title.findall("w:tblGrid/w:gridCol", NS))
-        indent = int(title.find("w:tblPr/w:tblInd", NS).get(W + "w"))
-        # All wrapped lines share this 84 mm value cell. Its center is the paper center.
-        self.assertEqual(value_width, 4762)
-        self.assertEqual(2 * (margin + indent + label_width) + value_width, sheet)
+        fields = next(
+            table for table in document.iter(W + "tbl")
+            if table.find("w:tblPr/w:tblCaption[@w:val='Graduate cover fields']", NS) is not None)
         self.assertEqual(fields.find("w:tblPr/w:jc", NS).get(W + "val"), "center")
-        self.assertEqual([col.get(W + "w") for col in fields.findall("w:tblGrid/w:gridCol", NS)],
-                         ["1474", "4762"])
-        return title.findall("w:tr", NS) + fields.findall("w:tr", NS)
+        columns = [int(col.get(W + "w")) for col in fields.findall("w:tblGrid/w:gridCol", NS)]
+        self.assertEqual(columns, [1474, 4762])
+        rows = fields.findall("w:tr", NS)
+        for row in rows:
+            self.assertEqual([int(cell.get(W + "w")) for cell in row.findall("w:tc/w:tcPr/w:tcW", NS)], columns)
+        title_cell = rows[0].findall("w:tc", NS)[1]
+        paragraphs = title_cell.findall("w:p", NS)
+        style_ids = [p.find("w:pPr/w:pStyle", NS).get(W + "val") for p in paragraphs]
+        self.assertIn(style_ids, (["GraduateFieldValue"], ["GraduateCoverTitle", "GraduateCoverSubtitle"]))
+        styles = ET.fromstring(self.files["word/styles.xml"])
+        for identifier in style_ids:
+            style = styles.find(f"w:style[@w:styleId='{identifier}']/w:pPr", NS)
+            indent = style.find("w:ind", NS)
+            self.assertTrue(all(int(indent.get(W + side, 0)) == 0 for side in ("firstLine", "left", "right")))
+            self.assertEqual(style.find("w:jc", NS).get(W + "val"), "center")
+        self.assertIsNotNone(style.find("w:pBdr/w:bottom", NS))
+        return rows
 
     def test_graduate_front_and_back_matter(self):
         for degree, name in (("master", "硕士"), ("doctor", "博士")):
