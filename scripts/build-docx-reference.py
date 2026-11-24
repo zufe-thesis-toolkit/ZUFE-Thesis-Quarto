@@ -409,6 +409,11 @@ def build(destination: Path) -> None:
     settings = ET.fromstring(files["word/settings.xml"])
     element(settings, "characterSpacingControl", val="compressPunctuation")
     element(settings, "updateFields", val="true")
+    captions = element(settings, "captions")
+    for label, position in (("图", "below"), ("表", "above"), ("式", "below")):
+        ET.SubElement(captions, f"{{{W}}}caption", {
+            f"{{{W}}}name": label, f"{{{W}}}pos": position, f"{{{W}}}numFmt": "decimal",
+        })
     files["word/settings.xml"] = ET.tostring(settings, encoding="utf-8", xml_declaration=True)
     # 不记录构建时间和作者身份，使提交的二进制资源可重复生成。
     files["docProps/core.xml"] = b'<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"/>'

@@ -307,10 +307,18 @@ class DocxTests(unittest.TestCase):
         self.assertEqual(len(self.data_tables(self.document)), 2)
         self.assertGreaterEqual(len(self.document.findall(".//m:oMath", NS)), 4)
         notes = ET.fromstring(self.files["word/footnotes.xml"])
-        note = next(p for p in notes.findall(".//w:p", NS) if "FOOTNOTEMARK" in self.text(p))
-        self.assertIsNotNone(note.find(".//w:footnoteRef", NS))
+        anchors = self.document.findall(".//w:r[w:footnoteReference]", NS)
+        self.assertEqual(len(anchors), 1)
+        anchor = anchors[0].find("w:footnoteReference", NS)
+        self.assertIn(anchor.get(W + "customMarkFollows"), (None, "0", "false", "off"))
+        annotation = notes.find(f"w:footnote[@w:id='{anchor.get(W + 'id')}']", NS)
+        note = next(p for p in annotation.findall("w:p", NS) if "FOOTNOTEMARK" in self.text(p))
         self.assertIsNotNone(note.find("w:pPr/w:pStyle[@w:val='FootnoteText']", NS))
         styles = ET.fromstring(self.files["word/styles.xml"])
+        for marker in (anchors[0], note.find("w:r[w:footnoteRef]", NS)):
+            style_id = marker.find("w:rPr/w:rStyle", NS).get(W + "val")
+            position = styles.find(f"w:style[@w:styleId='{style_id}']/w:rPr/w:vertAlign", NS)
+            self.assertEqual(position.get(W + "val"), "superscript")
         size = styles.find("w:style[@w:styleId='FootnoteText']/w:rPr/w:sz", NS)
         self.assertEqual(size.get(W + "val"), "18")
         self.assertEqual(len(self.document.findall(".//w:drawing", NS)), 4)
@@ -335,6 +343,21 @@ class DocxTests(unittest.TestCase):
         size = styles.find("w:style[@w:styleId='FootnoteText']/w:rPr/w:sz", NS)
         self.assertEqual(size.get(W + "val"), "23")
 
+    def test_cross_reference_spaces_follow_the_surrounding_prose(self):
+        source = CONTENT.replace("BODYSECOND 参见", """
+见 @fig-first 所示。**根据** @tbl-first 所列数据，代入
+@eq-first 可知。
+
+See @fig-first for the diagram. A normal [link](https://example.org) stays spaced.
+
+BODYSECOND 参见""")
+        document, _, _ = self.render("cross-reference-spacing", METADATA + source)
+        paragraphs = [self.text(p) for p in document.findall(".//w:p", NS)]
+        chinese = next(p for p in paragraphs if p.startswith("见"))
+        english = next(p for p in paragraphs if p.startswith("See "))
+        self.assertEqual(chinese, "见图1.1所示。根据表1.1所列数据，代入式1.1可知。")
+        self.assertEqual(english, "See 图1.1 for the diagram. A normal link stays spaced.")
+
     def test_appendix_caption_equation_and_link_numbers(self):
         text = self.text(self.document).replace("\xa0", " ")
         for expected in ("附录A", "附录B", "A.1", "图 A1", "表 A1", "图 B1"):
@@ -347,10 +370,81 @@ class DocxTests(unittest.TestCase):
             self.assertEqual(len(cells), 3)
             self.assertIsNotNone(cells[1].find(".//m:oMathPara", NS))
             self.assertIsNone(cells[2].find(".//m:oMath", NS))
-        for link in self.document.findall(".//w:hyperlink", NS):
-            anchor = link.get(W + "anchor", "")
-            if anchor in {"fig-app-a", "tbl-app-a", "eq-app-a"}:
-                self.assertIn("A1", self.text(link))
+        # The displayed reference reads just the number bookmarked in its caption.
+        marked = {}
+        for paragraph in self.document.iter(W + "p"):
+            for bookmark in paragraph.findall("w:bookmarkStart", NS):
+                name = bookmark.get(W + "name")
+                if not name.startswith("_Zufe"):
+                    continue
+                fields = paragraph.findall("w:fldSimple", NS)
+                marked[name] = tuple(self.text(f) for f in fields)
+        self.assertEqual(len(marked), 8)
+        refs = [f for f in self.document.iter(W + "fldSimple")
+                if f.get(W + "instr").strip().startswith("REF ")]
+        self.assertEqual(len(refs), 9)
+        for ref in refs:
+            instruction, name, switch = ref.get(W + "instr").split()
+            self.assertEqual(switch, r"\h")
+            chapter, counter = marked[name]
+            self.assertEqual(self.text(ref), chapter + ("." if chapter.isdigit() else "") + counter)
+
+    def test_word_uses_native_caption_sequences_and_forward_references(self):
+        body = CONTENT.replace("BODYFIRST", "前引 @fig-second、@tbl-first、@eq-first、@fig-next。\n\nBODYFIRST")
+        body = body.replace("| 项目 |", "![第二幅图](figure.png){#fig-second width=25mm}\n\n| 项目 |")
+        body = body.replace("BODYSECOND", "![下一章图片](figure.png){#fig-next width=25mm}\n\nBODYSECOND")
+        doc, files, _ = self.render("forward-captions", METADATA + body)
+        fields = list(doc.iter(W + "fldSimple"))
+        sequences = [(f.get(W + "instr").split(), self.text(f)) for f in fields
+                     if f.get(W + "instr").strip().startswith("SEQ ")]
+        self.assertEqual([value for words, value in sequences if words == ["SEQ", "图", r"\s", "1"]],
+                         ["1", "2", "1", "1", "1"])
+        for label in ("图", "表", "式"):
+            resets = [value for words, value in sequences if words == ["SEQ", label, r"\r", "0", r"\h"]]
+            self.assertEqual(resets, ["", ""])
+        chapter_marks = [self.text(run) for run in doc.iter(W + "r")
+                         if run.find("w:rPr/w:rStyle[@w:val='ThesisChapterNumber']", NS) is not None]
+        self.assertEqual(chapter_marks, ["1", "2", "A", "B"])
+        forward = next(p for p in doc.iter(W + "p") if self.text(p).startswith("前引"))
+        self.assertEqual([self.text(f) for f in forward.findall("w:fldSimple", NS)], ["1.2", "1.1", "1.1", "2.1"])
+        labels = ET.fromstring(files["word/settings.xml"]).findall("w:captions/w:caption", NS)
+        self.assertEqual({label.get(W + "name"): label.get(W + "pos") for label in labels},
+                         {"图": "below", "表": "above", "式": "below"})
+
+    def test_word_panel_letters_remain_linked_to_the_parent_caption(self):
+        source = """
+# 测试
+
+见 @fig-pair、@fig-left、@fig-right。
+
+::: {#fig-pair layout-ncol=2}
+
+![左图](figure.png){#fig-left}
+
+![右图](figure.png){#fig-right}
+
+成组图片
+:::
+"""
+        document, _, _ = self.render("panel-captions", METADATA + source)
+        fields = list(document.iter(W + "fldSimple"))
+        panels = [field for field in fields if "SEQ ZufePart" in field.get(W + "instr")]
+        self.assertEqual([self.text(field) for field in panels], ["a", "b"])
+        self.assertEqual(panels[0].get(W + "instr"), panels[1].get(W + "instr"))
+        self.assertEqual(sum("SEQ 图" in field.get(W + "instr") for field in fields), 1)
+        forward = next(p for p in document.iter(W + "p") if self.text(p).startswith("见"))
+        self.assertEqual([self.text(f) for f in forward.findall("w:fldSimple", NS)],
+                         ["1.1", "1.1", "a", "1.1", "b"])
+
+    def test_word_preserves_document_wide_and_literal_quarto_labels(self):
+        metadata = METADATA.replace("bibliography:", "crossref:\n  chapters: false\n  eq-labels: alpha a\nbibliography:")
+        document, _, _ = self.render("custom-caption-labels", metadata + CONTENT)
+        codes = [f.get(W + "instr").strip() for f in document.iter(W + "fldSimple")]
+        self.assertEqual(codes.count("SEQ 图"), 3)
+        self.assertFalse(any(code.startswith("SEQ 图 ") for code in codes))
+        equations = [table for table in document.iter(W + "tbl")
+                     if table.find("w:tblPr/w:tblCaption[@w:val='Thesis equation']", NS) is not None]
+        self.assertEqual([self.text(table) for table in equations], ["(a)", "(b)", "(c)"])
 
     def test_word_layout_styles_and_fields(self):
         sizes = self.document.findall(".//w:sectPr/w:pgSz", NS)
