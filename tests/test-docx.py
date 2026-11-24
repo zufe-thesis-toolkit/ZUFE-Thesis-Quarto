@@ -232,13 +232,25 @@ class DocxTests(unittest.TestCase):
         with_subtitle, _, _ = self.render("abstract-subtitles", metadata + CONTENT)
         for document, titles in (
             (self.document, ("Word导出验证", "Word Export Verification")),
-            (with_subtitle, ("—–中文副标题", "—–English Subtitle")),
+            (with_subtitle, ("—中文副标题", "—English Subtitle")),
         ):
             paragraphs = document.findall("w:body/w:p", NS)
             for marker, title in zip(("ABSTRACTCN", "ABSTRACTEN"), titles):
                 i = next(i for i, p in enumerate(paragraphs) if marker in self.text(p))
                 preceding = [self.text(p) for p in paragraphs[:i] if self.text(p)]
                 self.assertEqual(preceding[-1], title)
+        graduate, _, _ = self.render("graduate-subtitles", metadata.replace("degree: bachelor", "degree: master") + CONTENT)
+        for document, count in ((with_subtitle, 3), (graduate, 5)):
+            subtitles = [p for p in document.iter(W + "p")
+                         if self.text(p).endswith(("中文副标题", "English Subtitle"))]
+            self.assertEqual(len(subtitles), count)
+            for paragraph in subtitles:
+                dash = paragraph.find("w:r", NS)
+                self.assertEqual(self.text(dash), "—")
+                self.assertEqual(self.text(paragraph), "—中文副标题" if "中文" in self.text(paragraph) else "—English Subtitle")
+                fonts = dash.find("w:rPr/w:rFonts", NS)
+                self.assertEqual({fonts.get(W + name) for name in ("ascii", "hAnsi", "eastAsia")}, {"Times New Roman"})
+                self.assertEqual(dash.find("w:rPr/w:w", NS).get(W + "val"), "150")
 
     def test_contents_heading_is_centered_and_independent_of_toc_fields(self):
         heading = next(p for p in self.document.findall("w:body/w:p", NS)

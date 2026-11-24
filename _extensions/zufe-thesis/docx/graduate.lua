@@ -59,9 +59,7 @@ local function cover_table(result, meta, zufe, line)
     local value = zufe.anonymous and i > 1 and i < #fields and "匿名" or field[2]
     result:insert(line(value, i == 1 and zufe.subtitle and "Graduate Cover Title" or "Graduate Field Value"))
     if i == 1 and zufe.subtitle then
-      local subtitle = pandoc.Inlines({pandoc.Str("—–")})
-      subtitle:extend(zufe.subtitle)
-      result:insert(line(subtitle, "Graduate Cover Subtitle"))
+      result:insert(line(zufe.subtitle, "Graduate Cover Subtitle"))
     end
     raw('</w:tc></w:tr>')
   end
@@ -111,9 +109,7 @@ function graduate.front(meta, zufe, name, line, section_break, page_break, direc
     result:insert(line(chinese and meta.title or zufe["title-en"], chinese and "Graduate Title Text CN" or "Graduate Title Text EN"))
     local subtitle = zufe[chinese and "subtitle" or "subtitle-en"]
     if subtitle then
-      local text = pandoc.Inlines({pandoc.Str("—–")})
-      text:extend(subtitle)
-      result:insert(line(text, chinese and "Graduate Subtitle CN" or "Graduate Subtitle EN"))
+      result:insert(line(subtitle, chinese and "Graduate Subtitle CN" or "Graduate Subtitle EN"))
     end
     result:insert(line(chinese and zufe.date or zufe["date-en"], chinese and "Graduate Date CN" or "Graduate Date EN"))
   end
