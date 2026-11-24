@@ -1,7 +1,44 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Finish native Word layout, object numbering, and the editable contents field.
 local stringify = pandoc.utils.stringify
+local captions = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "captions.lua"}))
 local code = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "code.lua"}))
+
+local function inline_edge(item, last)
+  while item and (item.t == "Emph" or item.t == "Strong" or item.t == "Span") do
+    item = item.content[last and #item.content or 1]
+  end
+  return item
+end
+
+local function is_object_reference(item)
+  if not item or item.t ~= "Link" or not item.classes:includes("quarto-xref") then return false end
+  local prefix = item.target:match("^#(%a+)%-")
+  return prefix == "fig" or prefix == "tbl" or prefix == "eq"
+end
+
+local function has_chinese_edge(item, last)
+  if not item or item.t ~= "Str" or item.text == "" then return false end
+  local c = utf8.codepoint(item.text, last and utf8.offset(item.text, -1) or 1)
+  return (c >= 0x3400 and c <= 0x9fff) or (c >= 0xf900 and c <= 0xfaff)
+    or (c >= 0x20000 and c <= 0x323af) or (c >= 0x3000 and c <= 0x303f)
+    or (c >= 0xff01 and c <= 0xff60) or (c >= 0x2018 and c <= 0x201d)
+end
+
+-- Markdown may need a space to delimit @fig-id from the next Chinese word.
+-- Keep that delimiter out of Word prose while preserving English word spaces.
+local function trim_reference_spaces(inlines)
+  for i = #inlines - 1, 2, -1 do
+    if inlines[i].t == "Space" or inlines[i].t == "SoftBreak" then
+      local left, right = inline_edge(inlines[i - 1], true), inline_edge(inlines[i + 1], false)
+      if (is_object_reference(left) and has_chinese_edge(right, false))
+        or (is_object_reference(right) and has_chinese_edge(left, true)) then
+        inlines:remove(i)
+      end
+    end
+  end
+  return inlines
+end
 
 -- Pandoc normally applies one Block Text style at every quote depth. Keep
 -- paragraphs and rich inlines editable, with the margins of LaTeX's quote list.
@@ -138,8 +175,10 @@ local function populate_toc(doc)
 end
 
 function Pandoc(doc)
+  doc = doc:walk({Inlines = trim_reference_spaces})
   local text_width = 9072
   local equation_style = "Thesis Equation"
+  local caption_targets, subcaption_parents = {count = 0, chapter_scoped = {}}, {}
   local targets = {}
   local labels = doc.meta["zufe-latex-labels"] or {}
   -- Collect identifiers after Quarto has lowered floats to ordinary Pandoc
@@ -153,6 +192,7 @@ function Pandoc(doc)
     end
     local chapter = current_chapter
     local rewritten = pandoc.Pandoc({block}):walk({Div = function(div)
+      captions.collect_subcaptions(div, subcaption_parents)
       if div.attributes["zufe-listing"] then
         listing_counts[chapter] = (listing_counts[chapter] or 0) + 1
         local number = chapter .. "." .. listing_counts[chapter]
@@ -198,7 +238,7 @@ function Pandoc(doc)
           header.content:remove(1)
         end
       else replace_number(header.content, letter, true) end
-      header.attributes["zufe-appendix"] = nil
+      if header.level ~= 1 then header.attributes["zufe-appendix"] = nil end
       return header
     end,
     Link = function(link)
@@ -227,6 +267,7 @@ function Pandoc(doc)
             block.content = block.content:filter(function(item)
               return not (item.t == "RawInline" and item.format == "openxml" and item.text:match("<w:pPr>"))
             end)
+            captions.decorate_paragraph(caption_targets, div.identifier, block.content, subcaption_parents[div.identifier])
             local style = div.identifier:match("^tbl%-") and "Table Caption" or "Image Caption"
             div.content[index] = pandoc.Div({block}, pandoc.Attr("", {}, {["custom-style"] = style}))
           end
@@ -316,8 +357,12 @@ function Pandoc(doc)
         .. '<w:tblGrid><w:gridCol w:w="720"/><w:gridCol w:w="' .. (text_width - 1440) .. '"/><w:gridCol w:w="720"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'
         .. '<w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
         .. '<w:tc><w:tcPr><w:tcW w:w="' .. (text_width - 1440) .. '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
+      -- Quarto also accepts user-defined lists of literal labels, which a
+      -- Word sequence cannot reproduce. Preserve their chosen labels.
+      local field = captions.number(caption_targets, span.identifier, number)
+        or ('<w:r><w:t>' .. number:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;") .. '</w:t></w:r>')
       local closing = '</w:tc><w:tc><w:tcPr><w:tcW w:w="720" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
-        .. '<w:p><w:pPr><w:pStyle w:val="ThesisEquationNumber"/></w:pPr><w:r><w:t>(' .. number .. ')</w:t></w:r></w:p>'
+        .. '<w:p><w:pPr><w:pStyle w:val="ThesisEquationNumber"/></w:pPr><w:r><w:t>(</w:t></w:r>' .. field .. '<w:r><w:t>)</w:t></w:r></w:p>'
         .. '</w:tc></w:tr></w:tbl>'
       return pandoc.Div({pandoc.RawBlock("openxml", opening),
         pandoc.Div({pandoc.Para({pandoc.Math("DisplayMath", expression)})}, pandoc.Attr("", {}, {["custom-style"] = equation_style})),
@@ -331,8 +376,12 @@ function Pandoc(doc)
       end
     end,
   })
+  -- Resolve forward and backward references after every caption has its bookmark.
+  doc = doc:walk({Link = function(link) return captions.reference(caption_targets, link) end})
   doc = populate_toc(doc:walk({Header = format_section_number}))
   doc = doc:walk({Header = function(header)
+    captions.mark_chapter(header, caption_targets)
+    header.attributes["zufe-appendix"] = nil
     local unnumbered = header.level == 1 and header.classes:includes("unnumbered")
     local style
     if header.classes:includes("unlisted") then
@@ -343,6 +392,7 @@ function Pandoc(doc)
     if style then
       return pandoc.Div({pandoc.Para(header.content)}, pandoc.Attr(header.identifier, {}, {["custom-style"] = style}))
     end
+    return header
   end, CodeBlock = code.render})
   doc = doc:walk({traverse = "topdown", BlockQuote = function(quote)
     return style_quote(quote, 1), false

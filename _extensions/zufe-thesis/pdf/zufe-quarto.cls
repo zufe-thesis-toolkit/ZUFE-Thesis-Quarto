@@ -3,10 +3,10 @@
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
 % Layout source: sqsssq/ZUFE-Thesis v2.0.2 (02095c182d).
-\newcommand{\zufeTemplateVersion}{2.1.2}
+\newcommand{\zufeTemplateVersion}{2.1.3}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
-    [2026/11/20 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
+    [2026/11/24 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
 
 % 学位类型（本科 / 硕士 / 博士），三者互斥，默认为本科
 \newif\ifzufeBachelor
@@ -234,18 +234,11 @@
 % 学位论文封面字段：黑体标签 + 楷体下划线取值（硕士/博士封面共用）
 \newlength{\zufe@coverlabelwidth}
 \setlength{\zufe@coverlabelwidth}{26mm}
+\newlength{\zufe@covervaluewidth}
+\setlength{\zufe@covervaluewidth}{84mm}
 \newcommand{\zufeCoverField}[2]{%
   \makebox[\zufe@coverlabelwidth][l]{\heiti\bfseries\zihao{3}#1}%
-  \underline{\parbox[b]{84mm}{\centering\kaishu\zihao{3}#2}}%
-}
-
-% 论文题目一栏：封面题目统一走多行版本，
-% 使题目自动换行与用 \\ 手动断行走同一个行距，便于按版面手动选择断点。
-\newcommand{\zufeCoverTitleField}[2]{%
-  % 整张表含左标签。仅题目行左移半个标签宽，使各行主副题居于纸面中线。
-  \hspace*{-.5\zufe@coverlabelwidth}%
-  \zufeCoverMultiField{#1}{#2}%
-  \hspace*{.5\zufe@coverlabelwidth}%
+  \underline{\parbox[b]{\zufe@covervaluewidth}{\centering\kaishu\zihao{3}#2}}%
 }
 
 % 封面题目的行距：原为 3 号字行距 25.05pt，这里压到近一半的 14pt。
@@ -269,10 +262,12 @@
 \newlength{\zufe@coverlabelshift}
 \setlength{\zufe@coverlabelshift}{4.5pt}
 
-\newcommand{\zufeCoverMultiField}[2]{%
-  % 先量取值块尺寸，用于计算标签的抬高量
-  \setbox\zufe@coverfieldbox=\hbox{\parbox[b]{84mm}{\centering
+\newcommand{\zufeCoverTitleField}[2]{%
+  % 题目、副题与作者等字段共用取值栏，各行都在完整横线上居中。
+  \setbox\zufe@coverfieldbox=\hbox{\parbox[b]{\zufe@covervaluewidth}{\centering
     \kaishu\fontsize{16.06pt}{\zufe@titlebaseline}\selectfont#2}}%
+  % 以整块文字底部为字段基线，避免副题的续行挤占题目横线与作者行之间的留白。
+  \setbox\zufe@coverfieldbox=\hbox{\raise\dp\zufe@coverfieldbox\box\zufe@coverfieldbox}%
   \setbox\zufe@coverlabelbox=\hbox{\heiti\bfseries\zihao{3}#1}%
   % 抬高量按两盒子的垂直中心差计算，再减去 \zufe@coverlabelshift；
   % [0pt][0pt] 让标签不参与行高，字段行高始终由取值块决定
@@ -280,9 +275,9 @@
     -\dp\zufe@coverfieldbox-\ht\zufe@coverlabelbox+\dp\zufe@coverlabelbox\relax
     -\zufe@coverlabelshift\relax}[0pt][0pt]%
     {\box\zufe@coverlabelbox}}%
-  \underline{\parbox[b]{84mm}{\centering
-    \kaishu\fontsize{16.06pt}{\zufe@titlebaseline}\selectfont#2}}%
+  \underline{\box\zufe@coverfieldbox}%
 }
+\let\zufeCoverMultiField\zufeCoverTitleField
 
 % 封面字段内的副标题行：楷体小四，破折号前缀。
 % 五个连字符经 TeX 连字展开为「——」，与本科封面、摘要页的副标题前缀一致。
@@ -291,9 +286,12 @@
 \newbox\zufe@subtitlebox
 \newcommand{\zufeCoverSubField}[1]{%
   \par
-  \setbox\zufe@subtitlebox\hbox{\kaishu\zihao{-4}-----#1}%
+  \setbox\zufe@subtitlebox\hbox{\parbox[t]{\linewidth}{\centering
+    % 有限、相等的左右伸缩使 TeX 能在换行时平衡长短，避免英文尾词单占一行。
+    \kaishu\zihao{-4}\baselineskip=\zufe@titlebaseline
+    \leftskip=0pt plus \linewidth\rightskip=\leftskip\relax-----#1\par}}%
   \vspace{\dimexpr\zufe@titlebaseline-\prevdepth-\ht\zufe@subtitlebox\relax}%
-  \centerline{\box\zufe@subtitlebox}%
+  \noindent\box\zufe@subtitlebox%
 }
 
 \fancypagestyle{ZUFEThesis}{

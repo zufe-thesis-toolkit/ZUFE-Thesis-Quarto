@@ -437,7 +437,7 @@ def glyph_origin(text: pdfium.PdfTextPage, anchor: str) -> tuple[float, float]:
 
 
 def check_cover_centers(pdf: Path, case: RenderCase, metadata: dict) -> None:
-    """Measure each printed cover heading and title line against the middle of the sheet."""
+    """Check the printed title center and the graduate form's two columns."""
     if case.degree == "bachelor":
         headings = (["本科生毕业论文（设计）"] if not case.report_style else
                     ["本科生专业实践报告", f"（专业实践{case.report_style}）"])
@@ -452,9 +452,26 @@ def check_cover_centers(pdf: Path, case: RenderCase, metadata: dict) -> None:
         _, first_y = glyph_origin(text, first)
         x, identity_y = glyph_origin(text, identity)
         require(abs(x - identity_x) < .2, f"{case.name}: {identity} moved from its original column")
+        paper_center = page.get_width() / 2
+        title_center = paper_center
         label = range(0)
         if case.degree != "bachelor":
-            # The separately aligned left-hand label can share a baseline with the title.
+            labels = ("论文题目", "作者姓名", "专 业", "所在学院", "指导教师", "完成日期")
+            origins = [glyph_origin(text, name) for name in labels]
+            for name, (label_x, _) in zip(labels, origins):
+                require(abs(label_x - x) < .2, f"{case.name}: {name} is outside the cover label column")
+            rules = []
+            for obj in page.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_PATH]):
+                left, bottom, right, top = obj.get_bounds()
+                depth = page.get_height() - (bottom + top) / 2
+                if origins[0][1] < depth < origins[-1][1] + 12 and top - bottom < 2 and right - left > 72:
+                    rules.append((left, right))
+            require(len(rules) == len(labels), f"{case.name}: expected six field underlines, found {len(rules)}")
+            for left, right in rules:
+                require(abs(left - rules[0][0]) < .2 and abs(right - rules[0][1]) < .2,
+                        f"{case.name}: the cover field underlines have different endpoints")
+            title_center = sum(rules[0]) / 2
+            # Exclude the separate label when measuring the title within the value column.
             with closing(text.search("论文题目", match_case=True)) as search:
                 match = search.get_next()
                 require(match is not None, f"{case.name}: graduate cover title label is missing")
@@ -475,9 +492,10 @@ def check_cover_centers(pdf: Path, case: RenderCase, metadata: dict) -> None:
         contents = "".join(printed[len(headings):])
         for expected in (metadata["title"], metadata["zufe-thesis"].get("subtitle", "")):
             require(normalize(expected) in contents, f"{case.name}: incomplete cover title: {expected}")
-        for title, glyphs in zip(printed, ordered):
+        for i, (title, glyphs) in enumerate(zip(printed, ordered)):
             # Tight glyph bounds exclude the wide right side bearing of a closing CJK parenthesis.
-            offset = (glyphs[0][0] + max(right for _, right, _ in glyphs) - page.get_width()) / 2
+            center = paper_center if i < len(headings) else title_center
+            offset = (glyphs[0][0] + max(right for _, right, _ in glyphs)) / 2 - center
             require(abs(offset) <= 2, f"{case.name}: cover line {title!r} is off-center by {offset:.2f} bp")
 
 

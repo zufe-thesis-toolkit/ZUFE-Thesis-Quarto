@@ -121,9 +121,7 @@ local function cover(meta, zufe)
   title:extend(inline(meta.title))
   result:insert(line(title, "Thesis Cover Title"))
   if zufe.subtitle then
-    local subtitle = pandoc.Inlines({pandoc.Str("—–")})
-    subtitle:extend(inline(zufe.subtitle))
-    result:insert(line(subtitle, "Thesis Cover Subtitle"))
+    result:insert(line(zufe.subtitle, "Thesis Cover Subtitle"))
   end
   result:insert(pandoc.RawBlock("openxml", '</w:tc></w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>'))
   local fields = {{"学生姓名", "author"}, {"学号", "student-id"}, {"指导教师", "supervisor"},
@@ -161,9 +159,7 @@ local function abstracts(meta, zufe)
       title_block.attributes["toc-title"] = language == "cn" and "摘    要" or "Abstract"
       result:insert(title_block)
       if value then
-        local subtitle = pandoc.Inlines({pandoc.Str("—–")})
-        subtitle:extend(inline(value))
-        result:insert(line(subtitle, prefix .. (language == "cn" and "Subtitle" or "Subtitle EN")))
+        result:insert(line(value, prefix .. (language == "cn" and "Subtitle" or "Subtitle EN")))
       end
       local content = pandoc.Blocks(blocks)
       local label = language == "cn" and "摘要：" or "Abstract: "
@@ -214,6 +210,16 @@ function Pandoc(doc)
   doc.meta = thesis.configure(doc.meta)
   doc = thesis.arrange(doc)
   local meta, zufe = doc.meta, doc.meta.zufe
+  -- The PDF subtitle rule is 1.5 em wide. A single stretched Times dash keeps
+  -- that width without a break when Word switches to the Chinese text font.
+  for _, key in ipairs({"subtitle", "subtitle-en"}) do
+    if zufe[key] then
+      local subtitle = inline(zufe[key])
+      subtitle:insert(1, pandoc.RawInline("openxml",
+        '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman"/><w:w w:val="150"/></w:rPr><w:t>—</w:t></w:r>'))
+      zufe[key] = subtitle
+    end
+  end
   meta["zufe-body-section"] = pandoc.MetaBlocks({pandoc.RawBlock("openxml", text_section(false))})
   local result = cover(meta, zufe)
   result:extend(abstracts(meta, zufe))
