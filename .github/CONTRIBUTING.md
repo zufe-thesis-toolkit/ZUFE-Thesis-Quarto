@@ -4,6 +4,8 @@
 
 扩展入口为 `_extensions/zufe-thesis/_extension.yml`：`shared/` 放共用规则，`pdf/` 放 LaTeX 模板与资源，`docx/` 放 Word 转换器与样式。用户指南放在 `docs/`，检查脚本与样例放在 `scripts/`、`tests/`。
 
+PDF 评阅表由 `pdf/zufe-quarto-assets/review/` 中的 LaTeX 源码排版，页面、字体和自动填写共用 `forms.tex`；本科及专业实践、硕博布局分别在 `undergraduate.tex`、`graduate.tex`。`tests/fixtures/review-forms/` 保存旧版验收 PDF，仅用于对照，不随安装包分发。Word 继续使用原生可编辑表格。
+
 ## 二、验证改动
 
 ### 2.1 自动检查

@@ -1,4 +1,4 @@
-"""Render real Quarto outputs and compare the prefilled review sheets with the school PDFs.
+"""Compare native LaTeX review sheets with the accepted school-form baselines.
 
 Requires the template's native or Docker runtime, Python 3 and Poppler. Each test
 uses a disposable project with a renamed output inside a nested source directory.
@@ -22,7 +22,7 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = ROOT / "_extensions/zufe-thesis"
-BLANKS = EXTENSION / "pdf/zufe-quarto-assets/review"
+BLANKS = ROOT / "tests/fixtures/review-forms"
 TITLE = "跨学期实践中的数据复核与行业调查方法研究 & 75% #1 R_D：  \n中国企业案例与复现"
 FIELDS = {"title": TITLE, "department": "DeptAudit", "author": "WriterAudit",
           "class": "ClassAudit", "student-id": "00120781", "major": "MajorAudit"}
@@ -110,6 +110,10 @@ class ReviewFormTests(unittest.TestCase):
         # 断网容器使用镜像内的字体，本机则保留用户放在扩展中的字体。
         ignore = shutil.ignore_patterns("fonts") if Path("/opt/zufe/runtime.json").is_file() else None
         shutil.copytree(EXTENSION, cls.project / "_extensions/zufe-thesis-toolkit/zufe-thesis", ignore=ignore)
+        # 所有渲染必须仅依赖可分发的 TeX 源码，不能从开发基准目录借用 PDF 底板。
+        installed_forms = cls.project / "_extensions/zufe-thesis-toolkit/zufe-thesis/pdf/zufe-quarto-assets/review"
+        if list(installed_forms.rglob("*.pdf")):
+            raise AssertionError("The installed extension must not contain prebuilt review-form PDFs")
         (cls.project / "_quarto.yml").write_text(
             'project:\n  type: default\n  output-dir: "结果 output"\n', encoding="utf-8")
 
@@ -162,7 +166,11 @@ class ReviewFormTests(unittest.TestCase):
         if kind == "bachelor":
             self.assert_bachelor_pdf_labels(actual[0])
         # 评分、评语、签字以及送审编号等区域的印刷文字均须与空表一致。
-        self.assertEqual(Counter(compact("".join(elsewhere))), Counter(page_text(original[0])), kind)
+        expected_print = Counter(page_text(original[0]))
+        if kind in {"master", "doctor"}:
+            # 原表的四个复选框带有错误的 £ 文本映射；原生版直接画空框。
+            self.assertEqual(expected_print.pop("£", 0), 4, kind)
+        self.assertEqual(Counter(compact("".join(elsewhere))), expected_print, kind)
         for index, (printed, blank) in enumerate(zip(actual, original)):
             for dimension in ("width", "height"):
                 self.assertAlmostEqual(float(printed.get(dimension)), float(blank.get(dimension)), delta=0.1)
@@ -209,6 +217,40 @@ class ReviewFormTests(unittest.TestCase):
             offset = (ink[0] - (width - 1 - ink[-1])) / 4
             self.assertAlmostEqual(offset, 0, delta=1, msg=(kind, heading))
 
+    def assert_graduate_checkboxes(self, kind: str, page_number: int):
+        # 从已验收原稿测得的四个方框外缘；检查实际墨迹，不能只删除错误的 £ 字符。
+        left, top = (305.13, 677.27) if kind == "master" else (302.25, 657.11)
+        scale, side, pitch = 4, 8.64, 15.6
+        crop_left, crop_top = math.floor(left * scale) - 2, math.floor(top * scale) - 2
+        crop_width = math.ceil(side * scale) + 4
+        crop_height = math.ceil((side + 3 * pitch) * scale) + 4
+        image = subprocess.check_output([
+            "pdftoppm", "-gray", "-singlefile", "-r", str(72 * scale),
+            "-f", str(page_number), "-l", str(page_number), "-x", str(crop_left),
+            "-y", str(crop_top), "-W", str(crop_width), "-H", str(crop_height), self.output,
+        ])
+        _, dimensions, _, pixels = image.split(b"\n", 3)
+        width, height = map(int, dimensions.split())
+        self.assertEqual(len(pixels), width * height)
+
+        def ink_fraction(x1, y1, x2, y2):
+            samples = [pixels[y * width + x]
+                       for y in range(round(y1), round(y2))
+                       for x in range(round(x1), round(x2))]
+            return sum(value < 180 for value in samples) / len(samples)
+
+        for index in range(4):
+            x = left * scale - crop_left
+            y = (top + index * pitch) * scale - crop_top
+            edge = side * scale
+            for border in ((x + 4, y - 1, x + edge - 4, y + 3),
+                           (x + 4, y + edge - 3, x + edge - 4, y + edge + 1),
+                           (x - 1, y + 4, x + 3, y + edge - 4),
+                           (x + edge - 3, y + 4, x + edge + 1, y + edge - 4)):
+                self.assertGreater(ink_fraction(*border), 0.15, (kind, index, border))
+            self.assertLess(ink_fraction(x + 4, y + 4, x + edge - 4, y + edge - 4), 0.01,
+                            (kind, index, "checkbox must remain empty"))
+
     def test_default_append_uses_each_official_sheet(self):
         for kind in CELLS:
             with self.subTest(kind=kind):
@@ -218,6 +260,8 @@ class ReviewFormTests(unittest.TestCase):
                 rendered = pages(self.output)
                 count = 3 if kind in {"master", "doctor"} else 1
                 self.assert_sheet(kind, rendered[-count:])
+                if kind in {"master", "doctor"}:
+                    self.assert_graduate_checkboxes(kind, len(rendered) - count + 1)
                 if kind == "bachelor" or kind.startswith("practice-"):
                     self.assert_bachelor_cover_headings_centered(kind, rendered[0])
                 body = [page_text(page) for page in rendered[:-count]]
@@ -240,23 +284,42 @@ class ReviewFormTests(unittest.TestCase):
                 self.assertIn("unknown zufe-thesis option: defense-committee", log)
 
     def test_modes_preserve_the_same_body_and_sheet(self):
-        self.render("master", "none")
-        body = raster_hashes(self.output)
-        self.assertFalse(self.sidecar.exists())
-        self.assertFalse(downgrade_messages(self.render("master", "separate")))
-        self.assertEqual(raster_hashes(self.output), body)
-        self.assert_sheet("master", pages(self.sidecar))
-        info = subprocess.check_output(["pdfinfo", self.sidecar], text=True)
-        self.assertNotRegex(info, r"(?mi)^Author:[ \t]*\S")
-        self.assertNotIn(FIELDS["author"], info)
-        form = raster_hashes(self.sidecar)
-        reviewed = self.sidecar.read_bytes() + b"\n% Reader annotations\n"
-        self.assertFalse(downgrade_messages(self.render("master", "append")))
-        self.assertEqual(raster_hashes(self.output), body + form)
-        self.assertFalse(self.sidecar.exists())
-        self.sidecar.write_bytes(reviewed)
-        self.render("master", "separate", succeeds=False)
-        self.assertEqual(self.sidecar.read_bytes(), reviewed)
+        for kind in CELLS:
+            with self.subTest(kind=kind):
+                self.render(kind, "none")
+                body = raster_hashes(self.output)
+                self.assertFalse(self.sidecar.exists())
+                self.assertFalse(downgrade_messages(self.render(kind, "separate")))
+                self.assertEqual(raster_hashes(self.output), body)
+                self.assert_sheet(kind, pages(self.sidecar))
+                info = subprocess.check_output(["pdfinfo", self.sidecar], text=True)
+                self.assertNotRegex(info, r"(?mi)^Author:[ \t]*\S")
+                self.assertNotIn(FIELDS["author"], info)
+                form = raster_hashes(self.sidecar)
+                reviewed = self.sidecar.read_bytes() + b"\n% Reader annotations\n"
+                self.assertFalse(downgrade_messages(self.render(kind, "append")))
+                self.assertEqual(raster_hashes(self.output), body + form)
+                self.assertFalse(self.sidecar.exists())
+                self.sidecar.write_bytes(reviewed)
+                self.render(kind, "separate", succeeds=False)
+                self.assertEqual(self.sidecar.read_bytes(), reviewed)
+                self.sidecar.unlink()
+
+    def test_anonymous_default_separates_all_five_sheets(self):
+        for kind in CELLS:
+            with self.subTest(kind=kind):
+                log = self.render(kind, anonymous=True)
+                self.assertEqual(len(downgrade_messages(log)), 1, log)
+                self.assert_sheet(kind, pages(self.sidecar))
+                main = "".join(page_text(page) for page in pages(self.output))
+                info = subprocess.check_output(["pdfinfo", self.output], text=True)
+                xmp = subprocess.check_output(["pdfinfo", "-meta", self.output], text=True)
+                for identity in ("浙江财经大学", "评阅单", "校内评审", "ThanksAudit", SUPERVISOR,
+                                 *(v for k, v in FIELDS.items() if k != "title")):
+                    self.assertNotIn(identity, main + info + xmp)
+                self.assertNotRegex(info, r"(?mi)^Author:[ \t]*\S")
+                self.assertRegex(subprocess.check_output(["pdfdetach", "-list", self.output], text=True),
+                                 r"^0 embedded files")
 
     def test_anonymous_modes_and_repeat_renders(self):
         for mode in (None, "append", "separate"):

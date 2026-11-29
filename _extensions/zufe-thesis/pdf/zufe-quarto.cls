@@ -68,7 +68,6 @@
 \RequirePackage{setspace}
 \RequirePackage{graphicx}
 \RequirePackage{fancyhdr}
-\RequirePackage{pdfpages}
 \RequirePackage{booktabs}
 \RequirePackage{multirow}
 \RequirePackage{caption}
