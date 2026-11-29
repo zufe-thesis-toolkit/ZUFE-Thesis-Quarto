@@ -3,10 +3,10 @@
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
 % Layout source: sqsssq/ZUFE-Thesis v2.0.2 (02095c182d).
-\newcommand{\zufeTemplateVersion}{2.1.3}
+\newcommand{\zufeTemplateVersion}{2.1.4}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
-    [2026/11/24 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
+    [2026/11/29 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
 
 % 学位类型（本科 / 硕士 / 博士），三者互斥，默认为本科
 \newif\ifzufeBachelor
