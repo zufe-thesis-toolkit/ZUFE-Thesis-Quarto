@@ -1,0 +1,192 @@
+% Graduate review books: one assessment grid and two written-comment sheets.
+% Measurements retain the accepted school forms; text is ordinary selectable
+% LaTeX text. Rules and checkboxes are drawn natively, without PDF backgrounds.
+
+\newcommand{\zufeGraduateRule}[4]{\zufeReviewRule{#1}{#2}{#3}{#4}{0.48}}
+% Static grid scores use Song for Latin glyphs too. Keep this local to labels:
+% prefilled title/major and the footer retain the thesis's Times Roman family.
+\newcommand{\zufeGraduateLabel}[3]{\zufeReviewLabel{#1}{#2}{12}{%
+  \songti\zufeReviewSongLatin\ziju{0}%
+  \xeCJKsetup{PunctStyle=banjiao,CJKecglue={\hskip0pt}}}{#3}}
+
+% Align the first paragraph baseline to the measured baseline in its table row.
+\newcommand{\zufeGraduateText}[4]{%
+  \zufeGraduateLabel{#1}{#2}{\parbox[t]{#3bp}{%
+    \setlength{\parindent}{0pt}\setlength{\parskip}{0pt}%
+    \linespread{1}\fontsize{12bp}{15.6bp}\selectfont #4\par}}}
+
+\newcommand{\zufeGraduateHeading}[3]{%
+  \zufeReviewLabel{#1}{#2}{22.08}{\songti\bfseries\xeCJKsetup{PunctStyle=plain}\ziju{0.1361}}{#3}}
+
+\newcommand{\zufeGraduatePageNumber}[2]{%
+  \zufeReviewLabel{#1}{791.99}{9.12}{\songti\rmfamily\ziju{0}%
+    \xeCJKsetup{PunctStyle=plain,CJKecglue={\hskip0pt}}}{第#2页，共\,3\,页}}
+
+% Empty squares replace the source Word document's Wingdings 'pound' mapping.
+% The outline is 8.64 bp wide, matching the printed source checkbox.
+\newcommand{\zufeGraduateChoice}[3]{%
+  \draw[line width=0.48bp] ({#1+0.24},{#2-8.64+0.24})
+    rectangle ({#1+8.64-0.24},{#2-0.24});%
+  \zufeGraduateLabel{#1+12.63}{#2}{#3}}
+
+\newcommand{\zufeGraduateChoices}[2]{%
+  \zufeGraduateChoice{#1}{#2}{A.优秀（成绩≥90 分）}%
+  \zufeGraduateChoice{#1}{#2+15.6}{B.良好（80 分≤成绩＜90 分）}%
+  \zufeGraduateChoice{#1}{#2+31.2}{C.合格（70 分≤成绩＜80 分）}%
+  \zufeGraduateChoice{#1}{#2+46.8}{D.不合格（成绩＜70 分）}}
+
+% Written-comment page: left/right, top/header-bottom/bottom, title baseline,
+% title and page number. Masters and doctors retain their original page areas.
+\newcommand{\zufeGraduateCommentPage}[8]{%
+  \zufeReviewPage{%
+    \zufeGraduateRule{#1}{#3}{#2}{#3}%
+    \zufeGraduateRule{#1}{#4}{#2}{#4}%
+    \zufeGraduateRule{#1}{#5}{#2}{#5}%
+    \zufeGraduateRule{#1}{#3}{#1}{#5}%
+    \zufeGraduateRule{#2}{#3}{#2}{#5}%
+    \node[anchor=base,inner sep=0pt,outer sep=0pt,
+      font={\normalfont\songti\bfseries\ziju{0}%
+        \xeCJKsetup{PunctStyle=plain}\fontsize{12bp}{12bp}\selectfont}]
+      at ({(#1+#2)/2},#6) {#7};%
+    \zufeGraduatePageNumber{{(#1+#2)/2-29.28}}{#8}}}
+
+\csdef{zufeReviewLayout@master}{%
+  \begingroup
+  \zufeReviewPage{%
+    \zufeGraduateHeading{223.29}{102.92}{浙江财经大学}%
+    % Preserve the source's 3.005 bp tracking at punctuation boundaries too;
+    % xeCJK otherwise omits the spaces around the opening parenthesis.
+    \zufeGraduateHeading{110.41}{141.80}{硕士学位论文评阅书\hspace{3.005bp}（\hspace{3.005bp}校内评审\hspace{3.005bp}）}%
+    % Full-width boundaries separate the four first-level assessment groups.
+    \foreach \y in {157.91,187.43,219.59,247.43,416.87,545.99,594.47,642.23,667.91,741.59}
+      {\zufeGraduateRule{68.39}{\y}{528.71}{\y}}%
+    \foreach \y in {295.19,379.67,439.67,471.35,508.79,569.99,619.43}
+      {\zufeGraduateRule{140.39}{\y}{422.39}{\y}}%
+    \foreach \y in {279.11,342.23}
+      {\zufeGraduateRule{200.15}{\y}{422.39}{\y}}%
+    \foreach \x in {68.39,528.71}{\zufeGraduateRule{\x}{157.91}{\x}{741.59}}%
+    \zufeGraduateRule{140.39}{157.91}{140.39}{642.23}%
+    \zufeGraduateRule{200.15}{219.59}{200.15}{642.23}%
+    \zufeGraduateRule{422.39}{187.43}{422.39}{642.23}%
+    \zufeGraduateRule{471.11}{219.59}{471.11}{642.23}%
+    \zufeGraduateRule{344.39}{187.43}{344.39}{219.59}%
+    \zufeGraduateRule{298.55}{642.23}{298.55}{741.59}%
+    \zufeGraduateLabel{80.51}{177.11}{论文题目}%
+    \zufeGraduateLabel{80.51}{207.83}{专业名称}%
+    \zufeGraduateLabel{359.27}{207.83}{送审编号}%
+    \zufeGraduateLabel{80.51}{237.83}{一级指标}%
+    \zufeGraduateLabel{146.34}{237.83}{二级指标}%
+    \zufeGraduateLabel{287.35}{237.83}{评价要点}%
+    \zufeGraduateLabel{434.65}{237.83}{满分}%
+    \zufeGraduateLabel{487.77}{237.83}{评分}%
+    % Topic selection and literature review: 15 points.
+    \zufeGraduateLabel{74.51}{336.71}{选题与综述}%
+    \zufeGraduateLabel{146.34}{275.75}{理论意义}%
+    \zufeGraduateText{205.67}{259.91}{211.35}{学术型论文：选题是否为学科前沿，或具有较大的理论意义。}%
+    \zufeGraduateText{205.67}{291.59}{211.35}{专业学位论文：是否具有一定理论价值。}%
+    \zufeGraduateLabel{146.34}{341.75}{现实意义}%
+    \zufeGraduateText{205.67}{307.43}{211.35}{学术型论文：是否有较大的实用价值及现实意义，或是否有助于解决某个具体问题。}%
+    \zufeGraduateText{205.67}{357.59}{211.35}{专业学位论文：是否有较大的应用价值及现实意义，或可能取得较大的经济效益。}%
+    \zufeGraduateLabel{146.34}{402.71}{文献综述}%
+    \zufeGraduateText{205.67}{395.03}{211.35}{对本学科及相关学科领域发展状况和学术动态的了解程度。}%
+    \zufeGraduateLabel{440.65}{336.71}{15}%
+    % Content and structure: 35 points.
+    \zufeGraduateLabel{74.51}{485.99}{内容与结构}%
+    \zufeGraduateLabel{146.34}{432.71}{论文结构}%
+    \zufeGraduateText{205.67}{432.71}{211.35}{是否条理清楚，层次分明，具有逻辑性。}%
+    \zufeGraduateLabel{146.34}{460.07}{研究方法}%
+    \zufeGraduateText{205.67}{452.15}{211.35}{研究方法应用是否得当，与研究目标是否匹配。}%
+    \zufeGraduateLabel{146.34}{494.39}{论文表述}%
+    \zufeGraduateText{205.67}{486.71}{211.35}{是否思路清晰，有说服力；数据是否翔实、准确。}%
+    \zufeGraduateLabel{146.34}{531.83}{主要结论}%
+    \zufeGraduateText{205.67}{524.15}{211.35}{是否能反映论文主要成果，论文提出的新见解所具有的价值。}%
+    \zufeGraduateLabel{440.65}{485.99}{35}%
+    % Originality: 35 points.
+    \zufeGraduateLabel{86.51}{574.79}{创新性}%
+    \zufeGraduateLabel{146.34}{562.55}{方法创新}%
+    \zufeGraduateText{205.67}{562.55}{211.35}{论文在研究方法上的科学性，合理性。}%
+    \zufeGraduateLabel{146.34}{586.79}{观点创新}%
+    \zufeGraduateText{205.67}{586.79}{211.35}{论文在研究结论上是否有新意。}%
+    \zufeGraduateLabel{440.65}{574.79}{35}%
+    % Academic presentation: 15 points.
+    \zufeGraduateLabel{80.51}{622.79}{格式规范}%
+    \zufeGraduateLabel{145.91}{611.51}{参考文献}%
+    \zufeGraduateText{205.67}{611.51}{211.35}{引文和参考他人观点是否符合学术规范。}%
+    \zufeGraduateLabel{145.91}{635.27}{论文格式}%
+    \zufeGraduateText{205.67}{635.27}{211.35}{论文格式是否符合学术规范。}%
+    \zufeGraduateLabel{440.65}{622.79}{15}%
+    \zufeGraduateLabel{171.54}{659.51}{总分}%
+    \zufeGraduateLabel{159.54}{709.19}{总体评价}%
+    \zufeGraduateChoices{305.13}{685.91}%
+    \csuse{zufeReviewFields@master}%
+    \zufeGraduatePageNumber{269.27}{1}}%
+  \zufeGraduateCommentPage{70.31}{526.79}{87.59}{126.47}{758.63}{111.17}{对学位论文的学术评语}{2}%
+  \zufeGraduateCommentPage{70.31}{527.03}{73.19}{111.83}{744.23}{96.77}{论文的不足之处和建议}{3}%
+  \endgroup}
+
+\csdef{zufeReviewLayout@doctor}{%
+  \begingroup
+  \zufeReviewPage{%
+    \zufeGraduateHeading{220.44}{102.92}{浙江财经大学}%
+    \zufeGraduateHeading{107.56}{141.80}{博士学位论文评阅书\hspace{3.005bp}（\hspace{3.005bp}校内评审\hspace{3.005bp}）}%
+    \foreach \y in {157.91,185.75,214.31,242.15,348.47,486.47,534.71,599.27,639.35,730.31}
+      {\zufeGraduateRule{65.75}{\y}{525.83}{\y}}%
+    \foreach \y in {273.83,311.03,380.15,411.83,449.03,510.47,566.39}
+      {\zufeGraduateRule{137.75}{\y}{404.39}{\y}}%
+    \foreach \x in {65.75,525.83}{\zufeGraduateRule{\x}{157.91}{\x}{730.31}}%
+    \zufeGraduateRule{137.75}{157.91}{137.75}{599.27}%
+    \zufeGraduateRule{197.27}{214.31}{197.27}{599.27}%
+    \zufeGraduateRule{404.39}{185.75}{404.39}{599.27}%
+    \zufeGraduateRule{465.83}{214.31}{465.83}{599.27}%
+    \zufeGraduateRule{295.67}{185.75}{295.67}{214.31}%
+    \zufeGraduateRule{295.67}{599.27}{295.67}{730.31}%
+    \zufeGraduateLabel{77.63}{176.15}{论文题目}%
+    \zufeGraduateLabel{77.63}{204.47}{专业名称}%
+    \zufeGraduateLabel{326.09}{204.47}{送审编号}%
+    \zufeGraduateLabel{77.63}{232.55}{一级指标}%
+    \zufeGraduateLabel{143.46}{232.55}{二级指标}%
+    \zufeGraduateLabel{276.89}{232.55}{评价要点}%
+    \zufeGraduateLabel{423.02}{232.55}{满分}%
+    \zufeGraduateLabel{483.93}{232.55}{评分}%
+    % Topic selection and literature review: 15 points.
+    \zufeGraduateLabel{71.63}{299.75}{选题与综述}%
+    \zufeGraduateLabel{143.46}{262.31}{理论意义}%
+    \zufeGraduateText{202.79}{254.63}{196.32}{选题是否为学科前沿，或具有较大的理论意义。}%
+    \zufeGraduateLabel{143.46}{296.87}{现实意义}%
+    \zufeGraduateText{202.79}{289.19}{196.32}{是否有较大的实用价值及现实意义，或是否有助于解决某个具体问题。}%
+    \zufeGraduateLabel{143.46}{334.31}{文献综述}%
+    \zufeGraduateText{202.79}{326.39}{196.32}{对本学科及相关学科领域发展状况和学术动态的了解程度。}%
+    \zufeGraduateLabel{429.02}{299.75}{15}%
+    % Content and structure: 35 points.
+    \zufeGraduateLabel{71.63}{421.91}{内容与结构}%
+    \zufeGraduateLabel{143.46}{368.63}{论文结构}%
+    \zufeGraduateText{202.79}{360.95}{196.32}{是否条理清楚，层次分明，具有逻辑性。}%
+    \zufeGraduateLabel{143.46}{400.31}{研究方法}%
+    \zufeGraduateText{202.79}{392.63}{196.32}{研究方法应用是否得当，与研究目标是否匹配。}%
+    \zufeGraduateLabel{143.46}{434.87}{论文表述}%
+    \zufeGraduateText{202.79}{426.95}{196.32}{是否思路清晰，有说服力；数据是否翔实、准确。}%
+    \zufeGraduateLabel{143.46}{472.07}{主要结论}%
+    \zufeGraduateText{202.79}{464.39}{196.32}{是否能反映论文主要成果，论文提出的新见解所具有的价值。}%
+    \zufeGraduateLabel{429.02}{421.91}{35}%
+    % Originality: 35 points.
+    \zufeGraduateLabel{83.63}{515.03}{创新性}%
+    \zufeGraduateLabel{143.46}{502.79}{方法创新}%
+    \zufeGraduateText{202.79}{502.79}{196.32}{论文在研究方法上的科学性，合理性。}%
+    \zufeGraduateLabel{143.46}{527.03}{观点创新}%
+    \zufeGraduateText{202.79}{527.03}{196.32}{论文在研究结论上是否有新意。}%
+    \zufeGraduateLabel{429.02}{515.03}{35}%
+    % Academic presentation: 15 points.
+    \zufeGraduateLabel{77.63}{571.43}{格式规范}%
+    \zufeGraduateLabel{143.03}{555.11}{参考文献}%
+    \zufeGraduateText{202.79}{547.19}{196.32}{引文和参考他人观点是否符合学术规范。}%
+    \zufeGraduateLabel{143.03}{587.27}{论文格式}%
+    \zufeGraduateText{202.79}{587.27}{196.32}{论文格式是否符合学术规范。}%
+    \zufeGraduateLabel{429.02}{571.43}{15}%
+    \zufeGraduateLabel{168.66}{623.75}{总分}%
+    \zufeGraduateLabel{156.66}{681.35}{总体评价}%
+    \zufeGraduateChoices{302.25}{665.75}%
+    \csuse{zufeReviewFields@doctor}%
+    \zufeGraduatePageNumber{266.39}{1}}%
+  \zufeGraduateCommentPage{67.43}{523.91}{71.99}{110.87}{766.55}{95.57}{对学位论文的学术评语}{2}%
+  \zufeGraduateCommentPage{70.31}{527.03}{73.19}{111.83}{744.23}{96.77}{论文的不足之处和建议}{3}%
+  \endgroup}

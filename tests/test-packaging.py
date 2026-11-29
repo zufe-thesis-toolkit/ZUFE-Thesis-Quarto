@@ -25,6 +25,8 @@ EXTENSION = Path("_extensions/zufe-thesis")
 FONT_DIRECTORY = EXTENSION / "pdf/zufe-quarto-assets/fonts"
 FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
+REVIEW_DIRECTORY = EXTENSION / "pdf/zufe-quarto-assets/review"
+REVIEW_SOURCES = {"forms.tex", "undergraduate.tex", "graduate.tex"}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
 RENDER = "--render" in sys.argv
 HIDDEN_SENTINELS = (
@@ -160,6 +162,9 @@ class PackagingTests(unittest.TestCase):
                 ):
                     self.assertFalse((project / name).exists(), name)
                 self.assertEqual((project / "index.qmd").is_file(), mode == "template")
+                for relative in (EXTENSION / "LICENSE", EXTENSION / "pdf/LICENSE", EXTENSION / "docx/LICENSE"):
+                    self.assertIn(relative.as_posix(), self.release_files)
+                    self.assertEqual((project / relative).read_bytes(), (ROOT / relative).read_bytes())
         self.assertEqual(
             (self.projects["template"] / ".gitignore").read_bytes(),
             (ROOT / ".gitignore").read_bytes(),
@@ -170,6 +175,17 @@ class PackagingTests(unittest.TestCase):
                 [name for name in archive.namelist() if name.startswith(FONT_DIRECTORY.as_posix() + "/")],
                 [FONT_PLACEHOLDER.as_posix()],
             )
+
+    def test_review_forms_install_as_latex_sources_without_pdf_backgrounds(self):
+        released_forms = {Path(name).name for name in self.release_files
+                          if Path(name).parent == REVIEW_DIRECTORY}
+        self.assertTrue(REVIEW_SOURCES <= released_forms, released_forms)
+        self.assertFalse({name for name in released_forms if name.lower().endswith(".pdf")})
+        for mode, project in self.projects.items():
+            with self.subTest(mode=mode):
+                installed = project / REVIEW_DIRECTORY
+                self.assertTrue(REVIEW_SOURCES <= {path.name for path in installed.iterdir()})
+                self.assertFalse(list(installed.rglob("*.pdf")))
 
     def test_add_preserves_existing_gitignore(self):
         project = self.workspace / "existing thesis"

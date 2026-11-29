@@ -1,6 +1,37 @@
-% Official A4 sheets. Coordinates are PDF points measured from the top left.
+% Native A4 review sheets. Static text, rules and filled fields share the same
+% LaTeX/font runtime as the thesis. Coordinates are bp from the top left.
+% Accepted school sheets live only in tests/fixtures/review-forms for comparison.
+\RequirePackage{eso-pic}
+
+% One shipout per sheet, independent of the thesis margins, headers and spacing.
+% Shipout coordinates also work in the single-pass standalone form renderer.
+\newcommand{\zufeReviewPage}[1]{%
+  \clearpage
+  \begingroup
+  \thispagestyle{empty}%
+  \AddToShipoutPictureFG*{\AtPageUpperLeft{%
+    \begin{tikzpicture}[overlay,x=1bp,y=-1bp,draw=black,text=black]
+      #1%
+    \end{tikzpicture}}}%
+  \null\clearpage
+  \endgroup}
+
+\newcommand{\zufeReviewRule}[5]{%
+  \draw[line width=#5bp] ({#1},{#2}) -- ({#3},{#4});}
+
+% Baseline-aligned static labels; explicit font reset prevents body inheritance.
+\newcommand{\zufeReviewLabel}[5]{%
+  \node[anchor=base west,inner sep=0pt,outer sep=0pt,
+    font={\normalfont\rmfamily\songti\color{black}#4\fontsize{#3bp}{#3bp}\selectfont}]
+    at ({#1},{#2}) {#5};}
+
 \newsavebox{\zufeReviewTextBox}
 \newcount\zufeReviewPointSize
+% Reuse the class's resolved Song file for Latin glyphs where the school form
+% requires it. An explicit family also works before xeCJK's lazy font loading.
+\edef\zufeReviewSong{\csname zufe@song\endcsname}
+\newfontfamily\zufeReviewSongLatin[IgnoreFontspecFile,NFSSFamily=zufereviewsong]{\zufeReviewSong}
+\newcommand{\zufeReviewFieldFont}{\fontfamily{zufemain}\selectfont}
 
 \ExplSyntaxOn
 \cs_new_protected:Npn \zufeReviewText #1
@@ -15,7 +46,7 @@
 % Reflow long values at a smaller size before resorting to scaling the box.
 \newcommand{\zufeReviewFit}[3]{%
   \sbox{\zufeReviewTextBox}{\parbox{#1bp}{%
-    \centering\normalfont\rmfamily\songti\color{black}%
+    \centering\normalfont\songti\zufeReviewFieldFont\color{black}%
     \linespread{1}\fontsize{\the\zufeReviewPointSize bp}{\dimexpr1.2bp*\zufeReviewPointSize\relax}\selectfont
     \zufeReviewText{#3}\par}}%
   \ifdim\dimexpr\ht\zufeReviewTextBox+\dp\zufeReviewTextBox\relax>#2bp
@@ -27,14 +58,16 @@
 
 % Cell centre (x, y), usable width and height, then the value to print.
 \newcommand{\zufeReviewCell}[5]{%
-  \zufeReviewPointSize=12
-  \zufeReviewFit{#3}{#4}{#5}%
-  \put(#1bp,-#2bp){\makebox(0,0){%
+  % TikZ uses nullfont outside nodes. Measure inside the node so Latin letters
+  % and digits use real glyphs in both standalone and appended forms.
+  \node[inner sep=0pt,outer sep=0pt] at ({#1},{#2}) {%
+    \zufeReviewPointSize=12
+    \zufeReviewFit{#3}{#4}{#5}%
     \ifdim\dimexpr\ht\zufeReviewTextBox+\dp\zufeReviewTextBox\relax>#4bp
       \resizebox*{!}{#4bp}{\usebox{\zufeReviewTextBox}}%
     \else
       \usebox{\zufeReviewTextBox}%
-    \fi}}}
+    \fi};}
 
 \csdef{zufeReviewFields@practice-1}{%
   \zufeReviewCell{250.6}{155.3}{181}{30}{\zufeReviewDepartment}%
@@ -44,7 +77,7 @@
 
 \csdef{zufeReviewFields@bachelor}{%
   % The school form also uses SimSun for Latin letters and student numbers.
-  \renewcommand{\rmdefault}{zufesongti}%
+  \renewcommand{\zufeReviewFieldFont}{\zufeReviewSongLatin}%
   \zufeReviewCell{222.5}{151.9}{156}{19}{\zufeReviewDepartment}%
   \zufeReviewCell{436.9}{151.9}{126}{19}{\zufeReviewClass}%
   \zufeReviewCell{222.5}{177.1}{156}{22}{\zufeReviewStudentID}%
@@ -58,12 +91,16 @@
   \zufeReviewCell{331.8}{171.8}{379}{23}{\zufeReviewTitle}%
   \zufeReviewCell{216.7}{200.0}{149}{24}{\zufeReviewMajor}}
 
+\input{zufe-quarto-assets/review/undergraduate.tex}
+\input{zufe-quarto-assets/review/graduate.tex}
+
 \newcommand{\zufeReviewForm}[7]{%
+  % Finish the thesis page (including its running footer) before any form font
+  % switches. The form's page style and fonts must not leak into the thesis.
+  \clearpage
   \begingroup
   \def\zufeReviewTitle{#2}\def\zufeReviewDepartment{#3}%
   \def\zufeReviewClass{#4}\def\zufeReviewStudentID{#5}%
   \def\zufeReviewAuthor{#6}\def\zufeReviewMajor{#7}%
-  \includepdf[pages=-,pagecommand={\thispagestyle{empty}},%
-    picturecommand*={\AtPageUpperLeft{\csuse{zufeReviewFields@#1}}}]%
-    {zufe-quarto-assets/review/#1.pdf}%
+  \csuse{zufeReviewLayout@#1}%
   \endgroup}

@@ -1,0 +1,76 @@
+% Native undergraduate review sheets. Dimensions are measured from the accepted
+% school forms in tests/fixtures/review-forms; every label and rule is typeset here.
+
+% Both professional-practice reports use the same table; only the number changes.
+\newcommand{\zufeReviewPractice}[1]{%
+  \zufeReviewPage{%
+    \zufeReviewLabel{154.60}{95.03}{18}{\heiti\fontfamily{zufeheiti}\selectfont}%
+      {浙江财经大学本科专业实践\hspace{4.5bp}#1\hspace{4.5bp}评阅单}%
+    % The original has a double outer border and single internal rules.
+    \foreach \left/\right/\top/\bottom in
+      {84.95/510.95/135.59/719.99,85.91/509.99/136.55/719.03}{%
+      \zufeReviewRule{\left}{\top}{\right}{\top}{0.48}%
+      \zufeReviewRule{\left}{\bottom}{\right}{\bottom}{0.48}%
+      \zufeReviewRule{\left}{\top}{\left}{\bottom}{0.48}%
+      \zufeReviewRule{\right}{\top}{\right}{\bottom}{0.48}}%
+    \foreach \y in {173.99,227.27,555.35}{%
+      \zufeReviewRule{85.91}{\y}{509.99}{\y}{0.48}}%
+    \foreach \x in {155.51,345.59,407.27}{%
+      \zufeReviewRule{\x}{136.55}{\x}{173.99}{0.48}}%
+    \zufeReviewRule{120.47}{173.99}{120.47}{719.03}{0.48}%
+    \zufeReviewLabel{102.50}{159.83}{12}{}{学\hspace{12bp}院}%
+    \zufeReviewLabel{352.35}{159.83}{12}{}{学生姓名}%
+    \foreach \y/\label in {193.43/题,216.71/目,
+      341.27/指,364.55/导,388.07/教,411.35/师,434.87/意,454.31/见,
+      618.23/学,641.51/院,665.03/意,688.31/见}{%
+      \zufeReviewLabel{97.05}{\y}{12}{}{\label}}%
+    \zufeReviewLabel{381.59}{524.39}{12}{}{签名}%
+    \zufeReviewLabel{399.59}{700.07}{12}{}{签名}%
+    \zufeReviewLabel{112.55}{759.83}{12}{}{注：本页前二栏由学生填写}%
+    \csuse{zufeReviewFields@practice-#1}%
+  }}
+\csdef{zufeReviewLayout@practice-1}{\zufeReviewPractice{1}}
+\csdef{zufeReviewLayout@practice-2}{\zufeReviewPractice{2}}
+
+\csdef{zufeReviewLayout@bachelor}{%
+  \zufeReviewPage{%
+    \zufeReviewLabel{137.58}{120.96}{16.08}{\heiti}%
+      {浙江财经大学本科生毕业论文（设计）评阅单}%
+    % Three identity rows, two opinion boxes, and the final assessment box.
+    \foreach \y in {140.16,163.68,190.56,217.92,429.12,604.80,714.24}{%
+      \zufeReviewRule{79.92}{\y}{504.48}{\y}{0.48}}%
+    \foreach \x in {79.92,139.92,504.48}{%
+      \zufeReviewRule{\x}{140.16}{\x}{714.24}{0.48}}%
+    \foreach \x in {305.04,369.36}{%
+      \zufeReviewRule{\x}{140.16}{\x}{190.56}{0.48}}%
+    % Consistent two-character labels: origins are 30 bp apart in both columns.
+    \foreach \x/\y/\first/\second in
+      {89.04/155.82/学/院,89.04/181.26/学/号,
+       316.41/155.82/班/级,316.41/181.26/姓/名}{%
+      \zufeReviewLabel{\x}{\y}{12}{\bfseries}{\first\hspace{18bp}\second}}%
+    \zufeReviewLabel{86.04}{208.38}{12}{\bfseries}{论文题目}%
+    \foreach \y/\label in {260.40/指,287.76/导,314.88/教,342.24/师,
+      369.60/意,396.72/见,449.28/评,476.40/阅,503.76/教,531.12/师,
+      558.48/意,585.60/见}{%
+      \zufeReviewLabel{103.04}{\y}{13.92}{}{\label}}%
+    \zufeReviewLabel{373.29}{401.76}{12}{}{签名：}%
+    \zufeReviewLabel{409.29}{421.44}{12}{}{年\hspace{15bp}月\hspace{21bp}日}%
+    \zufeReviewLabel{377.79}{544.32}{12}{}{签名：}%
+    \zufeReviewLabel{415.29}{563.76}{12}{}{年\hspace{15bp}月\hspace{21bp}日}%
+    \zufeReviewLabel{98.04}{636.24}{12}{}{论文}%
+    \zufeReviewLabel{86.04}{659.76}{12}{}{（设计）}%
+    \zufeReviewLabel{98.04}{683.04}{12}{}{成绩}%
+    % The supplied PDF used Microsoft YaHei only in this assessment paragraph.
+    % Use the thesis runtime's existing SimHei / SimSun instead of introducing
+    % another proprietary font download just for two printed lines.
+    \zufeReviewLabel{169.44}{626.40}{12}{\heiti\bfseries}%
+      {经答辩小组评议，并由学院答辩委员会核定，该学生的本科毕}%
+    \zufeReviewLabel{145.44}{652.32}{12}{\heiti\bfseries}%
+      {业论文（设计）最终成绩为\hspace{21.36bp}。}%
+    \zufeReviewRule{289.44}{655.32}{310.80}{655.32}{0.72}%
+    \zufeReviewLabel{322.90}{652.32}{10.56}{}{（评议情况记录详见答辩记录本）}%
+    \zufeReviewLabel{215.79}{680.88}{12}{}{毕业论文（设计）答辩委员会主任签字：}%
+    \zufeReviewLabel{427.14}{706.32}{12}{}{年\hspace{15bp}月\hspace{21bp}日}%
+    \zufeReviewLabel{106.56}{726.48}{12}{}{注：本页前三栏由学生填写。}%
+    \csuse{zufeReviewFields@bachelor}%
+  }}

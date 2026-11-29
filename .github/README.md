@@ -224,7 +224,7 @@ $$ {#eq-mean}
 - [参数参考](../docs/options.md)与[写作指南](../docs/writing.md)：配置、正文组织和排版示例。
 - [开发与验收](CONTRIBUTING.md)、[CI](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/actions)、[Releases](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases)。
 
-新增代码使用 [AGPL-3.0](../LICENSE)；上游模板保留 [MIT](../_extensions/zufe-thesis/pdf/LICENSE-MIT)。
+新增代码使用 [AGPL-3.0](../LICENSE)；上游模板保留 [MIT](../_extensions/zufe-thesis/pdf/LICENSE)。
 
 ---
 
