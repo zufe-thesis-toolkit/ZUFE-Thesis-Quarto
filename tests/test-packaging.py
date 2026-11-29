@@ -162,6 +162,9 @@ class PackagingTests(unittest.TestCase):
                 ):
                     self.assertFalse((project / name).exists(), name)
                 self.assertEqual((project / "index.qmd").is_file(), mode == "template")
+                for relative in (EXTENSION / "LICENSE", EXTENSION / "pdf/LICENSE", EXTENSION / "docx/LICENSE"):
+                    self.assertIn(relative.as_posix(), self.release_files)
+                    self.assertEqual((project / relative).read_bytes(), (ROOT / relative).read_bytes())
         self.assertEqual(
             (self.projects["template"] / ".gitignore").read_bytes(),
             (ROOT / ".gitignore").read_bytes(),
