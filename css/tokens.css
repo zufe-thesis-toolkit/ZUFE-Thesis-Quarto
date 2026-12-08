@@ -1,0 +1,88 @@
+:root {
+  /* Brand & Surface Palette — ZUFE Light Blue & Org Logo Harmony */
+  --color-bg-canvas: #ffffff;
+  --color-bg-subtle: #f3f7ff;
+  --color-bg-elevated: #f8fafe;
+  --color-bg-code: #f5f8fe;
+  --color-bg-code-header: #edf3fc;
+
+  --color-brand-primary: #2b7de9;
+  --color-brand-primary-hover: #1d68cc;
+  --color-brand-primary-active: #1655ab;
+  --color-brand-soft: #4a8ee4;
+  --color-brand-sky: #75aadb;
+  --color-brand-ice: #e8f2ff;
+  --color-brand-ice-strong: #d5e7ff;
+  --color-brand-focus-ring: rgba(43, 125, 233, 0.24);
+
+  /* Typography Ink Colors */
+  --color-text-primary: #1a2230;
+  --color-text-secondary: #4e5d73;
+  --color-text-tertiary: #79889e;
+  --color-text-on-brand: #ffffff;
+
+  /* Borders & Dividers */
+  --color-border-hairline: #e3ecf8;
+  --color-border-subtle: #d4e2f4;
+  --color-border-strong: #b9d0ee;
+
+  /* Semantic Accents (Git Diff, Callouts, Syntax) */
+  --color-diff-add-bg: #eaf8f0;
+  --color-diff-add-line: #d1f0df;
+  --color-diff-add-text: #13653a;
+  --color-diff-del-bg: #fdf0f1;
+  --color-diff-del-line: #f9d8dc;
+  --color-diff-del-text: #a42633;
+
+  --color-syntax-key: #1b62c4;
+  --color-syntax-str: #0f766e;
+  --color-syntax-tag: #2563eb;
+  --color-syntax-ref: #1d5bbf;
+  --color-syntax-comment: #7b8ba1;
+  --color-syntax-punct: #64748b;
+
+  --color-status-ok: #15803d;
+  --color-status-ok-bg: #ecfdf3;
+  --color-status-warn: #b45309;
+  --color-status-warn-bg: #fff9eb;
+
+  /* Typography Stacks */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --font-serif-paper: "Times New Roman", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-sans-paper: "Noto Sans CJK SC", "PingFang SC", "Heiti SC", "SimHei", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Type Scale */
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.875rem;     /* 14px */
+  --text-base: 1rem;       /* 16px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.5rem;      /* 24px */
+  --text-3xl: 2rem;        /* 32px */
+  --text-4xl: 2.625rem;    /* 42px */
+  --text-5xl: 3.25rem;     /* 52px */
+
+  /* Spacing & Layout */
+  --container-max: 1180px;
+  --container-docs: 1340px;
+  --nav-height: 64px;
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+
+  /* Elevation — Crisp, Flat-Minimalist Ambient Depth */
+  --shadow-xs: 0 1px 2px rgba(22, 49, 89, 0.04);
+  --shadow-sm: 0 2px 8px rgba(22, 49, 89, 0.05), 0 1px 2px rgba(22, 49, 89, 0.03);
+  --shadow-md: 0 10px 30px rgba(26, 65, 122, 0.07), 0 2px 6px rgba(26, 65, 122, 0.04);
+  --shadow-paper: 0 12px 36px rgba(21, 52, 98, 0.08), 0 1px 3px rgba(21, 52, 98, 0.05);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-normal: 260ms;
+}

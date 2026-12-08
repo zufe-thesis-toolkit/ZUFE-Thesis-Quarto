@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教学文档与参数参考 — ZUFE Thesis Quarto</title>
+  <meta
+    name="description"
+    content="ZUFE-Thesis-Quarto 使用文档：环境配置、YAML 元字段填写、标题与语义块、公式图表交叉引用、BibTeX 文献管理及全部参数参考。"
+  />
+  <link rel="icon" href="./assets/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/docs.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a href="./index.html" class="brand-link" id="docs-nav-brand">
+        <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" class="brand-logo" width="34" height="34" />
+        <span class="brand-title-group">
+          <span>ZUFE Thesis Quarto</span>
+          <span class="brand-version">v2.1.4</span>
+        </span>
+      </a>
+
+      <button type="button" class="nav-toggle" id="nav-toggle-btn" aria-label="展开导航" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="nav-menu-wrap" id="nav-menu-wrap">
+        <nav class="nav-links" aria-label="主导航">
+          <a href="./index.html" class="nav-item" id="docs-nav-home">首页</a>
+          <a href="./docs.html" class="nav-item is-active" id="docs-nav-docs">教学文档</a>
+          <a href="#sec-options" class="nav-item" id="docs-nav-options">参数参考</a>
+        </nav>
+
+        <div class="nav-actions">
+          <a
+            href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-sm btn-ghost"
+            id="docs-btn-github"
+          >
+            GitHub
+          </a>
+          <a
+            href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-sm btn-primary"
+            id="docs-btn-download"
+          >
+            下载模板包
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-mobile-bar">
+    <button type="button" class="docs-drawer-btn" id="docs-drawer-toggle" aria-expanded="false">
+      目录导航
+    </button>
+  </div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="文档目录">
+      <div class="docs-search-box">
+        <svg class="docs-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+        </svg>
+        <input
+          type="search"
+          id="docs-search-input"
+          class="docs-search-input"
+          placeholder="搜索语法或参数..."
+          aria-label="搜索文档"
+        />
+        <span class="docs-search-kbd"><kbd>/</kbd></span>
+      </div>
+
+      <ul class="sidebar-nav">
+        <li><a href="#sec-start" class="sidebar-link is-active">一、环境与安装</a></li>
+        <li><a href="#sec-yaml" class="sidebar-link">二、封面与元字段</a></li>
+        <li><a href="#sec-structure" class="sidebar-link">三、分章、标题与语义块</a></li>
+        <li><a href="#sec-writing" class="sidebar-link">四、图表、公式与文献</a></li>
+        <li><a href="#sec-docx" class="sidebar-link">五、Word 导出与代码</a></li>
+        <li><a href="#sec-options" class="sidebar-link">六、参数参考表</a></li>
+      </ul>
+    </aside>
+
+    <main class="docs-main">
+      <h1 class="docs-page-title">使用指南与参数参考</h1>
+      <p class="docs-page-sub">从环境配置、YAML 封面填写到标题、图表、公式及文献引用的完整规范。</p>
+
+      <div id="docs-search-empty" class="note-bar" style="display:none;">
+        未找到匹配内容。 <button type="button" class="btn btn-sm btn-secondary" id="docs-search-reset" style="margin-left:8px;">重置</button>
+      </div>
+
+      <!-- 1. Environment & Quick Start -->
+      <article class="doc-section" id="sec-start">
+        <h2>一、环境与安装</h2>
+
+        <h3>1.1 Docker 环境（推荐新手，免装 TeX 与字体）</h3>
+        <ol>
+          <li>安装并启动 <strong>Docker Desktop</strong>，在 <strong>VS Code</strong> 中安装 <strong>Dev Containers</strong> 扩展。</li>
+          <li>下载最新 Release 的 <code>zufe-thesis.zip</code> 并解压，用 VS Code 打开解压目录。</li>
+          <li>按 <kbd>F1</kbd> 运行 <code>Dev Containers: Reopen in Container</code>，等待首次镜像拉取与字体自动构建完成。</li>
+          <li>打开 <code>index.qmd</code>，点击右上角 <strong>Preview</strong> 即可侧边预览 PDF（输出位于 <code>_output/index.pdf</code>）。</li>
+        </ol>
+
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">Docker 命令行渲染</span>
+            <button type="button" class="copy-btn" data-copy="./.docker/build.cmd --render">复制</button>
+          </div>
+          <pre class="code-body"><code><span class="tok-comment"># 首次自动探测镜像源（GHCR -> 南大 -> DaoCloud）、补齐字体并渲染 PDF</span>
+./.docker/build.cmd --render
+
+<span class="tok-comment"># 日常渲染 PDF / 导出 Word / 断网离线渲染</span>
+docker compose -f .docker/compose.yaml run --rm render
+docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx
+docker run --rm --init --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local</code></pre>
+        </div>
+
+        <div class="note-bar is-warn">
+          本地生成的 <code>zufe-quarto:local</code> 镜像及构建缓存含自动安装的字体，仅供个人学习环境使用，不得公开发布或分享。
+        </div>
+
+        <h3>1.2 本机 Quarto CLI（已有 TeX 环境）</h3>
+        <p>需准备 Quarto <code>1.10.18+</code>、XeLaTeX、配套 BibLaTeX/Biber，并将 <code>simsun.ttf</code>（或 <code>.ttc</code>）、<code>simhei.ttf</code>、<code>simkai.ttf</code>、<code>simfang.ttf</code>、<code>simli.ttf</code> 及 <code>times.ttf</code> / <code>timesbd.ttf</code> / <code>timesi.ttf</code> / <code>timesbi.ttf</code> 放入 <code>_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/</code>。</p>
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">拉取模板与本机渲染</span>
+            <button type="button" class="copy-btn" data-copy="quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">复制</button>
+          </div>
+          <pre class="code-body"><code>mkdir my-thesis &amp;&amp; cd my-thesis
+quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+
+<span class="tok-comment"># 已有项目仅安装扩展：quarto add .../zufe-thesis.zip</span>
+quarto render index.qmd --to zufe-thesis-pdf
+quarto render index.qmd --to zufe-thesis-docx</code></pre>
+        </div>
+      </article>
+
+      <!-- 2. YAML Metadata -->
+      <article class="doc-section" id="sec-yaml">
+        <h2>二、封面与元字段（<code>index.qmd</code>）</h2>
+        <p>在 <code>index.qmd</code> 顶部 YAML 集中填写元数据（注意冒号后留一空格，缩进使用 2 空格）：</p>
+
+        <div class="doc-split">
+          <div class="code-panel">
+            <div class="code-header">
+              <span class="code-filename">index.qmd 顶部 YAML</span>
+              <button type="button" class="copy-btn" data-copy-target="#doc-yaml-code">复制</button>
+            </div>
+            <pre class="code-body"><code id="doc-yaml-code">---
+title: "基于 Quarto 的学位论文协作写作方法"
+author: "示例作者"
+date: "2026-10-01"
+bibliography: references.bib
+zufe-thesis:
+  degree: bachelor       # bachelor | master | doctor
+  report-style: 0        # 本科：0 论文，1/2 专业实践
+  anonymous: false       # true 开启盲审脱敏
+  review-form: append    # append | separate | none
+  title-en: "A Collaborative Thesis Writing Method Based on Quarto"
+  subtitle: "从结构化源文件到可复现的 PDF"
+  subtitle-en: "From Structured Sources to Reproducible PDF"
+  department: "示例学院"
+  major: "示例专业"
+  student-id: "202600000001"  # 加引号保留前导零
+  supervisor: "示例导师"
+  class: "示例班级"
+  keywords-cn: [学位论文, 协作写作, 可复现排版]
+  keywords-en: [thesis, collaborative writing, reproducible typesetting]
+---</code></pre>
+          </div>
+
+          <div class="doc-pdf-card">
+            <div class="doc-pdf-head">实际生成的 PDF 封面</div>
+            <div class="doc-pdf-body">
+              <img src="./assets/pdf-cover.png" alt="自动渲染的本科毕业论文 PDF 封面实拍" width="1287" height="2261" loading="lazy" />
+            </div>
+          </div>
+        </div>
+
+        <ul>
+          <li><strong>长标题封面换行：</strong>使用 <code>title: |</code> 配合行尾 <code>\</code> 换行，并另设单行 <code>abstract-title</code> 供摘要页使用。</li>
+          <li><strong>盲审模式（<code>anonymous: true</code>）：</strong>自动隐去校名与个人信息、省略致谢与封底、不写 PDF Author 属性，并将评阅表改为 <code>separate</code> 单独生成（送审只交论文主文件）。</li>
+        </ul>
+      </article>
+
+      <!-- 3. Chapters, Headings & Special Blocks -->
+      <article class="doc-section" id="sec-structure">
+        <h2>三、分章、标题层级与特殊内容块</h2>
+        <p>各章保存在 <code>article/*.qmd</code>（子文件不再写 YAML 头，图片路径按根目录组织），在 <code>index.qmd</code> 中按顺序引入：</p>
+
+        <div class="code-panel" style="margin-bottom:14px;">
+          <div class="code-header">
+            <span class="code-filename">index.qmd 章节引入与标题规则</span>
+            <button type="button" class="copy-btn" data-copy-target="#doc-include-code">复制</button>
+          </div>
+          <pre class="code-body"><code id="doc-include-code">{{&lt; include article/abstract.qmd &gt;}}
+{{&lt; include article/introduction.qmd &gt;}}
+{{&lt; include article/method.qmd &gt;}}
+{{&lt; include article/conclusion.qmd &gt;}}
+{{&lt; include article/appendix.qmd &gt;}}
+{{&lt; include article/acknowledgements.qmd &gt;}}
+
+<span class="tok-comment"># 标题层级：# 章 / ## 节 / ### 小节</span>
+# 引&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;言 {#sec-introduction}
+## 研究背景
+### 现实背景
+## 补充说明 {.unnumbered .unlisted}</code></pre>
+        </div>
+
+        <ul>
+          <li>两字章名留四格间距请写 <code>&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;</code>，切勿直接写 LaTeX 的 <code>~~~~</code>。</li>
+          <li><strong>特殊内容块</strong>由扩展自动置于固定页序（双语摘要 → 目录 → 正文 → 结论 → 参考文献 → 附录 A/B… → 致谢），块内无需再写 <code># 摘要</code> 或 <code># 结论</code>：</li>
+        </ul>
+
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">摘要、结论、附录与致谢写法</span>
+            <button type="button" class="copy-btn" data-copy-target="#doc-blocks-code">复制</button>
+          </div>
+          <pre class="code-body"><code id="doc-blocks-code">::: {.abstract-cn}
+这里写中文摘要正文。
+:::
+
+::: {.abstract-en}
+Write the English abstract here.
+:::
+
+::: {.thesis-conclusion}
+这里总结研究结果与展望（如需分节使用 ##，自动编号 1、2……）。
+:::
+
+::: {.thesis-appendix title="补充推导"}
+可写多个附录，自动编号 A、B……；内部图表公式自动从 A1、B1 重编号。
+:::
+
+::: {.acknowledgements}
+这里写致谢。
+:::</code></pre>
+        </div>
+      </article>
+
+      <!-- 4. Figures, Tables, Equations & BibTeX -->
+      <article class="doc-section" id="sec-writing">
+        <h2>四、图表、公式与文献引用</h2>
+        <p>使用 <code>{#fig-...}</code>、<code>{#tbl-...}</code>、<code>{#eq-...}</code>、<code>{#sec-...}</code> 定义标识，正文通过 <code>@标识</code> 自动生成编号（图注居下、表题居上）：</p>
+
+        <div class="doc-split">
+          <div class="code-panel">
+            <div class="code-header">
+              <span class="code-filename">图表、公式与引用语法</span>
+              <button type="button" class="copy-btn" data-copy-target="#doc-xref-code">复制</button>
+            </div>
+            <pre class="code-body"><code id="doc-xref-code">![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf){#fig-workflow width=90%}
+
+| 内容 | 维护位置 | 作用 |
+|:---|:---|:---|
+| 封面与作者信息 | 入口文件元数据 | 集中填写题目与作者 |
+| 引用文献 | BibTeX 文献库 | 统一维护引用键与题录 |
+
+: 示例工程的内容分工 {#tbl-files}
+
+$$
+\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.
+$$ {#eq-mean}
+
+流程见 @fig-workflow，分工见 @tbl-files，均值见 @eq-mean；
+文献引用写 [@quarto; @knuth1984]。</code></pre>
+          </div>
+
+          <div class="doc-pdf-card">
+            <div class="doc-pdf-head">实际渲染的 PDF 正文页</div>
+            <div class="doc-pdf-body">
+              <img src="./assets/pdf-method.png" alt="图表与公式实际 PDF 渲染截图" width="1499" height="2300" loading="lazy" />
+            </div>
+          </div>
+        </div>
+
+        <ul>
+          <li><strong>插图位置：</strong>PDF 默认 <code>fig-pos: htbp</code>；单张图可加 <code>fig-pos="H"</code>（就地）或 <code>fig-pos="b"</code>（页底）。</li>
+          <li><strong>文献管理：</strong>从知网、Google Scholar 或 Zotero 导出 BibTeX 条目存入 <code>references.bib</code>（多作者用 <code>and</code> 连接），PDF 与 Word 自动按 <strong>GB/T 7714—2015</strong> 排列在正文/结论后，无需写 <code>\printbibliography</code>；<code>nocite: '@*'</code> 可列出全部条目。</li>
+        </ul>
+      </article>
+
+      <!-- 5. Word Export & Code / Raw LaTeX -->
+      <article class="doc-section" id="sec-docx">
+        <h2>五、Word 导出与代码 / 原生 LaTeX</h2>
+        <ul>
+          <li><strong>Word 目录与编号更新：</strong>导出 <code>_output/index.docx</code> 后用桌面 Word 打开，等待分页完成后右键目录选择“更新域 → 更新整个目录”；修改题注后按 <kbd>Ctrl+A</kbd> 再按 <kbd>F9</kbd> 更新交叉引用。跨页续表可用 <code>续[@tbl-标签]　表题</code>。</li>
+          <li><strong>代码与算法：</strong>仅标注 <code>python</code>、<code>java</code>、<code>cpp</code> 的普通代码围栏自动套用模板 <code>listings</code> 样式；跨页算法与局部生僻字可放入 <code>```{=latex}</code>：</li>
+        </ul>
+
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">代码与原生 LaTeX 示例</span>
+            <button type="button" class="copy-btn" data-copy-target="#doc-latex-code">复制</button>
+          </div>
+          <pre class="code-body"><code id="doc-latex-code">```python
+values = [2, 3, 4]
+print(sum(values) / len(values))
+```
+
+```{=latex}
+\begin{breakablealgorithm}
+  \caption{示例算法}
+  \begin{algorithmic}[1]
+    \State 初始化参数并返回结果
+  \end{algorithmic}
+\end{breakablealgorithm}
+{\mystsong 生僻字：垚瑄} {\mystkaiti 楷体} {\xihei 黑体} {\lishu 隶书}
+```</code></pre>
+        </div>
+      </article>
+
+      <!-- 6. Parameter Reference -->
+      <article class="doc-section" id="sec-options">
+        <h2>六、参数参考</h2>
+        <p>仅 <code>title</code> 必填。可在左上角搜索框按字段名实时筛选。</p>
+
+        <h3>6.1 Quarto 顶层字段</h3>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr><th>字段</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+              <tr data-param-row><td><code>title</code></td><td>中文封面题目（必填）</td></tr>
+              <tr data-param-row><td><code>author</code> / <code>authors</code></td><td>单一作者姓名</td></tr>
+              <tr data-param-row><td><code>date</code></td><td>完成日期（如 <code>"2026-06-01"</code>），自动生成中英文年月</td></tr>
+              <tr data-param-row><td><code>output-file</code></td><td>自定义输出文件名，独立评阅表自动加 <code>-review</code></td></tr>
+              <tr data-param-row><td><code>bibliography</code> / <code>nocite</code></td><td><code>.bib</code> 路径；<code>nocite: '@*'</code> 列出全部文献</td></tr>
+              <tr data-param-row><td><code>format</code></td><td><code>zufe-thesis-pdf</code> 或 <code>zufe-thesis-docx</code></td></tr>
+              <tr data-param-row><td><code>toc</code> / <code>toc-depth</code></td><td>PDF 目录开关（默认 <code>true</code>）与层数（默认 <code>3</code>）</td></tr>
+              <tr data-param-row><td><code>classoption</code> / <code>include-in-header</code></td><td><code>ctexbook</code> 附加选项（不可覆盖 <code>fontset</code>）与自定义导言区 <code>.tex</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>6.2 <code>zufe-thesis:</code> 字段</h3>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
+            </thead>
+            <tbody>
+              <tr data-param-row><td><code>degree</code></td><td><code>bachelor</code> | <code>master</code> | <code>doctor</code></td><td>学位类型与对应评阅表版式</td></tr>
+              <tr data-param-row><td><code>report-style</code></td><td><code>0</code> | <code>1</code> | <code>2</code></td><td>本科毕业论文（<code>0</code>）、专业实践 1 / 2</td></tr>
+              <tr data-param-row><td><code>anonymous</code></td><td><code>false</code> | <code>true</code></td><td>生成盲审匿名稿并自动分离评阅表</td></tr>
+              <tr data-param-row><td><code>review-form</code></td><td><code>append</code> | <code>separate</code> | <code>none</code></td><td>文末附评阅表、单独生成 <code>*-review</code> 或省略</td></tr>
+              <tr data-param-row><td><code>title-en</code> / <code>subtitle</code> / <code>subtitle-en</code></td><td>空</td><td>英文题目与中英文副标题</td></tr>
+              <tr data-param-row><td><code>department</code> / <code>major</code> / <code>class</code></td><td>空</td><td>所在学院、专业与本科班级</td></tr>
+              <tr data-param-row><td><code>student-id</code> / <code>supervisor</code></td><td>空</td><td>学号（加引号保留前导零）与指导教师</td></tr>
+              <tr data-param-row><td><code>keywords-cn</code> / <code>keywords-en</code></td><td>空</td><td>中英文摘要关键词（支持列表或文本）</td></tr>
+              <tr data-param-row><td><code>abstract-title</code></td><td>取 <code>title</code></td><td>单独指定中文摘要页无换行标题</td></tr>
+              <tr data-param-row><td><code>date-cn</code> / <code>date-en</code></td><td>由 <code>date</code> 生成</td><td>覆盖封面与硕博扉页的中英文日期文本</td></tr>
+              <tr data-param-row><td><code>docx-toc</code> / <code>provenance</code></td><td><code>true</code></td><td>Word 可编辑目录开关；具名 PDF 模板属性开关</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="padding-top:0;">
+        <span>ZUFE Thesis Toolkit · 适配浙江财经大学学位论文规范</span>
+        <span><a href="./index.html">返回首页</a> · <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto" target="_blank" rel="noopener noreferrer">GitHub</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./js/main.js"></script>
+  <script src="./js/docs.js"></script>
+</body>
+</html>
