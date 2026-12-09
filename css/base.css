@@ -693,6 +693,10 @@ kbd {
 
 .footer-easter-wrap {
   margin-top: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .footer-easter-badge {
@@ -704,7 +708,7 @@ kbd {
   border: 1px solid var(--color-border-hairline);
   border-radius: 6px;
   box-shadow: var(--shadow-xs);
-  opacity: 0.9;
+  opacity: 0.92;
   transition: transform 220ms var(--ease-out), opacity 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
 }
 
@@ -714,9 +718,13 @@ kbd {
   box-shadow: var(--shadow-sm);
 }
 
+.footer-easter-badge:nth-child(2):hover {
+  transform: translateY(-1.5px) rotate(1deg);
+}
+
 .footer-easter-badge img {
   display: block;
-  height: 46px;
+  height: 48px;
   width: auto;
 }
 
