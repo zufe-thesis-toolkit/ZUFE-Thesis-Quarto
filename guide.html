@@ -11,9 +11,9 @@
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/tokens.css?v=20261209e" />
-  <link rel="stylesheet" href="./css/base.css?v=20261209e" />
-  <link rel="stylesheet" href="./css/docs.css?v=20261209e" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261209f" />
+  <link rel="stylesheet" href="./css/base.css?v=20261209f" />
+  <link rel="stylesheet" href="./css/docs.css?v=20261209f" />
 </head>
 <body>
   <header class="site-header">
@@ -75,6 +75,21 @@
 
   <div class="docs-shell">
     <aside class="docs-sidebar" id="docs-sidebar" aria-label="零基础步骤目录">
+      <div class="docs-search-box">
+        <svg class="docs-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+        </svg>
+        <input
+          type="search"
+          id="docs-search-input"
+          class="docs-search-input"
+          placeholder="搜索入门步骤..."
+          aria-label="搜索快速开始指南"
+        />
+        <span class="docs-search-kbd"><kbd>/</kbd></span>
+      </div>
+
       <p class="sidebar-group-label">零基础 6 步上手</p>
       <ul class="sidebar-nav">
         <li><a href="#guide-step-1" class="sidebar-link is-active"><span class="step-num">1</span>下载安装两款软件</a></li>
@@ -92,6 +107,10 @@
       <p class="docs-page-sub">
         专为从未接触过代码、没装过 VS Code 与 Docker 的纯新手编写。按顺序完成以下 6 步，即可开始写你的浙财论文。
       </p>
+
+      <div id="docs-search-empty" class="note-bar" style="display:none;">
+        未找到匹配内容。 <button type="button" class="btn btn-sm btn-secondary" id="docs-search-reset" style="margin-left:8px;">重置</button>
+      </div>
 
       <!-- STEP 1: Install VS Code & Docker Desktop -->
       <article class="doc-section" id="guide-step-1">
@@ -437,7 +456,7 @@
     </div>
   </footer>
 
-  <script src="./js/main.js?v=20261209e"></script>
-  <script src="./js/docs.js?v=20261209e"></script>
+  <script src="./js/main.js?v=20261209f"></script>
+  <script src="./js/docs.js?v=20261209f"></script>
 </body>
 </html>

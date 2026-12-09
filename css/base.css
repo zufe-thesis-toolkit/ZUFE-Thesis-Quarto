@@ -691,6 +691,35 @@ kbd {
   color: var(--color-text-secondary);
 }
 
+.footer-easter-wrap {
+  margin-top: 15px;
+}
+
+.footer-easter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 7px;
+  background: #ffffff;
+  border: 1px solid var(--color-border-hairline);
+  border-radius: 6px;
+  box-shadow: var(--shadow-xs);
+  opacity: 0.9;
+  transition: transform 220ms var(--ease-out), opacity 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+
+.footer-easter-badge:hover {
+  opacity: 1;
+  transform: translateY(-1.5px) rotate(-1deg);
+  box-shadow: var(--shadow-sm);
+}
+
+.footer-easter-badge img {
+  display: block;
+  height: 46px;
+  width: auto;
+}
+
 .footer-nav-cols {
   display: flex;
   gap: 48px;

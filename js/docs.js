@@ -19,23 +19,38 @@
     });
   }
 
-  // ScrollSpy
+  // ScrollSpy + Immediate Click Activation
   const sections = Array.from(document.querySelectorAll(".doc-section[id]"));
   const navAnchors = Array.from(document.querySelectorAll(".sidebar-link"));
+  let clickLockUntil = 0;
+
+  function setActiveNav(hash) {
+    navAnchors.forEach(function (a) {
+      a.classList.toggle("is-active", a.getAttribute("href") === hash);
+    });
+  }
+
+  navAnchors.forEach(function (a) {
+    a.addEventListener("click", function () {
+      const href = a.getAttribute("href");
+      if (href && href.startsWith("#")) {
+        clickLockUntil = Date.now() + 520;
+        setActiveNav(href);
+      }
+    });
+  });
 
   if ("IntersectionObserver" in window && sections.length > 0) {
     const observer = new IntersectionObserver(
       function (entries) {
+        if (Date.now() < clickLockUntil) return;
         entries.forEach(function (entry) {
           if (entry.isIntersecting) {
-            const id = "#" + entry.target.id;
-            navAnchors.forEach(function (a) {
-              a.classList.toggle("is-active", a.getAttribute("href") === id);
-            });
+            setActiveNav("#" + entry.target.id);
           }
         });
       },
-      { rootMargin: "-90px 0px -70% 0px", threshold: 0 }
+      { rootMargin: "-90px 0px -68% 0px", threshold: 0 }
     );
     sections.forEach(function (sec) {
       observer.observe(sec);
