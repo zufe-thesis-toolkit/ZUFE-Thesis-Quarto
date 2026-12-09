@@ -1,0 +1,20 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor and IDE directories
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Local preview and temporary files
+.work/
+.venv/
+__pycache__/
+*.pyc
+*.log
+*.tmp
+*.bak
