@@ -667,7 +667,7 @@ kbd {
 }
 
 .footer-brand {
-  max-width: 420px;
+  max-width: 440px;
 }
 
 .footer-brand-row {
@@ -692,7 +692,7 @@ kbd {
 }
 
 .footer-easter-wrap {
-  margin-top: 15px;
+  margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -703,12 +703,12 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 5px 7px;
+  padding: 6px 8px;
   background: #ffffff;
   border: 1px solid var(--color-border-hairline);
   border-radius: 6px;
   box-shadow: var(--shadow-xs);
-  opacity: 0.92;
+  opacity: 0.94;
   transition: transform 220ms var(--ease-out), opacity 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
 }
 
@@ -724,8 +724,22 @@ kbd {
 
 .footer-easter-badge img {
   display: block;
-  height: 48px;
+  height: 52px;
   width: auto;
+}
+
+.footer-easter-badge.is-poster {
+  padding: 3px;
+}
+
+.footer-easter-badge.is-poster img {
+  height: 74px;
+  width: auto;
+  border-radius: 3px;
+}
+
+.footer-easter-badge.is-poster:hover {
+  transform: translateY(-2px) rotate(-1.2deg) scale(1.03);
 }
 
 .footer-nav-cols {
