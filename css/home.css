@@ -10,13 +10,13 @@
 
 .hero-split {
   display: grid;
-  grid-template-columns: 0.93fr 1.07fr;
-  gap: 38px;
+  grid-template-columns: 0.96fr 1.04fr;
+  gap: 36px;
   align-items: center;
 }
 
 .hero-copy {
-  max-width: 540px;
+  max-width: 550px;
   min-width: 0;
 }
 
@@ -30,12 +30,13 @@
 }
 
 .hero-title {
-  margin: 0 0 14px;
-  font-size: clamp(1.75rem, 2.95vw, 2.62rem);
+  margin: 0 0 16px;
+  font-size: clamp(1.95rem, 3.45vw, 2.98rem);
   font-weight: 760;
-  line-height: 1.22;
-  letter-spacing: -0.028em;
+  line-height: 1.32;
+  letter-spacing: -0.025em;
   color: var(--color-text-primary);
+  white-space: nowrap;
 }
 
 .hero-subtitle {
@@ -515,6 +516,11 @@
 @media (max-width: 600px) {
   .hero {
     padding: 36px 0 40px;
+  }
+
+  .hero-title {
+    font-size: clamp(1.62rem, 7.6vw, 2.25rem);
+    white-space: normal;
   }
 
   .hero-support-grid {
