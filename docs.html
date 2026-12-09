@@ -11,9 +11,9 @@
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/tokens.css" />
-  <link rel="stylesheet" href="./css/base.css" />
-  <link rel="stylesheet" href="./css/docs.css" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261209a" />
+  <link rel="stylesheet" href="./css/base.css?v=20261209a" />
+  <link rel="stylesheet" href="./css/docs.css?v=20261209a" />
 </head>
 <body>
   <header class="site-header">
@@ -148,40 +148,46 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
         </div>
       </article>
 
-      <!-- 2. YAML Metadata (Strict 50%/50% Equal-Width & Equal-Height with Complete A4 Sheet) -->
+      <!-- 2. YAML Metadata (Interactive Hover Sync + Line Numbers + Complete A4 Cover) -->
       <article class="doc-section" id="sec-yaml">
         <h2>二、封面与元字段（<code>index.qmd</code>）</h2>
-        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项（左右各占 50% 对照完整 A4 输出页）：</p>
+        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项（悬停任意字段可查看右侧完整 A4 封面对应位置与说明）：</p>
 
         <div class="doc-split">
           <div class="code-panel">
             <div class="code-header">
-              <span class="code-filename">index.qmd 顶部 YAML</span>
+              <span class="code-filename">
+                <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                index.qmd
+                <span class="code-hint-pill">悬停高亮解析</span>
+              </span>
               <button type="button" class="copy-btn" data-copy-target="#doc-yaml-code">复制</button>
             </div>
-            <pre class="code-body" style="line-height:1.82;"><code id="doc-yaml-code"><span class="tok-punct">---</span>
-<span class="tok-key">title</span>: <span class="tok-str">"基于 Quarto 的学位论文协作写作方法"</span>
-<span class="tok-key">author</span>: <span class="tok-str">"示例作者"</span>
-<span class="tok-key">date</span>: <span class="tok-str">"2026-10-01"</span>
-<span class="tok-key">bibliography</span>: <span class="tok-str">references.bib</span>
-<span class="tok-key">zufe-thesis</span>:
-  <span class="tok-key">degree</span>: <span class="tok-tag">bachelor</span>       <span class="tok-comment"># bachelor | master | doctor</span>
-  <span class="tok-key">report-style</span>: <span class="tok-tag">0</span>        <span class="tok-comment"># 本科：0 论文，1/2 专业实践</span>
-  <span class="tok-key">anonymous</span>: <span class="tok-tag">false</span>       <span class="tok-comment"># true 开启盲审脱敏</span>
-  <span class="tok-key">review-form</span>: <span class="tok-tag">append</span>    <span class="tok-comment"># append | separate | none</span>
-  <span class="tok-key">title-en</span>: <span class="tok-str">"A Collaborative Thesis Writing Method Based on Quarto"</span>
-  <span class="tok-key">subtitle</span>: <span class="tok-str">"从结构化源文件到可复现的 PDF"</span>
-  <span class="tok-key">subtitle-en</span>: <span class="tok-str">"From Structured Sources to Reproducible PDF"</span>
-  <span class="tok-key">department</span>: <span class="tok-str">"示例学院"</span>
-  <span class="tok-key">major</span>: <span class="tok-str">"示例专业"</span>
-  <span class="tok-key">student-id</span>: <span class="tok-str">"202600000001"</span>
-  <span class="tok-key">supervisor</span>: <span class="tok-str">"示例导师"</span>
-  <span class="tok-key">class</span>: <span class="tok-str">"示例班级"</span>
-  <span class="tok-key">keywords-cn</span>: [学位论文, 协作写作, 可复现排版]
-  <span class="tok-key">keywords-en</span>: [thesis, collaborative writing, reproducible typesetting]
-<span class="tok-punct">---</span></code></pre>
+            <div class="code-body has-lines" id="doc-yaml-code" role="region" aria-label="index.qmd YAML 元数据">
+              <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-title" data-tip-code="title（必填）" data-tip-desc="中文封面主标题；长题目需指定断行时可用 title: | 配合行尾 \ 换行，并另设 abstract-title。"><span class="tok-key">title</span>: <span class="tok-str">"基于 Quarto 的学位论文协作写作方法"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-author" data-tip-code="author" data-tip-desc="论文作者姓名，同时自动预填至文末或独立评阅表的姓名栏。"><span class="tok-key">author</span>: <span class="tok-str">"示例作者"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-date" data-tip-code="date" data-tip-desc="YYYY-MM-DD 格式日期，自动转换为中文封面“2026 年 10 月”及硕博英文扉页“October 2026”。"><span class="tok-key">date</span>: <span class="tok-str">"2026-10-01"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-bib" data-tip-code="bibliography" data-tip-desc="指定 BibTeX 参考文献库文件路径（相对于根入口 index.qmd）。"><span class="tok-key">bibliography</span>: <span class="tok-str">references.bib</span></span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="tok-key">zufe-thesis</span>:</span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-degree" data-tip-code="degree" data-tip-desc="学位级别：bachelor（本科）、master（硕士）或 doctor（博士占位模板），自动切换封面、扉页与评阅表规格。"><span class="tok-key">degree</span>: <span class="tok-tag">bachelor</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-degree" data-tip-code="report-style" data-tip-desc="本科类型：0 为本科毕业论文（设计），1 / 2 分别为专业实践一、专业实践二。"><span class="tok-key">report-style</span>: <span class="tok-tag">0</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-emblem" data-tip-code="anonymous（盲审开关）" data-tip-desc="设为 true 时自动隐去右上角校徽校名、个人与导师信息，省略致谢并自动将评阅表分离为独立文件。"><span class="tok-key">anonymous</span>: <span class="tok-tag">false</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-review" data-tip-code="review-form" data-tip-desc="评阅表模式：append（默认附在文末）、separate（生成独立 *-review 文件）或 none（省略）。"><span class="tok-key">review-form</span>: <span class="tok-tag">append</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-en" data-tip-code="title-en" data-tip-desc="英文主标题，自动排印在英文摘要页顶部与硕博英文扉页。"><span class="tok-key">title-en</span>: <span class="tok-str">"A Collaborative Thesis Writing Method Based on Quarto"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-sub" data-tip-code="subtitle" data-tip-desc="中文副标题，封面自动添加破折号排印；省略或留空时自动隐藏副标题行。"><span class="tok-key">subtitle</span>: <span class="tok-str">"从结构化源文件到可复现的 PDF"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-en" data-tip-code="subtitle-en" data-tip-desc="英文副标题，用于英文摘要页与硕博英文扉页。"><span class="tok-key">subtitle-en</span>: <span class="tok-str">"From Structured Sources to Reproducible PDF"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-dept" data-tip-code="department" data-tip-desc="所在学院名称，同步填入封面与评阅表。"><span class="tok-key">department</span>: <span class="tok-str">"示例学院"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-major" data-tip-code="major" data-tip-desc="专业名称，同步填入封面与评阅表。"><span class="tok-key">major</span>: <span class="tok-str">"示例专业"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-id" data-tip-code="student-id" data-tip-desc="学生学号，请务必保留英文双引号以免丢失开头的 0。"><span class="tok-key">student-id</span>: <span class="tok-str">"202600000001"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-super" data-tip-code="supervisor" data-tip-desc="指导教师姓名与职称。"><span class="tok-key">supervisor</span>: <span class="tok-str">"示例导师"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-class" data-tip-code="class" data-tip-desc="本科所在班级名称（硕博模板无需设置）。"><span class="tok-key">class</span>: <span class="tok-str">"示例班级"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-kw" data-tip-code="keywords-cn" data-tip-desc="中文摘要关键词列表，编译时自动以中文分号连接排印在中文摘要下方。"><span class="tok-key">keywords-cn</span>: [学位论文, 协作写作, 可复现排版]</span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-kw" data-tip-code="keywords-en" data-tip-desc="英文摘要关键词列表，保留输入大小写并以英文分号连接。"><span class="tok-key">keywords-en</span>: [thesis, collaborative writing, reproducible typesetting]</span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
+            </div>
             <div class="code-footer-note">
-              <span>学号请用双引号包裹以保留前导零；仅 title 为必填项</span>
+              <span>悬停任意 YAML 键值，查看字段用途与右侧封面对应区域</span>
             </div>
           </div>
 
@@ -193,6 +199,17 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
                 <img src="./assets/pdf-cover.png" alt="自动渲染的本科毕业论文完整 A4 封面" width="1819" height="2573" />
+                <div class="pdf-hl-box" data-pdf-zone="cov-emblem" style="left:59.3%;top:7.1%;width:23.8%;height:14.1%;" title="校徽与校名（盲审自动脱敏）"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-degree" style="left:18.91%;top:26.23%;width:62.23%;height:3.96%;" title="学位与稿件类型标题"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-title" style="left:20.34%;top:37.70%;width:59.15%;height:3.11%;" title="论文中文题目"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-sub" style="left:28.31%;top:42.36%;width:43.05%;height:2.64%;" title="论文中文副标题"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-author" style="left:24.19%;top:56.32%;width:52.45%;height:3.54%;" title="学生姓名"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-id" style="left:24.19%;top:60.40%;width:52.45%;height:3.54%;" title="学号"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-super" style="left:24.19%;top:64.52%;width:52.45%;height:3.54%;" title="指导教师"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-dept" style="left:24.19%;top:68.64%;width:52.45%;height:3.54%;" title="所在学院"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-major" style="left:24.19%;top:72.72%;width:52.45%;height:3.54%;" title="专业名称"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-class" style="left:24.19%;top:76.84%;width:52.45%;height:3.54%;" title="班级"></div>
+                <div class="pdf-hl-box" data-pdf-zone="cov-date" style="left:42.50%;top:87.45%;width:14.57%;height:2.45%;" title="完成年月"></div>
               </div>
             </div>
           </div>
@@ -254,44 +271,52 @@ English abstract text.
         </div>
       </article>
 
-      <!-- 4. Figures, Tables, Equations & BibTeX (Strict 50%/50% Equal-Width & Equal-Height) -->
+      <!-- 4. Figures, Tables, Equations & BibTeX (Directly Reusing Interactive Section 01 & 02!) -->
       <article class="doc-section" id="sec-writing">
         <h2>四、图表、公式与文献引用</h2>
-        <p>以 <code>{#fig-...}</code>、<code>{#tbl-...}</code>、<code>{#eq-...}</code>、<code>{#sec-...}</code> 绑定标识，正文用 <code>@标识</code> 引用（图注居下、表题居上）：</p>
+        <p>以 <code>{#fig-...}</code>、<code>{#tbl-...}</code>、<code>{#eq-...}</code>、<code>{#sec-...}</code> 绑定标识，正文用 <code>@标识</code> 引用（悬停代码或右侧页面查看双向联动）：</p>
 
+        <h3>4.1 多级标题、图表与公式交叉引用</h3>
         <div class="doc-split">
           <div class="code-panel">
             <div class="code-header">
-              <span class="code-filename">article/method.qmd</span>
+              <span class="code-filename">
+                <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                article/method.qmd
+                <span class="code-hint-pill">悬停高亮解析</span>
+              </span>
               <button type="button" class="copy-btn" data-copy-target="#doc-xref-code">复制</button>
             </div>
-            <pre class="code-body" style="line-height:1.78;"><code id="doc-xref-code"><span class="tok-tag"># 写作方法与实现 {#sec-method}</span>
-<span class="tok-tag">## 从源文件到成品</span>
-
-<span class="tok-ref">@fig-workflow</span> 展示最小工作流程。
-
-![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf)<span class="tok-ref">{#fig-workflow width=90%}</span>
-
-共享配置、章节内容和文献库的职责见 <span class="tok-ref">@tbl-files</span>。
-
-| 内容 | 维护位置 | 作用 |
-|:---|:---|:---|
-| 封面与作者信息 | 入口文件元数据 | 集中填写题目、作者、导师与日期 |
-| 正文章节 | 独立 QMD 文件 | 分工写作并保留清晰的修改记录 |
-| 引用文献 | BibTeX 文献库 | 统一维护引用键与文献内容 |
-| 图表资源 | 资源目录 | 保存可被论文引用的图片 |
-
-: 示例工程的内容分工 <span class="tok-ref">{#tbl-files}</span>
-
-<span class="tok-tag">## 公式与交叉引用</span>
-
-对于一组示例观测值 $x_1,\ldots,x_n$，算术平均值定义为
-
-$$
-\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.
-$$ <span class="tok-ref">{#eq-mean}</span>
-
-<span class="tok-ref">@eq-mean</span> 仅用于演示公式编号；文献写 <span class="tok-ref">[@quarto; @knuth1984]</span>。</code></pre>
+            <div class="code-body has-lines" id="doc-xref-code" role="region" aria-label="article/method.qmd 源代码">
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-tag" data-sync="h1" data-tip-code="# 一级标题（章）" data-tip-desc="单个 # 声明论文的一级“章”标题，自动生成章号并按校规排版。"># 写作方法与实现</span> <span class="qmd-hotspot tok-ref" data-sync="h1" data-tip-code="{#sec-...} 章节标签" data-tip-desc="花括号内加 #sec- 前缀绑定章节标签，供后文 @sec-method 引用。">{#sec-method}</span></span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-tag" data-sync="h2-1" data-tip-code="## 二级标题（节）" data-tip-desc="两个 ## 声明“节”（三级小节用 ###），自动编号为 2.1 并收入目录。">## 从源文件到成品</span></span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-ref" data-sync="fig-ref" data-tip-code="@fig-... 正文插图引用" data-tip-desc="使用 @ 加图片标签在正文中引用，编译时自动替换为“图 2.1”。">@fig-workflow</span> 展示最小工作流程。QMD 文件保存正文与结构，Quarto 解析元数据、引用和交叉引用，XeLaTeX 按模板生成 PDF。插图为本项目原创的简化流程示意图。</span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="fig-img" data-tip-code="![图注](路径) Markdown 插图" data-tip-desc="支持矢量 PDF 与 PNG；单张图可附加 fig-pos=&quot;H&quot;（就地）或 &quot;b&quot;（页底）。">![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf)</span><span class="qmd-hotspot tok-ref" data-sync="fig-tag" data-tip-code="{#fig-...} 井号插图标签" data-tip-desc="花括号内以 #fig- 声明插图标签，自动生成“图 2.1”编号并将图注排在图片下方。">{#fig-workflow width=90%}</span></span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content">共享配置、章节内容和文献库的职责见 <span class="qmd-hotspot tok-ref" data-sync="tbl-ref" data-tip-code="@tbl-... 正文表格引用" data-tip-desc="使用 @ 加表格标签引用，自动输出“表 2.1”。">@tbl-files</span>。文件拆分用于方便协作，不改变论文最终阅读顺序。</span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-tbl-rows" data-sync="tbl-body" data-tip-code="| 列1 | 列2 | Markdown 管道表" data-tip-desc="纯文本竖线绘制表格，自动渲染为顶底粗线、栏目细线的标准三线表。">| 内容 | 维护位置 | 作用 |</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-tbl-rows" data-sync="tbl-body">|:---|:---|:---|</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-tbl-rows" data-sync="tbl-body">| 封面与作者信息 | 入口文件元数据 | 集中填写题目、作者、导师与日期 |</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-tbl-rows" data-sync="tbl-body">| 正文章节 | 独立 QMD 文件 | 分工写作并保留清晰的修改记录 |</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-tbl-rows" data-sync="tbl-body">| 引用文献 | BibTeX 文献库 | 统一维护引用键与文献内容 |</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-tbl-rows" data-sync="tbl-body">| 图表资源 | 资源目录 | 保存可被论文引用的图片 |</span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="tbl-tag" data-tip-code=": 表题文字" data-tip-desc="冒号定义表题，扩展自动将表题置于三线表正上方。">: 示例工程的内容分工</span> <span class="qmd-hotspot tok-ref" data-sync="tbl-tag" data-tip-code="{#tbl-...} 井号表格标签" data-tip-desc="花括号内 #tbl- 前缀声明表格对象，自动为上方表题生成“表 2.1”编号。">{#tbl-files}</span></span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-tag" data-sync="h2-2" data-tip-code="## 二级标题（节）" data-tip-desc="同一章内自动递增编号为 2.2。">## 公式与交叉引用</span></span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content">对于一组示例观测值 <span class="qmd-hotspot" data-sync="eq-inline" data-tip-code="$...$ 行内数学公式" data-tip-desc="单美元符号包裹行内数学表达式。">$x_1,\ldots,x_n$</span>，算术平均值定义为</span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-eq-rows" data-sync="eq-def" data-tip-code="$$ ... $$ 独立展示公式" data-tip-desc="双美元符号包裹独立行间公式，占满版芯行宽居中排印。">$$</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-eq-rows" data-sync="eq-def">\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.</span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="eq-def" data-tip-code="$$ 结束公式块" data-tip-desc="结束独立公式并紧接声明标签。">$$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-def" data-tip-code="{#eq-...} 井号公式标签" data-tip-desc="花括号内 #eq- 前缀声明编号公式，在版芯最右侧生成章序号 (2.1)。">{#eq-mean}</span></span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-ref" data-sync="eq-ref" data-tip-code="@eq-... 正文公式引用" data-tip-desc="正文输入 @eq-mean 自动输出“式 2.1”。">@eq-mean</span> 仅用于演示公式编号。正式论文应清楚说明变量的含义、单位与适用条件，并对实际方法给出充分依据。</span></div>
+            </div>
             <div class="code-footer-note">
               <span>单张插图可附加 fig-pos="H"（就地）或 fig-pos="b"（页底）</span>
             </div>
@@ -305,13 +330,73 @@ $$ <span class="tok-ref">{#eq-mean}</span>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
                 <img src="./assets/pdf-method.png" alt="图表与公式完整 A4 页面渲染截图" width="1819" height="2573" />
+                <div class="pdf-hl-box" data-pdf-zone="h1" style="left:38.54%;top:16.09%;width:22.87%;height:2.64%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="h2-1" style="left:11.27%;top:21.69%;width:22.54%;height:2.37%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="fig-ref" style="left:15.61%;top:25.42%;width:5.55%;height:2.10%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="fig-img" style="left:16.27%;top:31.79%;width:64.76%;height:5.36%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="fig-tag" style="left:28.70%;top:41.97%;width:42.83%;height:2.25%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="tbl-ref" style="left:50.30%;top:47.77%;width:5.44%;height:1.98%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="tbl-tag" style="left:36.72%;top:54.48%;width:26.50%;height:1.98%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="tbl-body" style="left:21.66%;top:56.78%;width:56.62%;height:13.25%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="h2-2" style="left:11.27%;top:71.59%;width:22.37%;height:2.41%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-inline" style="left:34.19%;top:75.40%;width:9.40%;height:2.02%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-def" style="left:11.82%;top:79.44%;width:76.64%;height:4.78%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-ref" style="left:15.50%;top:84.88%;width:5.83%;height:1.98%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h3>4.2 BibTeX 参考文献库（<code>references.bib</code>）</h3>
+        <div class="doc-split">
+          <div class="code-panel">
+            <div class="code-header">
+              <span class="code-filename">
+                <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                references.bib
+                <span class="code-hint-pill">悬停高亮解析</span>
+              </span>
+              <button type="button" class="copy-btn" data-copy-target="#doc-bib-code">复制</button>
+            </div>
+            <div class="code-body has-lines" id="doc-bib-code" role="region" aria-label="references.bib 源代码">
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2" data-tip-code="@book{knuth1984, ...}" data-tip-desc="专著题录；正文中以 [@knuth1984] 引用，自动按出现顺序排为 [2] 并生成 [M] 标识。"><span class="tok-tag">@book</span>{<span class="tok-ref">knuth1984</span>,</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2">  <span class="tok-key">author</span>    = {Knuth, Donald E.},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2">  <span class="tok-key">title</span>     = {The TeXbook},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2">  <span class="tok-key">year</span>      = {1984},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2">  <span class="tok-key">publisher</span> = {Addison-Wesley},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2">  <span class="tok-key">location</span>  = {Reading, MA},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2">  <span class="tok-key">isbn</span>      = {9780201134483}</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-knuth" data-sync="ref-2">}</span></div>
+              <div class="code-line"><span class="code-line-content"></span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-quarto" data-sync="ref-1" data-tip-code="@online{quarto, ...}" data-tip-desc="网络文献题录；正文中以 [@quarto; @knuth1984] 先引用本条，自动编为 [1] 并排印 [EB/OL]。"><span class="tok-tag">@online</span>{<span class="tok-ref">quarto</span>,</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-quarto" data-sync="ref-1">  <span class="tok-key">author</span>  = {{Posit PBC}},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-quarto" data-sync="ref-1">  <span class="tok-key">title</span>   = {Quarto},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-quarto" data-sync="ref-1">  <span class="tok-key">url</span>     = {https://quarto.org/},</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-quarto" data-sync="ref-1">  <span class="tok-key">urldate</span> = {2026-10-28}</span></div>
+              <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-quarto" data-sync="ref-1">}</span></div>
+            </div>
+            <div class="code-footer-note">
+              <span>正文使用 [@quarto; @knuth1984] 引用；nocite: '@*' 可列出全部条目</span>
+            </div>
+          </div>
+
+          <div class="pdf-shot-card">
+            <div class="pdf-shot-bar">
+              <span>_output/index.pdf · 参考文献页实拍</span>
+              <span>GB/T 7714—2015</span>
+            </div>
+            <div class="pdf-shot-body">
+              <div class="pdf-paper-wrap">
+                <img src="./assets/pdf-references.png" alt="参考文献页实际 PDF 渲染截图" width="1819" height="1220" />
+                <div class="pdf-hl-box" data-pdf-zone="ref-1" style="left:15.94%;top:46.56%;width:53.99%;height:4.51%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="ref-2" style="left:15.94%;top:52.13%;width:60.14%;height:4.51%;"></div>
               </div>
             </div>
           </div>
         </div>
 
         <ul>
-          <li><strong>文献规则：</strong><code>references.bib</code> 由 PDF（BibLaTeX/Biber）和 Word（CSL）按 <strong>GB/T 7714—2015</strong> 自动排于正文/结论后，勿重复写 <code>\printbibliography</code>；<code>nocite: '@*'</code> 可列出全部条目。</li>
+          <li><strong>文献规则：</strong>PDF（BibLaTeX/Biber）与 Word（CSL）均按 <strong>GB/T 7714—2015</strong> 自动置于正文与结论之后，勿手写 <code>\printbibliography</code>。</li>
         </ul>
       </article>
 
@@ -447,7 +532,7 @@ print(sum(values) / len(values))
     </div>
   </footer>
 
-  <script src="./js/main.js"></script>
-  <script src="./js/docs.js"></script>
+  <script src="./js/main.js?v=20261209a"></script>
+  <script src="./js/docs.js?v=20261209a"></script>
 </body>
 </html>
