@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>从零开始（零基础新手入门）— ZUFE-Thesis-Quarto</title>
+  <meta
+    name="description"
+    content="完全零基础也能看懂的 ZUFE-Thesis-Quarto 入门指南：从下载安装 VS Code 与 Docker Desktop，到打开模板、改封面、写标题图表公式及导入知网文献。"
+  />
+  <link rel="icon" href="./assets/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/docs.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a href="./index.html" class="brand-link" id="guide-nav-brand">
+        <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" class="brand-logo" width="34" height="34" />
+        <span class="brand-title-group">
+          <span>ZUFE Thesis Quarto</span>
+          <span class="brand-version">v2.1.4</span>
+        </span>
+      </a>
+
+      <button type="button" class="nav-toggle" id="nav-toggle-btn" aria-label="展开导航" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <div class="nav-menu-wrap" id="nav-menu-wrap">
+        <nav class="nav-links" aria-label="主导航">
+          <a href="./index.html" class="nav-item" id="guide-nav-home">首页</a>
+          <a href="./guide.html" class="nav-item is-active" id="guide-nav-guide">从零开始</a>
+          <a href="./docs.html" class="nav-item" id="guide-nav-docs">参考文档</a>
+          <a href="./docs.html#sec-options" class="nav-item" id="guide-nav-options">参数速查</a>
+        </nav>
+
+        <div class="nav-actions">
+          <a
+            href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-sm btn-ghost"
+            id="guide-btn-github"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+            </svg>
+            GitHub
+          </a>
+          <a href="#guide-step-1" class="btn btn-sm btn-primary" id="guide-btn-start">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            快速开始
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-mobile-bar">
+    <button type="button" class="docs-drawer-btn" id="docs-drawer-toggle" aria-expanded="false">
+      入门步骤目录
+    </button>
+  </div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="零基础步骤目录">
+      <p class="sidebar-group-label">零基础 6 步上手</p>
+      <ul class="sidebar-nav">
+        <li><a href="#guide-step-1" class="sidebar-link is-active"><span class="step-num">1</span>下载安装两款软件</a></li>
+        <li><a href="#guide-step-2" class="sidebar-link"><span class="step-num">2</span>下载并解压论文模板</a></li>
+        <li><a href="#guide-step-3" class="sidebar-link"><span class="step-num">3</span>一键启动并预览 PDF</a></li>
+        <li><a href="#guide-step-4" class="sidebar-link"><span class="step-num">4</span>修改你的封面信息</a></li>
+        <li><a href="#guide-step-5" class="sidebar-link"><span class="step-num">5</span>写标题、图表与公式</a></li>
+        <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>导入知网文献与导出 Word</a></li>
+      </ul>
+    </aside>
+
+    <main class="docs-main">
+      <p class="docs-page-kicker">ZERO-EXPERIENCE ONBOARDING</p>
+      <h1 class="docs-page-title">从零开始</h1>
+      <p class="docs-page-sub">
+        专为从未接触过代码、没装过 VS Code 与 Docker 的纯新手编写。按顺序完成以下 6 步，即可开始写你的浙财论文。
+      </p>
+
+      <!-- STEP 1: Install VS Code & Docker Desktop -->
+      <article class="doc-section" id="guide-step-1">
+        <span class="doc-step-pill">STEP 1 · 装好工具（只需装一次）</span>
+        <h2>下载并安装 Docker Desktop 与 VS Code</h2>
+        <p>我们采用全自动容器方案，你<strong>不需要</strong>自己装庞大的 LaTeX，也<strong>不需要</strong>自己找任何字体，只需在电脑上装好下面两款免费软件：</p>
+
+        <div class="download-cards">
+          <div class="download-card">
+            <div>
+              <h3>1. 安装 Docker Desktop（后台排版引擎）</h3>
+              <p>
+                前往官网下载对应你电脑系统（Windows 或 Mac）的安装包，双击一路点击下一步安装（若 Windows 提示需重启电脑，请重启一次）。<br />
+                <strong>确认成功：</strong>打开 Docker Desktop，看到左下角状态条变为绿色（显示 <code>Engine running</code>），把它最小化挂在后台即可。
+              </p>
+            </div>
+            <div>
+              <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">
+                前往下载 Docker Desktop ↗
+              </a>
+            </div>
+          </div>
+
+          <div class="download-card">
+            <div>
+              <h3>2. 安装 VS Code（写作编辑器）及插件</h3>
+              <p>
+                下载并安装 Visual Studio Code。打开软件后，点击界面<strong>最左侧竖排的「四个小方块（扩展）」图标</strong>（快捷键 <kbd>Ctrl+Shift+X</kbd>）：<br />
+                在左上角搜索框输入 <code>Dev Containers</code>，点击第一个微软官方插件的蓝色 <strong>Install（安装）</strong> 按钮。
+              </p>
+            </div>
+            <div>
+              <a href="https://code.visualstudio.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">
+                前往下载 VS Code ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 2: Download & Unzip Template -->
+      <article class="doc-section" id="guide-step-2">
+        <span class="doc-step-pill">STEP 2 · 获取论文文件夹</span>
+        <h2>下载论文模板压缩包并用 VS Code 打开</h2>
+        <ol>
+          <li>
+            点击直接下载最新版模板压缩包：<a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip"><strong>点击下载 zufe-thesis.zip</strong></a>。
+          </li>
+          <li>
+            下载完成后，在 <code>zufe-thesis.zip</code> 上<strong>右键选择「全部解压缩」</strong>，解压到桌面或你的文档目录（例如命名为 <code>我的毕业论文</code>）。<strong>注意：一定要先解压出来，不要直接在压缩软件窗口里双击文件！</strong>
+          </li>
+          <li>
+            打开 VS Code，点击左上角菜单栏的 <strong>File（文件）→ Open Folder（打开文件夹）</strong>，选中你刚才解压出来的那个文件夹（点进去能看到 <code>index.qmd</code> 和 <code>article</code> 的那一层），点击「选择文件夹」。
+          </li>
+        </ol>
+      </article>
+
+      <!-- STEP 3: Reopen in Container & Preview -->
+      <article class="doc-section" id="guide-step-3">
+        <span class="doc-step-pill">STEP 3 · 启动自动排版与实时预览</span>
+        <h2>一键进入容器，生成你的第一份论文 PDF</h2>
+        <ol>
+          <li>
+            在 VS Code 打开文件夹后，右下角会自动弹出一个提示框，直接点击蓝色的 <strong><code>Reopen in Container</code></strong> 按钮。<br />
+            <em>（如果右下角没看到弹窗：按一下键盘上的 <kbd>F1</kbd> 或 <kbd>Ctrl+Shift+P</kbd>，在顶部输入框输入 <code>Reopen in Container</code> 并按回车。）</em>
+          </li>
+          <li>
+            <strong>第一次启动请耐心等待 2～5 分钟：</strong>此时软件正在自动连接国内高速镜像源，并自动帮你下载配齐宋体、黑体、楷体、仿宋、隶书等全部论文标准字体。<strong>这个过程只会在第一次发生，以后每天打开只需 2 秒钟。</strong>
+          </li>
+          <li>
+            加载完成后，点击左侧文件列表中的 <strong><code>index.qmd</code></strong>，再点击编辑器右上角的 <strong><code>Preview</code>（预览图标）</strong>——右侧就会立刻生成排好版的论文 PDF（如下图所示），同时成品 PDF 文件已自动保存在你文件夹的 <code>_output/index.pdf</code> 中！
+          </li>
+        </ol>
+
+        <div class="pdf-shot-card" style="margin-top:14px;">
+          <div class="pdf-shot-bar">
+            <span>VS Code 左侧编辑正文、右侧实时预览 PDF 界面实拍</span>
+            <span>Dev Containers</span>
+          </div>
+          <div class="pdf-shot-body" style="padding:16px;">
+            <div class="pdf-paper-wrap">
+              <img src="./assets/vscode-preview.png" alt="VS Code 左侧编辑 QMD、右侧实时预览 PDF 实拍" width="1400" height="860" loading="lazy" />
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 4: Edit Cover Metadata (50%/50% Aligned) -->
+      <article class="doc-section" id="guide-step-4">
+        <span class="doc-step-pill">STEP 4 · 填写封面资料</span>
+        <h2>在 <code>index.qmd</code> 顶部修改你的封面信息</h2>
+        <p>点开 <code>index.qmd</code>，最上面两条 <code>---</code> 之间的文字就是封面信息。<strong>你只需要把双引号 <code>"..."</code> 里的示例文字改成你自己的信息</strong>，按 <kbd>Ctrl+S</kbd> 保存即可：</p>
+
+        <div class="doc-split">
+          <div class="code-panel">
+            <div class="code-header">
+              <span class="code-filename">index.qmd 封面填写处</span>
+              <button type="button" class="copy-btn" data-copy-target="#guide-yaml-code">复制</button>
+            </div>
+            <pre class="code-body" style="line-height:1.8;"><code id="guide-yaml-code"><span class="tok-punct">---</span>
+<span class="tok-key">title</span>: <span class="tok-str">"基于 Quarto 的学位论文协作写作方法"</span>
+<span class="tok-key">author</span>: <span class="tok-str">"示例作者"</span>
+<span class="tok-key">date</span>: <span class="tok-str">"2026-10-01"</span>
+<span class="tok-key">bibliography</span>: <span class="tok-str">references.bib</span>
+<span class="tok-key">zufe-thesis</span>:
+  <span class="tok-key">degree</span>: <span class="tok-tag">bachelor</span>       <span class="tok-comment"># 本科 bachelor | 硕士 master</span>
+  <span class="tok-key">report-style</span>: <span class="tok-tag">0</span>        <span class="tok-comment"># 0 毕业论文 | 1/2 专业实践</span>
+  <span class="tok-key">anonymous</span>: <span class="tok-tag">false</span>       <span class="tok-comment"># 送盲审时改成 true 即可一键脱敏</span>
+  <span class="tok-key">review-form</span>: <span class="tok-tag">append</span>    <span class="tok-comment"># 自动在文末附上预填好的评阅表</span>
+  <span class="tok-key">title-en</span>: <span class="tok-str">"A Collaborative Thesis Writing Method Based on Quarto"</span>
+  <span class="tok-key">subtitle</span>: <span class="tok-str">"从结构化源文件到可复现的 PDF"</span>
+  <span class="tok-key">subtitle-en</span>: <span class="tok-str">"From Structured Sources to Reproducible PDF"</span>
+  <span class="tok-key">department</span>: <span class="tok-str">"示例学院"</span>
+  <span class="tok-key">major</span>: <span class="tok-str">"示例专业"</span>
+  <span class="tok-key">student-id</span>: <span class="tok-str">"202600000001"</span>
+  <span class="tok-key">supervisor</span>: <span class="tok-str">"示例导师"</span>
+  <span class="tok-key">class</span>: <span class="tok-str">"示例班级"</span>
+  <span class="tok-key">keywords-cn</span>: [学位论文, 协作写作, 可复现排版]
+  <span class="tok-key">keywords-en</span>: [thesis, collaborative writing, reproducible typesetting]
+<span class="tok-punct">---</span></code></pre>
+            <div class="code-footer-note">
+              <span>冒号后面必须保留一个空格；学号外面的英文双引号不要删掉</span>
+            </div>
+          </div>
+
+          <div class="pdf-shot-card">
+            <div class="pdf-shot-bar">
+              <span>自动排好的 A4 论文封面</span>
+              <span>无需手动调下划线对齐</span>
+            </div>
+            <div class="pdf-shot-body">
+              <div class="pdf-paper-wrap">
+                <img src="./assets/pdf-cover.png" alt="自动生成的本科毕业论文 A4 封面" width="1819" height="2573" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 5: Headings, Figures, Tables & Formulas (50%/50% Aligned) -->
+      <article class="doc-section" id="guide-step-5">
+        <span class="doc-step-pill">STEP 5 · 撰写正文与图表公式</span>
+        <h2>如何写不同层级的标题、插图、三线表与公式</h2>
+        <p>点开左侧 <code>article</code> 文件夹，里面就是摘要（<code>abstract.qmd</code>）、引言（<code>introduction.qmd</code>）等各章正文。直接用下面这几种极简符号就能搞定全部排版：</p>
+
+        <ul>
+          <li><strong>各级标题：</strong>行首写 <code># 章名</code> 是“章”（第一章、第二章自动生成），<code>## 节名</code> 是“节”（如 <code>2.1</code>），<code>### 小节名</code> 是“小节”（如 <code>2.1.1</code>）。注意 <code>#</code> 后面要空一格。</li>
+          <li><strong>摘要、结论与致谢：</strong>打开对应的文件，直接修改 <code>::: {.abstract-cn}</code> 和 <code>:::</code> 中间夹着的正文即可，不用自己写“摘要”标题。</li>
+          <li><strong>插图、表格与公式自动编号：</strong>把你的图片放进 <code>assets</code> 文件夹，照着下方左框给图贴上 <code>{#fig-名字}</code>、给表贴上 <code>{#tbl-名字}</code>、给公式贴上 <code>{#eq-名字}</code>；在句子里写 <code>@fig-名字</code>，就会自动变成右图中的“图 2.1”、“表 2.1”、“式 2.1”：</li>
+        </ul>
+
+        <div class="doc-split">
+          <div class="code-panel">
+            <div class="code-header">
+              <span class="code-filename">你写的正文语法（article/method.qmd）</span>
+              <button type="button" class="copy-btn" data-copy-target="#guide-xref-code">复制</button>
+            </div>
+            <pre class="code-body" style="line-height:1.78;"><code id="guide-xref-code"><span class="tok-tag"># 写作方法与实现 {#sec-method}</span>
+<span class="tok-tag">## 从源文件到成品</span>
+
+<span class="tok-ref">@fig-workflow</span> 展示最小工作流程。
+
+![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf)<span class="tok-ref">{#fig-workflow width=90%}</span>
+
+共享配置、章节内容和文献库的职责见 <span class="tok-ref">@tbl-files</span>。
+
+| 内容 | 维护位置 | 作用 |
+|:---|:---|:---|
+| 封面与作者信息 | 入口文件元数据 | 集中填写题目、作者、导师与日期 |
+| 正文章节 | 独立 QMD 文件 | 分工写作并保留清晰的修改记录 |
+| 引用文献 | BibTeX 文献库 | 统一维护引用键与文献内容 |
+| 图表资源 | 资源目录 | 保存可被论文引用的图片 |
+
+: 示例工程的内容分工 <span class="tok-ref">{#tbl-files}</span>
+
+<span class="tok-tag">## 公式与交叉引用</span>
+
+对于一组示例观测值 $x_1,\ldots,x_n$，算术平均值定义为
+
+$$
+\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.
+$$ <span class="tok-ref">{#eq-mean}</span>
+
+<span class="tok-ref">@eq-mean</span> 仅用于演示公式编号。</code></pre>
+            <div class="code-footer-note">
+              <span>增删任意图表或公式后，全篇所有编号会自动重新计算</span>
+            </div>
+          </div>
+
+          <div class="pdf-shot-card">
+            <div class="pdf-shot-bar">
+              <span>自动渲染出的完整 A4 正文页</span>
+              <span>下图注 · 上表题 · 右公式号</span>
+            </div>
+            <div class="pdf-shot-body">
+              <div class="pdf-paper-wrap">
+                <img src="./assets/pdf-method.png" alt="自动生成的图表与公式 A4 页面" width="1819" height="2573" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- STEP 6: CNKI BibTeX & Word Export -->
+      <article class="doc-section" id="guide-bib">
+        <span class="doc-step-pill">STEP 6 · 参考文献与导出 Word</span>
+        <h2>从中国知网复制文献，以及导出 Word 给导师</h2>
+
+        <h3>1. 三步导入知网 / Google Scholar 参考文献</h3>
+        <ol>
+          <li><strong>导出代码：</strong>在中国知网（CNKI）检索结果勾选你要引用的论文 → 点击上方「导出与分析」→「导出文献」→ 在左侧格式栏点击 <strong>BibTeX</strong> → 点击「复制到剪贴板」（Google Scholar 则点论文下方的「引用」→ 左下角「BibTeX」）。</li>
+          <li><strong>粘贴保存：</strong>点开 VS Code 左侧的 <code>references.bib</code> 文件，把刚复制的内容粘贴到最下面。你会看到第一行类似 <code>@article{zhang2025,</code>，逗号前面的 <code>zhang2025</code> 就是这篇文献的“代号”（你可以随便改成好记的英文加数字）。</li>
+          <li><strong>正文引用：</strong>在正文中需要引用的句子末尾写 <code>[@zhang2025]</code>（多篇一起引就用英文分号隔开：<code>[@zhang2025; @knuth1984]</code>）。保存后，文末就会自动按国标 <strong>GB/T 7714—2015</strong> 生成排好序号的参考文献页！</li>
+        </ol>
+
+        <h3>2. 导出可编辑的 Word 发给导师批注</h3>
+        <p>如果导师习惯用 Word 看稿，点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">在容器终端中一键导出 Word</span>
+            <button type="button" class="copy-btn" data-copy="quarto render index.qmd --to zufe-thesis-docx">复制</button>
+          </div>
+          <pre class="code-body"><code>quarto render index.qmd --to zufe-thesis-docx</code></pre>
+        </div>
+        <div class="note-bar">
+          导出完成后，在 <code>_output</code> 文件夹里找到 <code>index.docx</code>。用 Microsoft Word 打开后，先等几秒钟让页面分好页，然后<strong>右键点击目录区域 → 选择「更新域」→ 选「更新整个目录」</strong>，目录页码就全部对齐了。更多进阶设置请查阅 <a href="./docs.html"><strong>参考文档 →</strong></a>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="padding-top:0;">
+        <span>ZUFE Thesis Toolkit · 适配浙江财经大学学位论文规范</span>
+        <span>
+          <a href="./index.html">首页</a> ·
+          <a href="./docs.html">参考文档</a> ·
+          <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./js/main.js"></script>
+  <script src="./js/docs.js"></script>
+</body>
+</html>
