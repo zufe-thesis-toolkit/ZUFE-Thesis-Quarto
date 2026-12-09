@@ -667,7 +667,7 @@ kbd {
 }
 
 .footer-brand {
-  max-width: 440px;
+  max-width: 450px;
 }
 
 .footer-brand-row {
@@ -740,6 +740,10 @@ kbd {
 
 .footer-easter-badge.is-poster:hover {
   transform: translateY(-2px) rotate(-1.2deg) scale(1.03);
+}
+
+.footer-easter-badge.is-poster:nth-child(4):hover {
+  transform: translateY(-2px) rotate(1.2deg) scale(1.03);
 }
 
 .footer-nav-cols {
