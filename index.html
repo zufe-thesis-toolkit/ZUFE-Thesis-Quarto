@@ -11,9 +11,9 @@
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/tokens.css?v=20261209a" />
-  <link rel="stylesheet" href="./css/base.css?v=20261209a" />
-  <link rel="stylesheet" href="./css/home.css?v=20261209a" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261209b" />
+  <link rel="stylesheet" href="./css/base.css?v=20261209b" />
+  <link rel="stylesheet" href="./css/home.css?v=20261209b" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -121,23 +121,20 @@
 
         <!-- Supported Thesis & Report Formats Card Strip -->
         <div class="hero-support-wrap" aria-label="支持的论文与报告类型">
-          <p class="hero-support-label">全面覆盖浙江财经大学学位与实践稿件版式</p>
+          <p class="hero-support-label">全面覆盖浙江财经大学学位论文与专业实践稿件版式</p>
           <div class="hero-support-grid">
             <div class="support-card">
               <span class="support-card-icon" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="8" y1="13" x2="16" y2="13"></line>
-                  <line x1="8" y1="17" x2="13" y2="17"></line>
+                  <path d="M3 3v18h18"></path>
+                  <path d="m19 9-5 5-4-4-3 3"></path>
                 </svg>
               </span>
               <div class="support-card-body">
-                <strong>本科生学位论文 / 毕业设计</strong>
-                <span>标准封面 · 独创声明 · 自动评阅单</span>
+                <strong>经济社会调查</strong>
+                <span>社会调查与实践教学报告规范排版</span>
               </div>
             </div>
-
             <div class="support-card">
               <span class="support-card-icon" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -152,20 +149,20 @@
                 <span>本科专业实践报告专用版式与评阅表</span>
               </div>
             </div>
-
             <div class="support-card">
               <span class="support-card-icon" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 3v18h18"></path>
-                  <path d="m19 9-5 5-4-4-3 3"></path>
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="8" y1="13" x2="16" y2="13"></line>
+                  <line x1="8" y1="17" x2="13" y2="17"></line>
                 </svg>
               </span>
               <div class="support-card-body">
-                <strong>经济社会调查</strong>
-                <span>社会调查与实践教学报告规范排版</span>
+                <strong>本科生学位论文 / 毕业设计</strong>
+                <span>标准封面 · 独创声明 · 自动评阅单</span>
               </div>
             </div>
-
             <div class="support-card">
               <span class="support-card-icon" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -191,7 +188,7 @@
         <div class="row-head">
           <div>
             <p class="row-eyebrow">SECTION 01 · MARKDOWN 与智能交叉引用</p>
-            <h2>Markdown 标题、公式、插图与三线表交叉引用</h2>
+            <h2>Markdown 语法、图表与公式交叉引用</h2>
             <p>鼠标悬停下方任意语法标记或右侧 PDF 区域，即可实时查看双向对应关系与语法工作方式。</p>
           </div>
           <a href="./docs.html#sec-writing" class="btn btn-sm btn-secondary">语法参考 →</a>
@@ -233,7 +230,7 @@
               <div class="code-line"><span class="code-line-content"></span></div>
               <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="eq-rows" data-sync="eq-def" data-tip-code="$$ ... $$ 独立展示公式" data-tip-desc="双美元符号包裹独立行间数学公式，自动占满版芯行宽居中排版并与正文保持标准学术行距。">$$</span></div>
               <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="eq-rows" data-sync="eq-def">\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.</span></div>
-              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="eq-def" data-tip-code="$$ 结束公式块" data-tip-desc="结束独立展示公式环境，紧随其后声明公式引用标签。">$$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-def" data-tip-code="{#eq-...} 井号公式标签" data-tip-desc="花括号内以 #eq- 前缀声明编号公式，自动在版芯最右侧边缘按章生成编号 (2.1)。">{#eq-mean}</span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot is-line-group is-tail" data-group="eq-rows" data-sync="eq-def">$$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-tag" data-tip-code="{#eq-...} 井号公式标签" data-tip-desc="紧跟在结束 $$ 之后，以 #eq- 前缀为公式贴标签，自动在版芯最右侧生成编号 (2.1)，正文用 @eq-mean 引用。">{#eq-mean}</span></span></div>
               <div class="code-line"><span class="code-line-content"></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-ref" data-sync="eq-ref" data-tip-code="@eq-... 正文公式引用" data-tip-desc="正文中输入 @ 加公式标签即可自动生成“式 2.1”，章节或公式顺序调整时全局自动同步。">@eq-mean</span> 仅用于演示公式编号。正式论文应清楚说明变量的含义、单位与适用条件，并对实际方法给出充分依据。</span></div>
             </div>
@@ -261,6 +258,7 @@
                 <div class="pdf-hl-box" data-pdf-zone="h2-2" style="left:11.27%;top:71.59%;width:22.37%;height:2.41%;" title="二级节标题 2.2"></div>
                 <div class="pdf-hl-box" data-pdf-zone="eq-inline" style="left:34.19%;top:75.40%;width:9.40%;height:2.02%;" title="行内数学公式"></div>
                 <div class="pdf-hl-box" data-pdf-zone="eq-def" style="left:11.82%;top:79.44%;width:76.64%;height:4.78%;" title="通栏编号公式 (2.1)"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-tag" style="left:83.40%;top:80.50%;width:5.45%;height:2.55%;" title="公式编号 (2.1)"></div>
                 <div class="pdf-hl-box" data-pdf-zone="eq-ref" style="left:15.50%;top:84.88%;width:5.83%;height:1.98%;" title="正文引用：式 2.1"></div>
               </div>
             </div>
@@ -311,7 +309,7 @@
               <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="bib-quarto" data-sync="ref-1">}</span></div>
             </div>
             <div class="code-footer-note">
-              <span>悬停任一 BibTeX 文献条目，查看右侧按正文引用顺序自动排好的国标条目</span>
+              <span>序号按正文首次引用顺序编排（引言 [@quarto; @knuth1984]），与 .bib 内条目先后无关</span>
             </div>
           </div>
 
@@ -423,7 +421,7 @@ docker compose -f .docker/compose.yaml run --rm render \
             <span>ZUFE Thesis Toolkit · ZUFE-Thesis-Quarto</span>
           </div>
           <p>
-            为浙江财经大学论文写作提供一套现代化、可复现的排版方案。基于 Quarto Markdown 与上游 ZUFE-Thesis (v2.0.2) 构建，同源渲染印刷级 PDF 与原生可编辑 Word。
+            为浙江财经大学论文写作提供一套现代化、可复现的排版方案。基于 Quarto 与上游 ZUFE-Thesis 构建，同源渲染印刷级 PDF 与原生可编辑 Word。
           </p>
         </div>
 
@@ -467,7 +465,7 @@ docker compose -f .docker/compose.yaml run --rm render \
     </div>
   </footer>
 
-  <script src="./js/main.js?v=20261209a"></script>
-  <script src="./js/home.js?v=20261209a"></script>
+  <script src="./js/main.js?v=20261209b"></script>
+  <script src="./js/home.js?v=20261209b"></script>
 </body>
 </html>

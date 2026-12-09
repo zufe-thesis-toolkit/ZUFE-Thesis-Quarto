@@ -11,9 +11,9 @@
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/tokens.css?v=20261209a" />
-  <link rel="stylesheet" href="./css/base.css?v=20261209a" />
-  <link rel="stylesheet" href="./css/docs.css?v=20261209a" />
+  <link rel="stylesheet" href="./css/tokens.css?v=20261209b" />
+  <link rel="stylesheet" href="./css/base.css?v=20261209b" />
+  <link rel="stylesheet" href="./css/docs.css?v=20261209b" />
 </head>
 <body>
   <header class="site-header">
@@ -151,7 +151,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
       <!-- 2. YAML Metadata (Interactive Hover Sync + Line Numbers + Complete A4 Cover) -->
       <article class="doc-section" id="sec-yaml">
         <h2>二、封面与元字段（<code>index.qmd</code>）</h2>
-        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项（悬停任意字段可查看右侧完整 A4 封面对应位置与说明）：</p>
+        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项（悬停任意字段，右侧自动翻到封面或摘要页并标出对应位置）：</p>
 
         <div class="doc-split">
           <div class="code-panel">
@@ -174,43 +174,67 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-degree" data-tip-code="report-style" data-tip-desc="本科类型：0 为本科毕业论文（设计），1 / 2 分别为专业实践一、专业实践二。"><span class="tok-key">report-style</span>: <span class="tok-tag">0</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-emblem" data-tip-code="anonymous（盲审开关）" data-tip-desc="设为 true 时自动隐去右上角校徽校名、个人与导师信息，省略致谢并自动将评阅表分离为独立文件。"><span class="tok-key">anonymous</span>: <span class="tok-tag">false</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-review" data-tip-code="review-form" data-tip-desc="评阅表模式：append（默认附在文末）、separate（生成独立 *-review 文件）或 none（省略）。"><span class="tok-key">review-form</span>: <span class="tok-tag">append</span></span></span></div>
-              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-en" data-tip-code="title-en" data-tip-desc="英文主标题，自动排印在英文摘要页顶部与硕博英文扉页。"><span class="tok-key">title-en</span>: <span class="tok-str">"A Collaborative Thesis Writing Method Based on Quarto"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-title-en" data-tip-code="title-en" data-tip-desc="英文主标题，自动排印在英文摘要页顶部与硕博英文扉页。"><span class="tok-key">title-en</span>: <span class="tok-str">"A Collaborative Thesis Writing Method Based on Quarto"</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-sub" data-tip-code="subtitle" data-tip-desc="中文副标题，封面自动添加破折号排印；省略或留空时自动隐藏副标题行。"><span class="tok-key">subtitle</span>: <span class="tok-str">"从结构化源文件到可复现的 PDF"</span></span></span></div>
-              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-en" data-tip-code="subtitle-en" data-tip-desc="英文副标题，用于英文摘要页与硕博英文扉页。"><span class="tok-key">subtitle-en</span>: <span class="tok-str">"From Structured Sources to Reproducible PDF"</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-sub-en" data-tip-code="subtitle-en" data-tip-desc="英文副标题，用于英文摘要页与硕博英文扉页。"><span class="tok-key">subtitle-en</span>: <span class="tok-str">"From Structured Sources to Reproducible PDF"</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-dept" data-tip-code="department" data-tip-desc="所在学院名称，同步填入封面与评阅表。"><span class="tok-key">department</span>: <span class="tok-str">"示例学院"</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-major" data-tip-code="major" data-tip-desc="专业名称，同步填入封面与评阅表。"><span class="tok-key">major</span>: <span class="tok-str">"示例专业"</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-id" data-tip-code="student-id" data-tip-desc="学生学号，请务必保留英文双引号以免丢失开头的 0。"><span class="tok-key">student-id</span>: <span class="tok-str">"202600000001"</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-super" data-tip-code="supervisor" data-tip-desc="指导教师姓名与职称。"><span class="tok-key">supervisor</span>: <span class="tok-str">"示例导师"</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-class" data-tip-code="class" data-tip-desc="本科所在班级名称（硕博模板无需设置）。"><span class="tok-key">class</span>: <span class="tok-str">"示例班级"</span></span></span></div>
-              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-kw" data-tip-code="keywords-cn" data-tip-desc="中文摘要关键词列表，编译时自动以中文分号连接排印在中文摘要下方。"><span class="tok-key">keywords-cn</span>: [学位论文, 协作写作, 可复现排版]</span></span></div>
-              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-kw" data-tip-code="keywords-en" data-tip-desc="英文摘要关键词列表，保留输入大小写并以英文分号连接。"><span class="tok-key">keywords-en</span>: [thesis, collaborative writing, reproducible typesetting]</span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-kw-cn" data-tip-code="keywords-cn" data-tip-desc="中文摘要关键词列表，编译时自动以中文分号连接排印在中文摘要下方。"><span class="tok-key">keywords-cn</span>: [学位论文, 协作写作, 可复现排版]</span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-kw-en" data-tip-code="keywords-en" data-tip-desc="英文摘要关键词列表，保留输入大小写并以英文分号连接。"><span class="tok-key">keywords-en</span>: [thesis, collaborative writing, reproducible typesetting]</span></span></div>
               <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
             </div>
             <div class="code-footer-note">
-              <span>悬停任意 YAML 键值，查看字段用途与右侧封面对应区域</span>
+              <span>英文题目与关键词位于摘要页，悬停时右侧自动翻页</span>
             </div>
           </div>
 
-          <div class="pdf-shot-card">
+          <div class="pdf-shot-card pdf-pager" data-pdf-pager>
             <div class="pdf-shot-bar">
-              <span>_output/index.pdf · 完整 A4 封面</span>
-              <span>210 × 297 mm</span>
-            </div>
-            <div class="pdf-shot-body">
-              <div class="pdf-paper-wrap">
-                <img src="./assets/pdf-cover.png" alt="自动渲染的本科毕业论文完整 A4 封面" width="1819" height="2573" />
-                <div class="pdf-hl-box" data-pdf-zone="cov-emblem" style="left:59.3%;top:7.1%;width:23.8%;height:14.1%;" title="校徽与校名（盲审自动脱敏）"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-degree" style="left:18.91%;top:26.23%;width:62.23%;height:3.96%;" title="学位与稿件类型标题"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-title" style="left:20.34%;top:37.70%;width:59.15%;height:3.11%;" title="论文中文题目"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-sub" style="left:28.31%;top:42.36%;width:43.05%;height:2.64%;" title="论文中文副标题"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-author" style="left:24.19%;top:56.32%;width:52.45%;height:3.54%;" title="学生姓名"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-id" style="left:24.19%;top:60.40%;width:52.45%;height:3.54%;" title="学号"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-super" style="left:24.19%;top:64.52%;width:52.45%;height:3.54%;" title="指导教师"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-dept" style="left:24.19%;top:68.64%;width:52.45%;height:3.54%;" title="所在学院"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-major" style="left:24.19%;top:72.72%;width:52.45%;height:3.54%;" title="专业名称"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-class" style="left:24.19%;top:76.84%;width:52.45%;height:3.54%;" title="班级"></div>
-                <div class="pdf-hl-box" data-pdf-zone="cov-date" style="left:42.50%;top:87.45%;width:14.57%;height:2.45%;" title="完成年月"></div>
+              <span>_output/index.pdf · <b class="pdf-pager-label" data-pager-label>封面</b></span>
+              <div class="pdf-pager-tabs" role="tablist" aria-label="切换 PDF 页面">
+                <button type="button" class="pdf-pager-tab is-active" role="tab" aria-selected="true" data-page-go="0">封面</button>
+                <button type="button" class="pdf-pager-tab" role="tab" aria-selected="false" data-page-go="1">摘要页</button>
               </div>
+            </div>
+            <div class="pdf-shot-body pdf-pager-body">
+              <button type="button" class="pdf-pager-arrow is-prev" data-page-step="-1" aria-label="上一页">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <div class="pdf-pager-stage">
+                <div class="pdf-page is-current" data-page-label="封面">
+                  <div class="pdf-paper-wrap">
+                    <img src="./assets/pdf-cover.png" alt="自动渲染的本科毕业论文 A4 封面" width="1819" height="2573" />
+                    <div class="pdf-hl-box" data-pdf-zone="cov-emblem" style="left:59.3%;top:7.1%;width:23.8%;height:14.1%;" title="校徽与校名（盲审自动脱敏）"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-degree" style="left:18.91%;top:26.23%;width:62.23%;height:3.96%;" title="学位与稿件类型标题"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-title" style="left:20.34%;top:37.70%;width:59.15%;height:3.11%;" title="论文中文题目"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-sub" style="left:28.31%;top:42.36%;width:43.05%;height:2.64%;" title="论文中文副标题"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-author" style="left:24.19%;top:56.32%;width:52.45%;height:3.54%;" title="学生姓名"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-id" style="left:24.19%;top:60.40%;width:52.45%;height:3.54%;" title="学号"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-super" style="left:24.19%;top:64.52%;width:52.45%;height:3.54%;" title="指导教师"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-dept" style="left:24.19%;top:68.64%;width:52.45%;height:3.54%;" title="所在学院"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-major" style="left:24.19%;top:72.72%;width:52.45%;height:3.54%;" title="专业名称"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-class" style="left:24.19%;top:76.84%;width:52.45%;height:3.54%;" title="班级"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-date" style="left:42.50%;top:87.45%;width:14.57%;height:2.45%;" title="完成年月"></div>
+                  </div>
+                </div>
+                <div class="pdf-page is-after" data-page-label="摘要页" aria-hidden="true">
+                  <div class="pdf-paper-wrap">
+                    <img src="./assets/pdf-abstract.png" alt="自动渲染的中英文摘要与关键词 A4 页面" width="1819" height="2573" />
+                    <div class="pdf-hl-box" data-pdf-zone="cov-title" style="left:27.21%;top:13.95%;width:44.75%;height:2.57%;" title="摘要页中文题目"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="cov-sub" style="left:31.01%;top:17.88%;width:37.71%;height:2.18%;" title="摘要页中文副标题"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="abs-kw-cn" style="left:15.39%;top:43.33%;width:39.36%;height:2.14%;" title="中文关键词"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="abs-title-en" style="left:16.11%;top:50.45%;width:66.90%;height:2.49%;" title="英文题目"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="abs-sub-en" style="left:25.51%;top:53.63%;width:48.71%;height:1.98%;" title="英文副标题"></div>
+                    <div class="pdf-hl-box" data-pdf-zone="abs-kw-en" style="left:15.28%;top:85.70%;width:54.87%;height:2.10%;" title="英文关键词"></div>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="pdf-pager-arrow is-next" data-page-step="1" aria-label="下一页">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
             </div>
           </div>
         </div>
@@ -313,7 +337,7 @@ English abstract text.
               <div class="code-line"><span class="code-line-content"></span></div>
               <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-eq-rows" data-sync="eq-def" data-tip-code="$$ ... $$ 独立展示公式" data-tip-desc="双美元符号包裹独立行间公式，占满版芯行宽居中排印。">$$</span></div>
               <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-eq-rows" data-sync="eq-def">\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.</span></div>
-              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="eq-def" data-tip-code="$$ 结束公式块" data-tip-desc="结束独立公式并紧接声明标签。">$$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-def" data-tip-code="{#eq-...} 井号公式标签" data-tip-desc="花括号内 #eq- 前缀声明编号公式，在版芯最右侧生成章序号 (2.1)。">{#eq-mean}</span></span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot is-line-group is-tail" data-group="doc-eq-rows" data-sync="eq-def">$$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-tag" data-tip-code="{#eq-...} 井号公式标签" data-tip-desc="紧跟在结束 $$ 之后，以 #eq- 前缀为公式贴标签，自动在版芯最右侧生成编号 (2.1)，正文用 @eq-mean 引用。">{#eq-mean}</span></span></div>
               <div class="code-line"><span class="code-line-content"></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-ref" data-sync="eq-ref" data-tip-code="@eq-... 正文公式引用" data-tip-desc="正文输入 @eq-mean 自动输出“式 2.1”。">@eq-mean</span> 仅用于演示公式编号。正式论文应清楚说明变量的含义、单位与适用条件，并对实际方法给出充分依据。</span></div>
             </div>
@@ -341,6 +365,7 @@ English abstract text.
                 <div class="pdf-hl-box" data-pdf-zone="h2-2" style="left:11.27%;top:71.59%;width:22.37%;height:2.41%;"></div>
                 <div class="pdf-hl-box" data-pdf-zone="eq-inline" style="left:34.19%;top:75.40%;width:9.40%;height:2.02%;"></div>
                 <div class="pdf-hl-box" data-pdf-zone="eq-def" style="left:11.82%;top:79.44%;width:76.64%;height:4.78%;"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-tag" style="left:83.40%;top:80.50%;width:5.45%;height:2.55%;" title="公式编号 (2.1)"></div>
                 <div class="pdf-hl-box" data-pdf-zone="eq-ref" style="left:15.50%;top:84.88%;width:5.83%;height:1.98%;"></div>
               </div>
             </div>
@@ -376,7 +401,7 @@ English abstract text.
               <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="doc-bib-quarto" data-sync="ref-1">}</span></div>
             </div>
             <div class="code-footer-note">
-              <span>正文使用 [@quarto; @knuth1984] 引用；nocite: '@*' 可列出全部条目</span>
+              <span>序号按正文首次引用顺序编排（引言 [@quarto; @knuth1984]），与 .bib 内条目先后无关</span>
             </div>
           </div>
 
@@ -488,7 +513,7 @@ print(sum(values) / len(values))
             <span>ZUFE Thesis Toolkit · ZUFE-Thesis-Quarto</span>
           </div>
           <p>
-            为浙江财经大学论文写作提供一套现代化、可复现的排版方案。基于 Quarto Markdown 与上游 ZUFE-Thesis (v2.0.2) 构建，同源渲染印刷级 PDF 与原生可编辑 Word。
+            为浙江财经大学论文写作提供一套现代化、可复现的排版方案。基于 Quarto 与上游 ZUFE-Thesis 构建，同源渲染印刷级 PDF 与原生可编辑 Word。
           </p>
         </div>
 
@@ -532,7 +557,7 @@ print(sum(values) / len(values))
     </div>
   </footer>
 
-  <script src="./js/main.js?v=20261209a"></script>
-  <script src="./js/docs.js?v=20261209a"></script>
+  <script src="./js/main.js?v=20261209b"></script>
+  <script src="./js/docs.js?v=20261209b"></script>
 </body>
 </html>

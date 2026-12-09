@@ -782,3 +782,107 @@ kbd {
     gap: 18px;
   }
 }
+
+/* Equation group tail: closing $$ joins the formula block selection */
+.qmd-hotspot.is-line-group.is-tail {
+  display: inline-block;
+  margin: 0 2px 0 -7px;
+}
+
+/* Multi-Page Real-PDF Pager (Cover ⇄ Abstract) */
+.pdf-pager-label {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.pdf-pager-tabs {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.pdf-pager-tab {
+  padding: 3px 11px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+.pdf-pager-tab:hover {
+  color: var(--color-brand-primary);
+}
+
+.pdf-pager-tab.is-active {
+  background: var(--color-brand-primary);
+  color: #ffffff;
+}
+
+.pdf-pager-body {
+  position: relative;
+}
+
+.pdf-pager-stage {
+  display: grid;
+  width: 100%;
+}
+
+.pdf-page {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(28px) scale(0.985);
+  transition: opacity 340ms var(--ease-out), transform 420ms var(--ease-out), visibility 0s linear 420ms;
+}
+
+.pdf-page.is-before {
+  transform: translateX(-28px) scale(0.985);
+}
+
+.pdf-page.is-current {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 340ms var(--ease-out), transform 420ms var(--ease-out), visibility 0s;
+}
+
+.pdf-pager-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 8;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-subtle);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--color-brand-primary);
+  box-shadow: 0 3px 10px rgba(16, 40, 82, 0.12);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: opacity 180ms var(--ease-out), background-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.pdf-pager-arrow.is-prev { left: 6px; }
+.pdf-pager-arrow.is-next { right: 6px; }
+
+.pdf-pager-arrow:hover {
+  background: var(--color-brand-ice);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.pdf-pager-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}

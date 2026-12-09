@@ -96,7 +96,64 @@
   });
 
   /* =========================================================
-     3. Shared Floating Syntax Popover & Scoped Real-PDF Highlighting
+     3. Multi-Page Real-PDF Pager (manual flip + auto-flip on hover)
+     ========================================================= */
+  function getPages(pager) {
+    return Array.from(pager.querySelectorAll(".pdf-page"));
+  }
+
+  function setPdfPage(pager, idx) {
+    const pages = getPages(pager);
+    if (!pages.length) return;
+    idx = Math.max(0, Math.min(pages.length - 1, idx));
+    pages.forEach(function (pg, i) {
+      pg.classList.toggle("is-current", i === idx);
+      pg.classList.toggle("is-before", i < idx);
+      pg.classList.toggle("is-after", i > idx);
+      pg.setAttribute("aria-hidden", i === idx ? "false" : "true");
+    });
+    pager.querySelectorAll("[data-page-go]").forEach(function (tab) {
+      const on = Number(tab.getAttribute("data-page-go")) === idx;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", String(on));
+    });
+    const label = pager.querySelector("[data-pager-label]");
+    if (label) label.textContent = pages[idx].getAttribute("data-page-label") || "";
+    const prev = pager.querySelector('[data-page-step="-1"]');
+    const next = pager.querySelector('[data-page-step="1"]');
+    if (prev) prev.disabled = idx === 0;
+    if (next) next.disabled = idx === pages.length - 1;
+    pager._pageIdx = idx;
+  }
+
+  document.querySelectorAll("[data-pdf-pager]").forEach(function (pager) {
+    setPdfPage(pager, 0);
+    pager.addEventListener("click", function (e) {
+      const go = e.target.closest("[data-page-go]");
+      const step = e.target.closest("[data-page-step]");
+      if (go) setPdfPage(pager, Number(go.getAttribute("data-page-go")));
+      if (step) setPdfPage(pager, (pager._pageIdx || 0) + Number(step.getAttribute("data-page-step")));
+    });
+  });
+
+  /* Flip the pager (if any) to a page containing the zone; prefer the current page. */
+  function revealZone(container, zoneKey) {
+    const pager = container.querySelector ? container.querySelector("[data-pdf-pager]") : null;
+    if (!pager) return;
+    const pages = getPages(pager);
+    const hasZone = function (pg) {
+      return Array.from(pg.querySelectorAll(".pdf-hl-box[data-pdf-zone]")).some(function (b) {
+        return (b.getAttribute("data-pdf-zone") || "").split(/\s+/).includes(zoneKey);
+      });
+    };
+    const cur = pager._pageIdx || 0;
+    if (pages[cur] && hasZone(pages[cur])) return;
+    const target = pages.findIndex(hasZone);
+    if (target >= 0) setPdfPage(pager, target);
+  }
+
+  /* =========================================================
+     4. Shared Floating Syntax Popover & Scoped Real-PDF Highlighting
         (Active across index.html, docs.html, and guide.html)
      ========================================================= */
   const allHotspots = Array.from(document.querySelectorAll(".qmd-hotspot[data-sync]"));
@@ -161,8 +218,12 @@
           spot.classList.add("is-active");
         }
 
+        revealZone(container, zoneKey);
+
         let matchedPdf = false;
         localBoxes.forEach(function (box) {
+          const page = box.closest(".pdf-page");
+          if (page && !page.classList.contains("is-current")) return;
           const zones = (box.getAttribute("data-pdf-zone") || "").split(/\s+/);
           if (zones.includes(zoneKey)) {
             box.classList.add("is-active");
