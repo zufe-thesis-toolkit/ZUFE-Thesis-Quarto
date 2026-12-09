@@ -75,11 +75,11 @@
 .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   padding: 7px 12px;
   border-radius: var(--radius-xs);
   font-size: 0.865rem;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--color-text-secondary);
   transition: all var(--duration-fast) var(--ease-out);
 }
@@ -90,9 +90,9 @@
 }
 
 .sidebar-link.is-active {
-  color: var(--color-brand-primary-active);
+  color: var(--color-brand-primary);
   background: var(--color-brand-ice);
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .step-num {
@@ -106,13 +106,13 @@
   color: var(--color-brand-primary);
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 700;
   flex-shrink: 0;
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
 .sidebar-link.is-active .step-num {
-  background: var(--color-brand-primary-active);
+  background: var(--color-brand-primary);
   color: #ffffff;
 }
 
