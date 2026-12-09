@@ -10,13 +10,13 @@
 
 .hero-split {
   display: grid;
-  grid-template-columns: 0.88fr 1.12fr;
-  gap: 42px;
+  grid-template-columns: 0.93fr 1.07fr;
+  gap: 38px;
   align-items: center;
 }
 
 .hero-copy {
-  max-width: 520px;
+  max-width: 540px;
   min-width: 0;
 }
 
@@ -31,9 +31,9 @@
 
 .hero-title {
   margin: 0 0 14px;
-  font-size: clamp(2.05rem, 3.35vw, 2.82rem);
+  font-size: clamp(1.75rem, 2.95vw, 2.62rem);
   font-weight: 760;
-  line-height: 1.2;
+  line-height: 1.22;
   letter-spacing: -0.028em;
   color: var(--color-text-primary);
 }
