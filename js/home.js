@@ -233,27 +233,20 @@
     },
   };
 
-  function renderGitScene(key) {
-    const scene = gitScenes[key] || gitScenes.prose;
-    if (!gitDiffBody) return;
-    currentSceneIdx = Math.max(0, sceneOrder.indexOf(key));
-    if (gitCommitFile) gitCommitFile.textContent = scene.file;
+  let switchTimeout = null;
 
-    gitSceneBtns.forEach(function (b) {
-      const active = b.getAttribute("data-git-scene") === key;
-      b.classList.remove("is-active");
-      if (active) {
-        // Trigger CSS progress bar restart
-        void b.offsetWidth;
-        b.classList.add("is-active");
-      }
-    });
-
+  function populateDiffRows(scene) {
+    if (gitCommitFile) {
+      gitCommitFile.textContent = scene.file;
+      gitCommitFile.classList.remove("is-switching");
+    }
+    gitDiffBody.classList.remove("diff-tbody-FadeOut");
     gitDiffBody.innerHTML = scene.rows
-      .map(function (r) {
+      .map(function (r, idx) {
         const cls = r.type === "del" ? "diff-row is-del" : r.type === "add" ? "diff-row is-add" : "diff-row";
+        const delay = (idx * 28) + "ms";
         return (
-          '<tr class="' + cls + '">' +
+          '<tr class="' + cls + '" style="animation-delay:' + delay + ';">' +
             '<td class="diff-num">' + r.oldN + "</td>" +
             '<td class="diff-num">' + r.newN + "</td>" +
             '<td class="diff-sign">' + r.sign + "</td>" +
@@ -264,19 +257,47 @@
       .join("");
   }
 
+  function renderGitScene(key, animate) {
+    const scene = gitScenes[key] || gitScenes.prose;
+    if (!gitDiffBody) return;
+    currentSceneIdx = Math.max(0, sceneOrder.indexOf(key));
+
+    gitSceneBtns.forEach(function (b) {
+      const active = b.getAttribute("data-git-scene") === key;
+      b.classList.remove("is-active");
+      if (active) {
+        void b.offsetWidth;
+        b.classList.add("is-active");
+      }
+    });
+
+    clearTimeout(switchTimeout);
+    if (!animate) {
+      populateDiffRows(scene);
+      return;
+    }
+
+    if (gitCommitFile) gitCommitFile.classList.add("is-switching");
+    gitDiffBody.classList.add("diff-tbody-FadeOut");
+    switchTimeout = setTimeout(function () {
+      populateDiffRows(scene);
+    }, 125);
+  }
+
   function startCarousel() {
     clearInterval(carouselTimer);
     carouselTimer = setInterval(function () {
       if (isPaused) return;
       const nextIdx = (currentSceneIdx + 1) % sceneOrder.length;
-      renderGitScene(sceneOrder[nextIdx]);
-    }, 3500);
+      renderGitScene(sceneOrder[nextIdx], true);
+    }, 3600);
   }
 
   gitSceneBtns.forEach(function (btn) {
     btn.addEventListener("click", function () {
       const key = btn.getAttribute("data-git-scene") || "prose";
-      renderGitScene(key);
+      if (sceneOrder[currentSceneIdx] === key) return;
+      renderGitScene(key, true);
       startCarousel();
     });
   });
@@ -292,6 +313,6 @@
     });
   }
 
-  renderGitScene("prose");
+  renderGitScene("prose", false);
   startCarousel();
 })();

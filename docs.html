@@ -37,7 +37,7 @@
       <div class="nav-menu-wrap" id="nav-menu-wrap">
         <nav class="nav-links" aria-label="主导航">
           <a href="./index.html" class="nav-item" id="docs-nav-home">首页</a>
-          <a href="./guide.html" class="nav-item" id="docs-nav-guide">从零开始</a>
+          <a href="./guide.html" class="nav-item" id="docs-nav-guide">快速开始</a>
           <a href="./docs.html" class="nav-item is-active" id="docs-nav-docs">参考文档</a>
           <a href="#sec-options" class="nav-item" id="docs-nav-options">参数速查</a>
         </nav>
@@ -104,7 +104,7 @@
       <p class="docs-page-kicker">REFERENCE MANUAL</p>
       <h1 class="docs-page-title">参考文档</h1>
       <p class="docs-page-sub">
-        语法规范、命令行速查与全量 YAML 参数表。首次接触请先阅读 <a href="./guide.html"><strong>从零开始（纯小白图文指引）→</strong></a>
+        语法规范、命令行速查与全量 YAML 参数表。首次接触请先阅读 <a href="./guide.html"><strong>快速开始（纯小白图文指引）→</strong></a>
       </p>
 
       <div id="docs-search-empty" class="note-bar" style="display:none;">
@@ -396,13 +396,53 @@ print(sum(values) / len(values))
 
   <footer class="site-footer">
     <div class="container">
-      <div class="footer-bottom" style="padding-top:0;">
-        <span>ZUFE Thesis Toolkit · 适配浙江财经大学学位论文规范</span>
-        <span>
-          <a href="./index.html">首页</a> ·
-          <a href="./guide.html">从零开始</a> ·
-          <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto" target="_blank" rel="noopener noreferrer">GitHub</a>
-        </span>
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="footer-brand-row">
+            <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" width="28" height="28" />
+            <span>ZUFE Thesis Toolkit · ZUFE-Thesis-Quarto</span>
+          </div>
+          <p>
+            为浙江财经大学论文写作提供一套现代化、可复现的排版方案。基于 Quarto Markdown 与上游 ZUFE-Thesis (v2.0.2) 构建，同源渲染印刷级 PDF 与原生可编辑 Word。
+          </p>
+        </div>
+
+        <div class="footer-nav-cols">
+          <div class="footer-col">
+            <h4>核心特性</h4>
+            <ul>
+              <li><a href="./index.html#sec-xref">Markdown 与交叉引用</a></li>
+              <li><a href="./index.html#sec-bib">BibTeX 国标文献管理</a></li>
+              <li><a href="./index.html#sec-docker">Docker 零配置部署</a></li>
+              <li><a href="./index.html#sec-git">Git 版本控制协作</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>指南与文档</h4>
+            <ul>
+              <li><a href="./guide.html">快速开始（零基础）</a></li>
+              <li><a href="./docs.html">参考文档</a></li>
+              <li><a href="./docs.html#sec-yaml">封面与元字段配置</a></li>
+              <li><a href="./docs.html#sec-options">全量 YAML 参数字典</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>开源与生态</h4>
+            <ul>
+              <li><a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto" target="_blank" rel="noopener noreferrer">GitHub 代码仓库</a></li>
+              <li><a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest" target="_blank" rel="noopener noreferrer">下载最新 Release</a></li>
+              <li><a href="https://github.com/sqsssq/ZUFE-Thesis" target="_blank" rel="noopener noreferrer">上游 ZUFE-Thesis 模板</a></li>
+              <li><a href="https://quarto.org/" target="_blank" rel="noopener noreferrer">Quarto 官方文档</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>非官方开源社区学术排版工具，适配浙江财经大学学位论文与实践报告格式规范。</span>
+        <span>扩展代码遵循 AGPL-3.0 许可 · 上游 LaTeX 模板保留 MIT 许可</span>
       </div>
     </div>
   </footer>

@@ -38,7 +38,7 @@
       <div class="nav-menu-wrap" id="nav-menu-wrap">
         <nav class="nav-links" aria-label="主导航">
           <a href="./index.html" class="nav-item is-active" id="nav-link-home">首页</a>
-          <a href="./guide.html" class="nav-item" id="nav-link-guide">从零开始</a>
+          <a href="./guide.html" class="nav-item" id="nav-link-guide">快速开始</a>
           <a href="./docs.html" class="nav-item" id="nav-link-docs">参考文档</a>
           <a href="./docs.html#sec-options" class="nav-item" id="nav-link-options">参数速查</a>
         </nav>
@@ -68,7 +68,7 @@
   </header>
 
   <main>
-    <!-- Hero: Left Content / Right Interactive 3D Tilt Real VS Code + PDF Screenshot -->
+    <!-- Hero: Left Content / Right Interactive 3D Tilt + First-Screen Supported Formats Cards -->
     <section class="hero" aria-labelledby="hero-heading">
       <div class="container">
         <div class="hero-split">
@@ -82,10 +82,9 @@
             <div class="hero-actions">
               <a href="./guide.html" class="btn btn-lg btn-primary" id="hero-cta-guide">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M5 12h14"></path>
-                  <path d="m12 5 7 7-7 7"></path>
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                 </svg>
-                从零开始上手
+                快速开始
               </a>
               <a
                 href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest"
@@ -116,6 +115,68 @@
                 height="860"
               />
               <div class="perspective-glare" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Supported Thesis & Report Formats Card Strip -->
+        <div class="hero-support-wrap" aria-label="支持的论文与报告类型">
+          <p class="hero-support-label">全面覆盖浙江财经大学学位与实践稿件版式</p>
+          <div class="hero-support-grid">
+            <div class="support-card">
+              <span class="support-card-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="8" y1="13" x2="16" y2="13"></line>
+                  <line x1="8" y1="17" x2="13" y2="17"></line>
+                </svg>
+              </span>
+              <div class="support-card-body">
+                <strong>本科生学位论文 / 毕业设计</strong>
+                <span>标准封面 · 独创声明 · 自动评阅单</span>
+              </div>
+            </div>
+
+            <div class="support-card">
+              <span class="support-card-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                  <line x1="7" y1="9" x2="17" y2="9"></line>
+                  <line x1="7" y1="13" x2="17" y2="13"></line>
+                  <line x1="7" y1="17" x2="12" y2="17"></line>
+                </svg>
+              </span>
+              <div class="support-card-body">
+                <strong>专业实践一 / 专业实践二</strong>
+                <span>本科专业实践报告专用版式与评阅表</span>
+              </div>
+            </div>
+
+            <div class="support-card">
+              <span class="support-card-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 3v18h18"></path>
+                  <path d="m19 9-5 5-4-4-3 3"></path>
+                </svg>
+              </span>
+              <div class="support-card-body">
+                <strong>经济社会调查</strong>
+                <span>社会调查与实践教学报告规范排版</span>
+              </div>
+            </div>
+
+            <div class="support-card">
+              <span class="support-card-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                  <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                </svg>
+              </span>
+              <div class="support-card-body">
+                <strong>硕士 / 博士学位论文</strong>
+                <span>中外文扉页 · 封底 · 校内评阅书</span>
+              </div>
             </div>
           </div>
         </div>
@@ -152,26 +213,26 @@
 
 <span class="qmd-hotspot tok-ref" data-sync="fig-ref" data-tip-code="@fig-... 正文插图引用" data-tip-desc="使用 @ 加图片标签在正文中引用，编译时自动按所在章替换为“图 2.1”；增删前图后序号自动重算。">@fig-workflow</span> 展示最小工作流程。QMD 文件保存正文与结构，Quarto 解析元数据、引用和交叉引用，XeLaTeX 按模板生成 PDF。
 
-<span class="qmd-hotspot" data-sync="fig-def" data-tip-code="![图注](路径) Markdown 插图" data-tip-desc="标准 Markdown 插图语法，支持矢量 PDF 与 PNG，扩展自动将图注排在图片正下方。">![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf)</span><span class="qmd-hotspot tok-ref" data-sync="fig-def" data-tip-code="{#fig-...} 井号插图标签" data-tip-desc="花括号内以 #fig- 声明这是一个插图对象供正文 @ 引用，width=90% 控制占版芯宽度。">{#fig-workflow width=90%}</span>
+<span class="qmd-hotspot" data-sync="fig-img" data-tip-code="![图注](路径) Markdown 插图" data-tip-desc="标准 Markdown 插图语法，支持引入矢量 PDF 与高清 PNG 图像文件。">![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf)</span><span class="qmd-hotspot tok-ref" data-sync="fig-tag" data-tip-code="{#fig-...} 井号插图标签" data-tip-desc="花括号内以 #fig- 声明插图标签，自动生成“图 2.1”编号并将图注排在图片正下方。">{#fig-workflow width=90%}</span>
 
 共享配置、章节内容和文献库的职责见 <span class="qmd-hotspot tok-ref" data-sync="tbl-ref" data-tip-code="@tbl-... 正文表格引用" data-tip-desc="使用 @ 加表格标签在正文中引用，自动输出“表 2.1”，彻底告别手工维护表号。">@tbl-files</span>。
 
-<span class="qmd-hotspot is-block" data-sync="tbl-def" data-tip-code="| 列1 | 列2 | Markdown 管道表" data-tip-desc="用纯文本竖线编写表格，编译时自动转换为顶底粗线、表头细线的标准学术三线表。">| 内容 | 维护位置 | 作用 |
+<span class="qmd-hotspot is-block" data-sync="tbl-body" data-tip-code="| 列1 | 列2 | Markdown 管道表" data-tip-desc="用纯文本竖线编写表格内容，编译时自动转换为顶底粗线、表头细线的标准学术三线表。">| 内容 | 维护位置 | 作用 |
 |:---|:---|:---|
 | 封面与作者信息 | 入口文件元数据 | 集中填写题目、作者、导师与日期 |
 | 正文章节 | 独立 QMD 文件 | 分工写作并保留清晰的修改记录 |
 | 引用文献 | BibTeX 文献库 | 统一维护引用键与文献内容 |
 | 图表资源 | 资源目录 | 保存可被论文引用的图片 |</span>
 
-: 示例工程的内容分工 <span class="qmd-hotspot tok-ref" data-sync="tbl-def" data-tip-code=": 表题 {#tbl-...} 表格标签声明" data-tip-desc="冒号定义表题，花括号内 #tbl- 前缀声明这是一个表格对象，自动按浙财规范将表题置于三线表正上方。">{#tbl-files}</span>
+<span class="qmd-hotspot" data-sync="tbl-tag" data-tip-code=": 表题文字" data-tip-desc="冒号定义表格标题，扩展自动按浙财规范将表题置于三线表正上方。">: 示例工程的内容分工</span> <span class="qmd-hotspot tok-ref" data-sync="tbl-tag" data-tip-code="{#tbl-...} 井号表格标签" data-tip-desc="花括号内 #tbl- 前缀声明这是一个表格对象，自动为上方表题生成“表 2.1”章序号。">{#tbl-files}</span>
 
 <span class="qmd-hotspot tok-tag" data-sync="h2-2" data-tip-code="## 二级标题（节）" data-tip-desc="同一章内的下一个 ## 二级标题自动递增编号为 2.2。">## 公式与交叉引用</span>
 
 对于一组示例观测值 <span class="qmd-hotspot" data-sync="eq-inline" data-tip-code="$...$ 行内数学公式" data-tip-desc="单美元符号包裹行内 LaTeX 数学符号与下标，自动按学术数学斜体精美排印。">$x_1,\ldots,x_n$</span>，算术平均值定义为
 
-<span class="qmd-hotspot is-block" data-sync="eq-def" data-tip-code="$$ ... $$ 独立展示公式" data-tip-desc="双美元符号包裹独立行间数学公式，自动居中排版并与正文保持标准学术行距。">$$
+<span class="qmd-hotspot is-block" data-sync="eq-def" data-tip-code="$$ ... $$ 独立展示公式" data-tip-desc="双美元符号包裹独立行间数学公式，自动占满版芯行宽居中排版并与正文保持标准学术行距。">$$
 \bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.
-$$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-def" data-tip-code="{#eq-...} 井号公式标签" data-tip-desc="花括号内以 #eq- 前缀声明编号公式，自动在公式右侧边缘按章生成右对齐编号 (2.1)。">{#eq-mean}</span>
+$$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-def" data-tip-code="{#eq-...} 井号公式标签" data-tip-desc="花括号内以 #eq- 前缀声明编号公式，自动在版芯最右侧边缘按章生成编号 (2.1)。">{#eq-mean}</span>
 
 <span class="qmd-hotspot tok-ref" data-sync="eq-ref" data-tip-code="@eq-... 正文公式引用" data-tip-desc="正文中输入 @ 加公式标签即可自动生成“式 2.1”，章节或公式顺序调整时全局自动同步。">@eq-mean</span> 仅用于演示公式编号。</code></pre>
             <div class="code-footer-note">
@@ -187,17 +248,19 @@ $$</span> <span class="qmd-hotspot tok-ref" data-sync="eq-def" data-tip-code="{#
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
                 <img src="./assets/pdf-method.png" alt="论文第二章实际 PDF 渲染 A4 页面截图" width="1819" height="2573" />
-                <!-- Exact Measured Percentage Highlight Overlays on Real PDF -->
-                <div class="pdf-hl-box" data-pdf-zone="h1" style="left:37.6%;top:15.6%;width:24.8%;height:3.6%;" title="一级章标题"></div>
-                <div class="pdf-hl-box" data-pdf-zone="h2-1" style="left:10.6%;top:21.3%;width:24.0%;height:3.1%;" title="二级节标题 2.1"></div>
-                <div class="pdf-hl-box" data-pdf-zone="fig-ref" style="left:15.5%;top:25.1%;width:5.9%;height:2.5%;" title="正文引用：图 2.1"></div>
-                <div class="pdf-hl-box" data-pdf-zone="fig-def" style="left:15.6%;top:31.4%;width:66.2%;height:13.3%;" title="插图与下图注：图 2.1"></div>
-                <div class="pdf-hl-box" data-pdf-zone="tbl-ref" style="left:48.6%;top:47.5%;width:6.2%;height:2.4%;" title="正文引用：表 2.1"></div>
-                <div class="pdf-hl-box" data-pdf-zone="tbl-def" style="left:20.8%;top:54.0%;width:58.4%;height:16.6%;" title="上表题与三线表：表 2.1"></div>
-                <div class="pdf-hl-box" data-pdf-zone="h2-2" style="left:10.6%;top:71.2%;width:23.8%;height:3.1%;" title="二级节标题 2.2"></div>
-                <div class="pdf-hl-box" data-pdf-zone="eq-inline" style="left:33.0%;top:75.1%;width:11.2%;height:2.5%;" title="行内数学公式"></div>
-                <div class="pdf-hl-box" data-pdf-zone="eq-def" style="left:42.8%;top:79.0%;width:46.5%;height:5.6%;" title="编号公式 (2.1)"></div>
-                <div class="pdf-hl-box" data-pdf-zone="eq-ref" style="left:15.4%;top:84.6%;width:5.9%;height:2.4%;" title="正文引用：式 2.1"></div>
+                <!-- Pixel-Verified Highlight Overlays on Real PDF (1819x2573) -->
+                <div class="pdf-hl-box" data-pdf-zone="h1" style="left:38.54%;top:16.09%;width:22.87%;height:2.64%;" title="一级章标题"></div>
+                <div class="pdf-hl-box" data-pdf-zone="h2-1" style="left:11.27%;top:21.69%;width:22.54%;height:2.37%;" title="二级节标题 2.1"></div>
+                <div class="pdf-hl-box" data-pdf-zone="fig-ref" style="left:15.61%;top:25.42%;width:5.55%;height:2.10%;" title="正文引用：图 2.1"></div>
+                <div class="pdf-hl-box" data-pdf-zone="fig-img" style="left:16.27%;top:31.79%;width:64.76%;height:5.36%;" title="插图图像主体"></div>
+                <div class="pdf-hl-box" data-pdf-zone="fig-tag" style="left:28.70%;top:41.97%;width:42.83%;height:2.25%;" title="底部图注：图 2.1"></div>
+                <div class="pdf-hl-box" data-pdf-zone="tbl-ref" style="left:50.30%;top:47.77%;width:5.44%;height:1.98%;" title="正文引用：表 2.1"></div>
+                <div class="pdf-hl-box" data-pdf-zone="tbl-tag" style="left:36.72%;top:54.48%;width:26.50%;height:1.98%;" title="顶部表题：表 2.1 示例工程的内容分工"></div>
+                <div class="pdf-hl-box" data-pdf-zone="tbl-body" style="left:21.66%;top:56.78%;width:56.62%;height:13.25%;" title="三线表表格主体"></div>
+                <div class="pdf-hl-box" data-pdf-zone="h2-2" style="left:11.27%;top:71.59%;width:22.37%;height:2.41%;" title="二级节标题 2.2"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-inline" style="left:34.19%;top:75.40%;width:9.40%;height:2.02%;" title="行内数学公式"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-def" style="left:11.82%;top:79.44%;width:76.64%;height:4.78%;" title="通栏编号公式 (2.1)"></div>
+                <div class="pdf-hl-box" data-pdf-zone="eq-ref" style="left:15.50%;top:84.88%;width:5.83%;height:1.98%;" title="正文引用：式 2.1"></div>
               </div>
             </div>
           </div>
@@ -309,7 +372,7 @@ docker compose -f .docker/compose.yaml run --rm render \
     </section>
 
     <!-- =========================================================
-         Section 04: Git Line-Level Version Control (Auto-Carousel)
+         Section 04: Git Line-Level Version Control (Animated Auto-Carousel)
          ========================================================= -->
     <section class="feature-row is-alt" id="sec-git">
       <div class="container">
@@ -350,15 +413,56 @@ docker compose -f .docker/compose.yaml run --rm render \
     </section>
   </main>
 
+  <!-- Rich Multi-Column Structured Footer -->
   <footer class="site-footer">
     <div class="container">
-      <div class="footer-bottom" style="padding-top:0;">
-        <span>ZUFE Thesis Toolkit · 非官方开源学术排版扩展，适配浙江财经大学学位论文规范（AGPL-3.0 / MIT）。</span>
-        <span>
-          <a href="./guide.html">从零开始</a> ·
-          <a href="./docs.html">参考文档</a> ·
-          <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto" target="_blank" rel="noopener noreferrer">GitHub</a>
-        </span>
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="footer-brand-row">
+            <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" width="28" height="28" />
+            <span>ZUFE Thesis Toolkit · ZUFE-Thesis-Quarto</span>
+          </div>
+          <p>
+            为浙江财经大学论文写作提供一套现代化、可复现的排版方案。基于 Quarto Markdown 与上游 ZUFE-Thesis (v2.0.2) 构建，同源渲染印刷级 PDF 与原生可编辑 Word。
+          </p>
+        </div>
+
+        <div class="footer-nav-cols">
+          <div class="footer-col">
+            <h4>核心特性</h4>
+            <ul>
+              <li><a href="#sec-xref">Markdown 与交叉引用</a></li>
+              <li><a href="#sec-bib">BibTeX 国标文献管理</a></li>
+              <li><a href="#sec-docker">Docker 零配置部署</a></li>
+              <li><a href="#sec-git">Git 版本控制协作</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>指南与文档</h4>
+            <ul>
+              <li><a href="./guide.html">快速开始（零基础）</a></li>
+              <li><a href="./docs.html">参考文档</a></li>
+              <li><a href="./docs.html#sec-yaml">封面与元字段配置</a></li>
+              <li><a href="./docs.html#sec-options">全量 YAML 参数字典</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>开源与生态</h4>
+            <ul>
+              <li><a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto" target="_blank" rel="noopener noreferrer">GitHub 代码仓库</a></li>
+              <li><a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest" target="_blank" rel="noopener noreferrer">下载最新 Release</a></li>
+              <li><a href="https://github.com/sqsssq/ZUFE-Thesis" target="_blank" rel="noopener noreferrer">上游 ZUFE-Thesis 模板</a></li>
+              <li><a href="https://quarto.org/" target="_blank" rel="noopener noreferrer">Quarto 官方文档</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>非官方开源社区学术排版工具，适配浙江财经大学学位论文与实践报告格式规范。</span>
+        <span>扩展代码遵循 AGPL-3.0 许可 · 上游 LaTeX 模板保留 MIT 许可</span>
       </div>
     </div>
   </footer>

@@ -1,8 +1,8 @@
 /* =========================================================
-   Hero — Left Copy / Right Interactive 3D Tilt Real Screenshot
+   Hero — Left Copy / Right Interactive 3D Tilt + First-Screen Support Cards
    ========================================================= */
 .hero {
-  padding: 60px 0 74px;
+  padding: 46px 0 44px;
   background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
   border-bottom: 1px solid var(--color-border-hairline);
   overflow: hidden;
@@ -11,7 +11,7 @@
 .hero-split {
   display: grid;
   grid-template-columns: 0.88fr 1.12fr;
-  gap: 44px;
+  gap: 42px;
   align-items: center;
 }
 
@@ -22,7 +22,7 @@
 
 .hero-kicker {
   display: inline-block;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -30,8 +30,8 @@
 }
 
 .hero-title {
-  margin: 0 0 16px;
-  font-size: clamp(2.05rem, 3.4vw, 2.88rem);
+  margin: 0 0 14px;
+  font-size: clamp(2.05rem, 3.35vw, 2.82rem);
   font-weight: 760;
   line-height: 1.2;
   letter-spacing: -0.028em;
@@ -39,9 +39,9 @@
 }
 
 .hero-subtitle {
-  margin: 0 0 26px;
-  font-size: 1.04rem;
-  line-height: 1.7;
+  margin: 0 0 22px;
+  font-size: 1.02rem;
+  line-height: 1.68;
   color: var(--color-text-secondary);
 }
 
@@ -49,7 +49,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .hero-cmd-box {
@@ -93,10 +93,78 @@
   display: none;
 }
 
+/* First-Screen Bottom Supported Thesis Types Card Row */
+.hero-support-wrap {
+  margin-top: 34px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(212, 226, 244, 0.72);
+}
+
+.hero-support-label {
+  margin: 0 0 12px;
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  color: var(--color-text-tertiary);
+}
+
+.hero-support-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.support-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+
+.support-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-brand-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.support-card-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--color-brand-ice);
+  color: var(--color-brand-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.support-card-body strong {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--color-text-primary);
+  line-height: 1.35;
+  margin-bottom: 3px;
+}
+
+.support-card-body span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
 /* Interactive 3D Side-Perspective Real VS Code + PDF Stage */
 .hero-visual {
   perspective: 1400px;
-  padding: 14px 8px 18px 12px;
+  padding: 10px 8px 12px 12px;
 }
 
 @keyframes heroAmbientFloat {
@@ -243,7 +311,7 @@
 }
 
 /* =========================================================
-   Git Auto-Carousel Diff Panel (Fixed 5-Row Height & Width)
+   Git Auto-Carousel Diff Panel (Fixed 5-Row Height + Smooth Transition)
    ========================================================= */
 .git-diff-window {
   background: var(--color-bg-canvas);
@@ -264,6 +332,15 @@
   padding: 7px 14px;
   background: var(--color-bg-code-header);
   border-bottom: 1px solid var(--color-border-hairline);
+}
+
+#git-commit-file {
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+#git-commit-file.is-switching {
+  opacity: 0;
+  transform: translateY(-3px);
 }
 
 .git-scene-tabs {
@@ -306,7 +383,7 @@
   height: 2px;
   background: var(--color-brand-primary);
   transform-origin: left center;
-  animation: tabProgress 3.5s linear forwards;
+  animation: tabProgress 3.6s linear forwards;
 }
 
 .git-diff-window.is-paused .git-scene-btn.is-active::after {
@@ -329,8 +406,26 @@
   line-height: 1;
 }
 
+@keyframes diffRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.diff-tbody-FadeOut {
+  opacity: 0;
+  transform: translateY(-5px);
+  transition: opacity 130ms ease-in, transform 130ms ease-in;
+}
+
 .diff-row {
   height: 30px;
+  animation: diffRowEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .diff-row td {
@@ -403,6 +498,10 @@
     grid-template-columns: 1fr;
   }
 
+  .hero-support-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .hero-copy {
     max-width: 100%;
   }
@@ -415,7 +514,11 @@
 
 @media (max-width: 600px) {
   .hero {
-    padding: 40px 0 48px;
+    padding: 36px 0 40px;
+  }
+
+  .hero-support-grid {
+    grid-template-columns: 1fr;
   }
 
   .feature-row {
@@ -424,7 +527,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .perspective-shot {
+  .perspective-shot,
+  .diff-row {
     animation: none;
   }
 }
