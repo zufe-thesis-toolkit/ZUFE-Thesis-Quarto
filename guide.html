@@ -97,15 +97,15 @@
         <li><a href="#guide-step-3" class="sidebar-link"><span class="step-num">3</span>一键启动并预览 PDF</a></li>
         <li><a href="#guide-step-4" class="sidebar-link"><span class="step-num">4</span>修改你的封面信息</a></li>
         <li><a href="#guide-step-5" class="sidebar-link"><span class="step-num">5</span>写标题、图表与公式</a></li>
-        <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>管理参考文献，以及导出 PDF / Word</a></li>
+        <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>管理参考文献与导出渲染结果</a></li>
       </ul>
     </aside>
 
     <main class="docs-main">
-      <p class="docs-page-kicker">QUICK START · ZERO-EXPERIENCE GUIDE</p>
+      <p class="docs-page-kicker">QUICK START</p>
       <h1 class="docs-page-title">快速开始</h1>
       <p class="docs-page-sub">
-        专为从未接触过代码、没装过 VS Code 与 Docker 的纯新手编写。按顺序完成以下 6 步，即可开始写你的浙财论文。
+        专为从未接触过代码、没装过 VS Code 与 Docker 的纯新手编写。按顺序完成以下 6 步，即可开始撰写你的浙财论文。
       </p>
 
       <div id="docs-search-empty" class="note-bar" style="display:none;">
@@ -116,15 +116,14 @@
       <article class="doc-section" id="guide-step-1">
         <span class="doc-step-pill">STEP 1 · 装好工具（只需装一次）</span>
         <h2>下载并安装 Docker Desktop 与 VS Code</h2>
-        <p>我们采用全自动容器方案，你<strong>不需要</strong>自己装庞大的 LaTeX，也<strong>不需要</strong>自己找任何字体，只需在电脑上装好下面两款免费软件：</p>
+        <p>我们采用全自动容器方案，你<strong>不需要</strong>自己装庞大的 LaTeX，也<strong>不需要</strong>自己找任何字体，只需在电脑上安装好下面两款免费软件：</p>
 
         <div class="download-cards">
           <div class="download-card">
             <div>
-              <h3>1. 安装 Docker Desktop（后台排版引擎）</h3>
+              <h3>1. 安装 Docker Desktop</h3>
               <p>
-                前往官网下载对应你电脑系统（Windows 或 Mac）的安装包，双击一路点击下一步安装（若 Windows 提示需重启电脑，请重启一次）。<br />
-                <strong>确认成功：</strong>打开 Docker Desktop，看到左下角状态条变为绿色（显示 <code>Engine running</code>），把它最小化挂在后台即可。
+                前往官网下载对应你电脑系统（Windows 或 Mac）的安装包，双击一路点击下一步安装（若 Windows 提示需重启电脑，请重启一次）。安装完成后，打开 Docker Desktop，看到左下角状态条变为绿色（显示 <code>Engine running</code>），把它最小化挂在后台即可。
               </p>
             </div>
             <div>
@@ -136,10 +135,9 @@
 
           <div class="download-card">
             <div>
-              <h3>2. 安装 VS Code（写作编辑器）及插件</h3>
+              <h3>2. 安装 VS Code 及插件</h3>
               <p>
-                下载并安装 Visual Studio Code。打开软件后，点击界面<strong>最左侧竖排的「四个小方块（扩展）」图标</strong>（快捷键 <kbd>Ctrl+Shift+X</kbd>）：<br />
-                在左上角搜索框输入 <code>Dev Containers</code>，点击第一个微软官方插件的蓝色 <strong>Install（安装）</strong> 按钮。
+                下载并安装 Visual Studio Code。打开软件后，点击界面<strong>最左侧竖排的「四个小方块（扩展）」图标</strong>（快捷键 <kbd>Ctrl+Shift+X</kbd>）：在左上角搜索框输入 <code>Dev Containers</code>，点击第一个微软官方插件的蓝色 <strong>Install（安装）</strong> 按钮。
               </p>
             </div>
             <div>
@@ -157,13 +155,13 @@
         <h2>下载论文模板压缩包并用 VS Code 打开</h2>
         <ol>
           <li>
-            点击直接下载最新版模板压缩包：<a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip"><strong>点击下载 zufe-thesis.zip</strong></a>。
+            下载最新版模板压缩包：<a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">点击下载 zufe-thesis.zip</a>。
           </li>
           <li>
-            下载完成后，在 <code>zufe-thesis.zip</code> 上<strong>右键选择「全部解压缩」</strong>，解压到桌面或你的文档目录（例如命名为 <code>我的毕业论文</code>）。<strong>注意：一定要先解压出来，不要直接在压缩软件窗口里双击文件！</strong>
+            下载完成后，在 <code>zufe-thesis.zip</code> 上<strong>右键选择「全部解压缩」</strong>，解压到桌面或你的文档目录（例如命名为 <code>我的毕业论文</code>）。注意：一定要先解压出来，不要直接在压缩软件窗口里双击文件！
           </li>
           <li>
-            打开 VS Code，点击左上角菜单栏的 <strong>File（文件）→ Open Folder（打开文件夹）</strong>，选中你刚才解压出来的那个文件夹（点进去能看到 <code>index.qmd</code> 和 <code>article</code> 的那一层），点击「选择文件夹」。
+            打开 VS Code，点击左上角菜单栏的 <strong>File（文件）→ Open Folder（打开文件夹）</strong>，选中你刚才解压出来的那个文件夹（点进去能看到 <code>index.qmd</code> 和 <code>article</code> 的那一层），点击<strong>「选择文件夹」</strong>。
           </li>
         </ol>
       </article>
@@ -174,14 +172,14 @@
         <h2>一键进入容器，生成你的第一份论文 PDF</h2>
         <ol>
           <li>
-            在 VS Code 打开文件夹后，右下角会自动弹出一个提示框，直接点击蓝色的 <strong><code>Reopen in Container</code></strong> 按钮。<br />
+            在 VS Code 打开文件夹后，右下角会自动弹出一个提示框，直接点击蓝色的 <code>Reopen in Container</code> 按钮。<br />
             <em>（如果右下角没看到弹窗：按一下键盘上的 <kbd>F1</kbd> 或 <kbd>Ctrl+Shift+P</kbd>，在顶部输入框输入 <code>Reopen in Container</code> 并按回车。）</em>
           </li>
           <li>
-            <strong>第一次启动请耐心等待 2～5 分钟：</strong>此时软件正在自动连接国内高速镜像源，并自动帮你下载配齐宋体、黑体、楷体、仿宋、隶书等全部论文标准字体。<strong>这个过程只会在第一次发生。</strong>
+            第一次启动请耐心等待 2～5 分钟：此时软件正在自动连接国内高速镜像源，并自动帮你下载配齐宋体、黑体、楷体、仿宋、隶书等全部论文标准字体。<strong>注意：这个过程只会在第一次发生。</strong>
           </li>
           <li>
-            加载完成后，点击左侧文件列表中的 <strong><code>index.qmd</code></strong>，再点击编辑器右上角的 <strong><code>Preview</code>（预览图标）</strong>——右侧就会立刻生成排好版的论文 PDF（如下图所示），同时成品 PDF 文件已自动保存在你文件夹的 <code>_output/index.pdf</code> 中！
+            加载完成后，点击左侧文件列表中的 <code>index.qmd</code>，再点击编辑器右上角的 <code>Preview</code>（预览）——右侧就会立刻生成排好版的论文 PDF（如下图所示），同时成品 PDF 文件已自动保存在你文件夹的 <code>_output/index.pdf</code> 中。
           </li>
         </ol>
 
@@ -383,7 +381,7 @@
         <h3>1. 三步导入参考文献</h3>
         <ol>
           <li><strong>导出代码：</strong>在中国知网（CNKI）检索结果勾选你要引用的论文 → 点击上方「导出与分析」→「导出文献」→ 在左侧格式栏点击 <strong>BibTeX</strong> → 点击「复制到剪贴板」。</li>
-          <li><strong>粘贴保存：</strong>点开 VS Code 左侧的 <code>references.bib</code> 文件，把刚复制的内容粘贴到最下面。你会看到第一行类似 <code>@article{zhang2025,</code>，逗号前面的 <code>zhang2025</code> 就是这篇文献的“代号”（你可以随便改成好记的英文加数字，就和之前的图表一样）。</li>
+          <li><strong>粘贴保存：</strong>点开 VS Code 左侧的 <code>references.bib</code> 文件，把刚复制的内容粘贴到最下面。你会看到第一行类似 <code>@article{zhang2025,</code>，逗号前面的 <code>zhang2025</code> 就是这篇文献的“代号”。（你可以随便改成好记的英文加数字，就和之前的图表一样）</li>
           <li><strong>正文引用：</strong>在正文中需要引用的句子位置写 <code>[@zhang2025]</code>（多篇一起引就用英文分号隔开：<code>[@zhang2025; @knuth1984]</code>）。保存后，文末就会自动按国标 <strong>GB/T 7714—2015</strong> 生成排好序号的参考文献页！</li>
         </ol>
 
@@ -396,8 +394,16 @@
           </div>
           <pre class="code-body"><code>quarto render index.qmd --to zufe-thesis-pdf</code></pre>
         </div>
+        <br />
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">在系统终端中导出 PDF</span>
+            <button type="button" class="copy-btn" data-copy="docker compose -f .docker/compose.yaml run --rm render">复制</button>
+          </div>
+          <pre class="code-body"><code>docker compose -f .docker/compose.yaml run --rm render</code></pre>
+        </div>
 
-        <h3>3. 导出可编辑的 Word</h3>
+        <h3>3. 导出为 Word</h3>
         <p>如果导师习惯用 Word 看稿，点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
         <div class="code-panel">
           <div class="code-header">
@@ -406,8 +412,17 @@
           </div>
           <pre class="code-body"><code>quarto render index.qmd --to zufe-thesis-docx</code></pre>
         </div>
+        <br />
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">在系统终端中导出 Word</span>
+            <button type="button" class="copy-btn" data-copy="docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx">复制</button>
+          </div>
+          <pre class="code-body"><code>docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx</code></pre>
+        </div>
+        <br />
         <div class="note-bar">
-          导出完成后，在 <code>_output</code> 文件夹里找到 <code>index.docx</code>。用 Microsoft Word 打开后，先等几秒钟让页面分好页，然后<strong>右键点击目录区域 → 选择「更新域」→ 选「更新整个目录」</strong>，目录页码就全部对齐了。更多进阶设置请查阅 <a href="./docs.html"><strong>参考文档 →</strong></a>
+          导出完成后，在 <code>_output</code> 文件夹里找到 <code>index.docx</code>。用 Microsoft Word 打开后，先等几秒钟让页面分好页，然后<strong>右键点击目录区域 → 选择「更新域」→ 选「更新整个目录」</strong>，目录页码就全部对齐了。</a>
         </div>
       </article>
     </main>
