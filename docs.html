@@ -97,7 +97,7 @@
         <li><a href="#sec-structure" class="sidebar-link"><span class="step-num">3</span>分章、标题与语义块</a></li>
         <li><a href="#sec-writing" class="sidebar-link"><span class="step-num">4</span>图表、公式与文献</a></li>
         <li><a href="#sec-docx" class="sidebar-link"><span class="step-num">5</span>Word 导出与代码</a></li>
-        <li><a href="#sec-options" class="sidebar-link"><span class="step-num">6</span>参数参考字典</a></li>
+        <li><a href="#sec-options" class="sidebar-link"><span class="step-num">6</span>参数参考</a></li>
       </ul>
     </aside>
 
@@ -152,7 +152,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
       <!-- 2. YAML Metadata (Interactive Hover Sync + Line Numbers + Complete A4 Cover) -->
       <article class="doc-section" id="sec-yaml">
         <h2>二、封面与元字段（<code>index.qmd</code>）</h2>
-        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项（悬停任意字段，右侧自动翻到封面或摘要页并标出对应位置）：</p>
+        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项：</p>
 
         <div class="doc-split">
           <div class="code-panel">
@@ -249,7 +249,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
       <!-- 3. Chapters, Headings & Special Blocks -->
       <article class="doc-section" id="sec-structure">
         <h2>三、分章、标题与特殊语义块</h2>
-        <p>各章置于 <code>article/*.qmd</code>（不重复写 YAML，资源路径相对于根入口），由 <code>index.qmd</code> 按序引入：</p>
+        <p>各章置于 <code>article/*.qmd</code>（不需要重复写 YAML，资源路径相对于根目录），由 <code>index.qmd</code> 按序引入：</p>
 
         <div class="code-panel" style="margin-bottom:14px;">
           <div class="code-header">
@@ -428,7 +428,7 @@ English abstract text.
 
       <!-- 5. Word Export & Raw LaTeX -->
       <article class="doc-section" id="sec-docx">
-        <h2>五、Word 导出与代码 / 原生 LaTeX</h2>
+        <h2>五、Word 导出与代码</h2>
         <ul>
           <li><strong>Word 更新域：</strong>打开 <code>_output/index.docx</code> 等待分页后，右键目录“更新域 → 更新整个目录”；调整题注后 <kbd>Ctrl+A</kbd> 按 <kbd>F9</kbd> 刷新编号。跨页续表使用 <code>续[@tbl-标签]　表题</code>。</li>
           <li><strong>代码与算法：</strong>仅标注 <code>python</code>、<code>java</code>、<code>cpp</code> 的围栏自动使用模板 <code>listings</code> 样式；跨页算法与局部字体命令放入 <code>```{=latex}</code>：</li>
