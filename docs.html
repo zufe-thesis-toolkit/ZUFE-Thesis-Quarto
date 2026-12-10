@@ -465,39 +465,108 @@ print(sum(values) / len(values))
         <div class="table-wrap">
           <table class="doc-table">
             <thead>
-              <tr><th>字段</th><th>说明</th></tr>
+              <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
             </thead>
             <tbody>
-              <tr data-param-row><td><code>title</code></td><td>中文封面题目（必填）</td></tr>
-              <tr data-param-row><td><code>author</code> / <code>authors</code></td><td>单一作者姓名</td></tr>
-              <tr data-param-row><td><code>date</code></td><td>完成日期（如 <code>"2026-06-01"</code>），自动生成中英文年月</td></tr>
-              <tr data-param-row><td><code>output-file</code></td><td>自定义输出文件名，独立评阅表自动加 <code>-review</code></td></tr>
-              <tr data-param-row><td><code>bibliography</code> / <code>nocite</code></td><td><code>.bib</code> 路径；<code>nocite: '@*'</code> 列出全部文献</td></tr>
-              <tr data-param-row><td><code>format</code></td><td><code>zufe-thesis-pdf</code> 或 <code>zufe-thesis-docx</code></td></tr>
-              <tr data-param-row><td><code>toc</code> / <code>toc-depth</code></td><td>PDF 目录开关（默认 <code>true</code>）与层数（默认 <code>3</code>）</td></tr>
-              <tr data-param-row><td><code>classoption</code> / <code>include-in-header</code></td><td><code>ctexbook</code> 附加选项（不可覆盖 <code>fontset</code>）与自定义导言区 <code>.tex</code></td></tr>
+              <tr data-param-row><td><code>title</code></td><td>必填文本</td><td>中文封面主标题；长标题可配合换行语法与 <code>abstract-title</code></td></tr>
+              <tr data-param-row><td><code>author</code></td><td>文本</td><td>单一论文作者姓名；同时用于封面和评阅表</td></tr>
+              <tr data-param-row><td><code>authors</code></td><td>作者对象列表</td><td>多人署名场景；单作者建议直接使用 <code>author</code></td></tr>
+              <tr data-param-row><td><code>date</code></td><td>如 <code>"2026-06-01"</code></td><td>完成日期；自动生成封面和扉页所需的中英文年月</td></tr>
+              <tr data-param-row><td><code>output-file</code></td><td>文件名，不含扩展名</td><td>自定义输出文件名；独立评阅表自动追加 <code>-review</code></td></tr>
+              <tr data-param-row><td><code>bibliography</code></td><td><code>.bib</code> 文件路径</td><td>指定参考文献库，默认入口通常为 <code>references.bib</code></td></tr>
+              <tr data-param-row><td><code>nocite</code></td><td>如 <code>'@*'</code></td><td>列出未在正文引用的文献；<code>'@*'</code> 表示列出全部文献</td></tr>
+              <tr data-param-row><td><code>format</code></td><td><code>zufe-thesis-pdf</code> / <code>zufe-thesis-docx</code></td><td>选择 PDF 或 Word 输出格式</td></tr>
+              <tr data-param-row><td><code>toc</code></td><td><code>true</code>（默认） / <code>false</code></td><td>控制 PDF 是否生成目录</td></tr>
+              <tr data-param-row><td><code>toc-depth</code></td><td><code>3</code>（默认）</td><td>控制目录包含的标题层级深度</td></tr>
+              <tr data-param-row><td><code>classoption</code></td><td><code>ctexbook</code> 附加选项</td><td>传入文档类选项；不可覆盖模板已有的 <code>fontset</code></td></tr>
+              <tr data-param-row><td><code>include-in-header</code></td><td><code>.tex</code> 文件路径</td><td>向 LaTeX 导言区追加自定义宏、包或排版设置</td></tr>
             </tbody>
           </table>
         </div>
 
         <h3>6.2 <code>zufe-thesis:</code> 字段</h3>
+
+        <h4>6.2.1 学位与稿件类型</h4>
         <div class="table-wrap">
           <table class="doc-table">
             <thead>
               <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
             </thead>
             <tbody>
-              <tr data-param-row><td><code>degree</code></td><td><code>bachelor</code> | <code>master</code> | <code>doctor</code></td><td>学位类型与对应评阅表版式</td></tr>
-              <tr data-param-row><td><code>report-style</code></td><td><code>0</code> | <code>1</code> | <code>2</code></td><td>本科毕业论文（<code>0</code>）、专业实践 1 / 2</td></tr>
-              <tr data-param-row><td><code>anonymous</code></td><td><code>false</code> | <code>true</code></td><td>生成盲审匿名稿并自动分离评阅表</td></tr>
-              <tr data-param-row><td><code>review-form</code></td><td><code>append</code> | <code>separate</code> | <code>none</code></td><td>文末附评阅表、单独生成 <code>*-review</code> 或省略</td></tr>
-              <tr data-param-row><td><code>title-en</code> / <code>subtitle</code> / <code>subtitle-en</code></td><td>空</td><td>英文题目与中英文副标题</td></tr>
-              <tr data-param-row><td><code>department</code> / <code>major</code> / <code>class</code></td><td>空</td><td>所在学院、专业与本科班级</td></tr>
-              <tr data-param-row><td><code>student-id</code> / <code>supervisor</code></td><td>空</td><td>学号（加引号保留前导零）与指导教师</td></tr>
-              <tr data-param-row><td><code>keywords-cn</code> / <code>keywords-en</code></td><td>空</td><td>中英文摘要关键词（支持列表或文本）</td></tr>
-              <tr data-param-row><td><code>abstract-title</code></td><td>取 <code>title</code></td><td>单独指定中文摘要页无换行标题</td></tr>
-              <tr data-param-row><td><code>date-cn</code> / <code>date-en</code></td><td>由 <code>date</code> 生成</td><td>覆盖封面与硕博扉页的中英文日期文本</td></tr>
-              <tr data-param-row><td><code>docx-toc</code> / <code>provenance</code></td><td><code>true</code></td><td>Word 可编辑目录开关；具名 PDF 模板属性开关</td></tr>
+              <tr data-param-row><td><code>degree</code></td><td><code>bachelor</code> / <code>master</code> / <code>doctor</code></td><td>决定封面、扉页和评阅表所采用的学位版式</td></tr>
+              <tr data-param-row><td><code>report-style</code></td><td><code>0</code>（默认） / <code>1</code>  / <code>2</code></td><td><code>0</code> 为本科毕业论文（设计），<code>1</code> 和 <code>2</code> 分别为专业实践一、专业实践二</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>6.2.2 盲审与评阅表</h4>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
+            </thead>
+            <tbody>
+              <tr data-param-row><td><code>anonymous</code></td><td><code>false</code>（默认） / <code>true</code></td><td>开启盲审脱敏，隐藏校名、个人与导师信息，并调整评阅表输出</td></tr>
+              <tr data-param-row><td><code>review-form</code></td><td><code>append</code>（默认） / <code>separate</code> / <code>none</code></td><td><code>append</code> 附在正文末尾；<code>separate</code> 生成独立 <code>*-review</code> 文件；<code>none</code> 不生成评阅表</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>6.2.3 题目与副标题</h4>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
+            </thead>
+            <tbody>
+              <tr data-param-row><td><code>title-en</code></td><td>空文本</td><td>英文论文题目，显示在英文摘要页或硕博英文扉页</td></tr>
+              <tr data-param-row><td><code>subtitle</code></td><td>空文本</td><td>中文副标题；留空时封面不显示副标题行</td></tr>
+              <tr data-param-row><td><code>subtitle-en</code></td><td>空文本</td><td>英文副标题，显示在英文摘要页或硕博英文扉页</td></tr>
+              <tr data-param-row><td><code>abstract-title</code></td><td>取顶层 <code>title</code></td><td>摘要页使用的无换行中文标题，可与封面长标题分开设置</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>6.2.4 学院、专业与身份信息</h4>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
+            </thead>
+            <tbody>
+              <tr data-param-row><td><code>department</code></td><td>空文本</td><td>所在学院或系名称</td></tr>
+              <tr data-param-row><td><code>major</code></td><td>空文本</td><td>所学专业名称</td></tr>
+              <tr data-param-row><td><code>class</code></td><td>空文本</td><td>本科所在班级名称；硕博模板无需填写</td></tr>
+              <tr data-param-row><td><code>student-id</code></td><td>空文本</td><td>学号（不要删除引号）</td></tr>
+              <tr data-param-row><td><code>supervisor</code></td><td>空文本</td><td>指导教师姓名，可按学院要求附职称</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>6.2.5 摘要关键词与日期</h4>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
+            </thead>
+            <tbody>
+              <tr data-param-row><td><code>keywords-cn</code></td><td>默认为空。如：<code>keywords-cn: [学位论文, 协作写作, 可复现排版]</code><br /></td><td>中文摘要关键词；列表会按中文分号连接</td></tr>
+              <tr data-param-row><td><code>keywords-en</code></td><td>默认为空。如：<code>keywords-en: [thesis, collaborative writing, reproducible typesetting]</code><br /></td><td>英文摘要关键词；列表会按英文分号连接</td></tr>
+              <tr data-param-row><td><code>date-cn</code></td><td>由顶层 <code>date</code> 自动生成（可手动覆盖）</td><td>覆盖封面使用的中文日期文本</td></tr>
+              <tr data-param-row><td><code>date-en</code></td><td>由顶层 <code>date</code> 自动生成（可手动覆盖）</td><td>覆盖硕博扉页使用的英文日期文本</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>6.2.6 格式与输出属性</h4>
+        <div class="table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
+            </thead>
+            <tbody>
+              <tr data-param-row><td><code>docx-toc</code></td><td><code>true</code>（默认） / <code>false</code></td><td>控制 Word 是否生成可在 Word 中更新域的目录</td></tr>
+              <tr data-param-row><td><code>provenance</code></td><td><code>true</code>（默认） / <code>false</code></td><td>控制模板是否在 PDF 元数据中写入具名模板来源属性</td></tr>
             </tbody>
           </table>
         </div>
