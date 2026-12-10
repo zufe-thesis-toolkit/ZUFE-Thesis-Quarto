@@ -90,14 +90,15 @@
         <span class="docs-search-kbd"><kbd>/</kbd></span>
       </div>
 
-      <p class="sidebar-group-label">零基础 6 步上手</p>
+      <p class="sidebar-group-label">零基础 7 步上手</p>
       <ul class="sidebar-nav">
         <li><a href="#guide-step-1" class="sidebar-link is-active"><span class="step-num">1</span>下载安装两款软件</a></li>
         <li><a href="#guide-step-2" class="sidebar-link"><span class="step-num">2</span>下载并解压论文模板</a></li>
         <li><a href="#guide-step-3" class="sidebar-link"><span class="step-num">3</span>一键启动并预览 PDF</a></li>
         <li><a href="#guide-step-4" class="sidebar-link"><span class="step-num">4</span>修改你的封面信息</a></li>
         <li><a href="#guide-step-5" class="sidebar-link"><span class="step-num">5</span>写标题、图表与公式</a></li>
-        <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>管理参考文献与导出渲染结果</a></li>
+        <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>管理参考文献</a></li>
+        <li><a href="#guide-export" class="sidebar-link"><span class="step-num">7</span>导出 PDF / Word</a></li>
       </ul>
     </aside>
 
@@ -105,7 +106,7 @@
       <p class="docs-page-kicker">QUICK START</p>
       <h1 class="docs-page-title">快速开始</h1>
       <p class="docs-page-sub">
-        专为从未接触过代码、没装过 VS Code 与 Docker 的纯新手编写。按顺序完成以下 6 步，即可开始撰写你的浙财论文。
+        专为从未接触过代码、没装过 VS Code 与 Docker 的纯新手编写。按顺序完成以下 7 步，即可开始撰写你的浙财论文。
       </p>
 
       <div id="docs-search-empty" class="note-bar" style="display:none;">
@@ -114,7 +115,7 @@
 
       <!-- STEP 1: Install VS Code & Docker Desktop -->
       <article class="doc-section" id="guide-step-1">
-        <span class="doc-step-pill">STEP 1 · 装好工具（只需装一次）</span>
+        <span class="doc-step-pill">STEP 1 · 安装基础工具（只需一次）</span>
         <h2>下载并安装 Docker Desktop 与 VS Code</h2>
         <p>我们采用全自动容器方案，你<strong>不需要</strong>自己装庞大的 LaTeX，也<strong>不需要</strong>自己找任何字体，只需在电脑上安装好下面两款免费软件：</p>
 
@@ -373,24 +374,28 @@
         </div>
       </article>
 
-      <!-- STEP 6: CNKI BibTeX & Word Export -->
+      <!-- STEP 6: CNKI BibTeX -->
       <article class="doc-section" id="guide-bib">
-        <span class="doc-step-pill">STEP 6 · 参考文献管理与导出</span>
-        <h2>管理参考文献，以及导出 PDF / Word</h2>
-
-        <h3>1. 三步导入参考文献</h3>
+        <span class="doc-step-pill">STEP 6 · 管理参考文献</span>
+        <h2>导入参考文献并在正文中引用</h2>
         <ol>
           <li><strong>导出代码：</strong>在中国知网（CNKI）检索结果勾选你要引用的论文 → 点击上方「导出与分析」→「导出文献」→ 在左侧格式栏点击 <strong>BibTeX</strong> → 点击「复制到剪贴板」。</li>
           <li><strong>粘贴保存：</strong>点开 VS Code 左侧的 <code>references.bib</code> 文件，把刚复制的内容粘贴到最下面。你会看到第一行类似 <code>@article{zhang2025,</code>，逗号前面的 <code>zhang2025</code> 就是这篇文献的“代号”。（你可以随便改成好记的英文加数字，就和之前的图表一样）</li>
           <li><strong>正文引用：</strong>在正文中需要引用的句子位置写 <code>[@zhang2025]</code>（多篇一起引就用英文分号隔开：<code>[@zhang2025; @knuth1984]</code>）。保存后，文末就会自动按国标 <strong>GB/T 7714—2015</strong> 生成排好序号的参考文献页！</li>
         </ol>
+      </article>
 
-        <h3>2. 导出为 PDF</h3>
+      <!-- STEP 7: PDF & Word Export -->
+      <article class="doc-section" id="guide-export">
+        <span class="doc-step-pill">STEP 7 · 结果导出</span>
+        <h2>导出 PDF / Word</h2>
+
+        <h3>1. 导出为 PDF</h3>
         <p>点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">在容器终端中导出 PDF</span>
-            <button type="button" class="copy-btn" data-copy="quarto render index.qmd --to zufe-thesis-docx">复制</button>
+            <button type="button" class="copy-btn" data-copy="quarto render index.qmd --to zufe-thesis-pdf">复制</button>
           </div>
           <pre class="code-body"><code>quarto render index.qmd --to zufe-thesis-pdf</code></pre>
         </div>
@@ -403,7 +408,7 @@
           <pre class="code-body"><code>docker compose -f .docker/compose.yaml run --rm render</code></pre>
         </div>
 
-        <h3>3. 导出为 Word</h3>
+        <h3>2. 导出为 Word</h3>
         <p>如果导师习惯用 Word 看稿，点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
         <div class="code-panel">
           <div class="code-header">
