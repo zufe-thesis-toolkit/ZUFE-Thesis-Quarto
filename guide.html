@@ -69,7 +69,7 @@
 
   <div class="docs-mobile-bar">
     <button type="button" class="docs-drawer-btn" id="docs-drawer-toggle" aria-expanded="false">
-      入门步骤目录
+      快速开始目录
     </button>
   </div>
 
@@ -84,7 +84,7 @@
           type="search"
           id="docs-search-input"
           class="docs-search-input"
-          placeholder="搜索入门步骤..."
+          placeholder="搜索快速开始..."
           aria-label="搜索快速开始指南"
         />
         <span class="docs-search-kbd"><kbd>/</kbd></span>
@@ -97,7 +97,7 @@
         <li><a href="#guide-step-3" class="sidebar-link"><span class="step-num">3</span>一键启动并预览 PDF</a></li>
         <li><a href="#guide-step-4" class="sidebar-link"><span class="step-num">4</span>修改你的封面信息</a></li>
         <li><a href="#guide-step-5" class="sidebar-link"><span class="step-num">5</span>写标题、图表与公式</a></li>
-        <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>导入知网文献与导出 Word</a></li>
+        <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>管理参考文献，以及导出 PDF / Word</a></li>
       </ul>
     </aside>
 
@@ -178,7 +178,7 @@
             <em>（如果右下角没看到弹窗：按一下键盘上的 <kbd>F1</kbd> 或 <kbd>Ctrl+Shift+P</kbd>，在顶部输入框输入 <code>Reopen in Container</code> 并按回车。）</em>
           </li>
           <li>
-            <strong>第一次启动请耐心等待 2～5 分钟：</strong>此时软件正在自动连接国内高速镜像源，并自动帮你下载配齐宋体、黑体、楷体、仿宋、隶书等全部论文标准字体。<strong>这个过程只会在第一次发生，以后每天打开只需 2 秒钟。</strong>
+            <strong>第一次启动请耐心等待 2～5 分钟：</strong>此时软件正在自动连接国内高速镜像源，并自动帮你下载配齐宋体、黑体、楷体、仿宋、隶书等全部论文标准字体。<strong>这个过程只会在第一次发生。</strong>
           </li>
           <li>
             加载完成后，点击左侧文件列表中的 <strong><code>index.qmd</code></strong>，再点击编辑器右上角的 <strong><code>Preview</code>（预览图标）</strong>——右侧就会立刻生成排好版的论文 PDF（如下图所示），同时成品 PDF 文件已自动保存在你文件夹的 <code>_output/index.pdf</code> 中！
@@ -187,7 +187,7 @@
 
         <div class="pdf-shot-card" style="margin-top:14px;">
           <div class="pdf-shot-bar">
-            <span>VS Code 左侧编辑正文、右侧实时预览 PDF 界面实拍</span>
+            <span>VS Code 左侧编辑源文件，右侧实时预览 PDF</span>
             <span>Dev Containers</span>
           </div>
           <div class="pdf-shot-body" style="padding:16px;">
@@ -202,7 +202,7 @@
       <article class="doc-section" id="guide-step-4">
         <span class="doc-step-pill">STEP 4 · 填写封面资料</span>
         <h2>在 <code>index.qmd</code> 顶部修改你的封面信息</h2>
-        <p>点开 <code>index.qmd</code>，最上面两条 <code>---</code> 之间的文字就是封面信息。<strong>只需把双引号 <code>"..."</code> 里的示例文字改成你自己的信息</strong>，按 <kbd>Ctrl+S</kbd> 保存即可（鼠标移上去，右侧会自动翻到封面或摘要页标出对应位置）：</p>
+        <p>点开 <code>index.qmd</code>，最上面两条 <code>---</code> 之间的文字就是封面信息。<strong>只需把双引号 <code>"..."</code> 里的示例文字改成你自己的信息</strong>，按 <kbd>Ctrl+S</kbd> 保存即可：</p>
 
         <div class="doc-split">
           <div class="code-panel">
@@ -238,7 +238,7 @@
               <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
             </div>
             <div class="code-footer-note">
-              <span>冒号后面必须保留一个空格；学号外面的英文双引号不要删掉</span>
+              <span>注意：冒号后面必须保留一个空格；学号外面的英文双引号不要删掉</span>
             </div>
           </div>
 
@@ -294,13 +294,13 @@
       <!-- STEP 5: Headings, Figures, Tables & Formulas (50%/50% Aligned + Interactive Hover Sync) -->
       <article class="doc-section" id="guide-step-5">
         <span class="doc-step-pill">STEP 5 · 撰写正文与图表公式</span>
-        <h2>如何写不同层级的标题、插图、三线表与公式</h2>
+        <h2>如何撰写不同层级的标题、图表与公式</h2>
         <p>点开左侧 <code>article</code> 文件夹，里面就是摘要（<code>abstract.qmd</code>）、引言（<code>introduction.qmd</code>）等各章正文。直接用下面这几种极简符号就能搞定全部排版：</p>
 
         <ul>
           <li><strong>各级标题：</strong>行首写 <code># 章名</code> 是“章”（章号自动生成），<code>## 节名</code> 是“节”（如 <code>2.1</code>），<code>### 小节名</code> 是“小节”（如 <code>2.1.1</code>）。注意 <code>#</code> 后面要空一格。</li>
           <li><strong>摘要、结论与致谢：</strong>打开对应的文件，直接修改 <code>::: {.abstract-cn}</code> 和 <code>:::</code> 中间夹着的正文即可，不用自己写“摘要”标题。</li>
-          <li><strong>插图、表格与公式自动编号：</strong>把你的图片放进 <code>assets</code> 文件夹，照着下方左框给图贴上 <code>{#fig-名字}</code>、给表贴上 <code>{#tbl-名字}</code>、给公式贴上 <code>{#eq-名字}</code>；在句子里写 <code>@fig-名字</code>，就会自动变成右图中的“图 2.1”、“表 2.1”、“式 2.1”（把鼠标移到虚线标记上试试）：</li>
+          <li><strong>插图、表格与公式自动编号：</strong>把你的图片放进 <code>assets</code> 文件夹，照着下方左框给图贴上 <code>{#fig-名字}</code>、给表贴上 <code>{#tbl-名字}</code>、给公式贴上 <code>{#eq-名字}</code>。在正文句子里写 <code>@fig-名字</code>，就会自动实现引用，变成右图中的“图 2.1”、“表 2.1”、“式 2.1”：</li>
         </ul>
 
         <div class="doc-split">
@@ -350,8 +350,8 @@
 
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
-              <span>自动渲染出的完整 A4 正文页</span>
-              <span>下图注 · 上表题 · 右公式号</span>
+              <span>_output/index.pdf · 正文</span>
+              <span>XeLaTeX</span>
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
@@ -377,21 +377,31 @@
 
       <!-- STEP 6: CNKI BibTeX & Word Export -->
       <article class="doc-section" id="guide-bib">
-        <span class="doc-step-pill">STEP 6 · 参考文献与导出 Word</span>
-        <h2>从中国知网复制文献，以及导出 Word 给导师</h2>
+        <span class="doc-step-pill">STEP 6 · 参考文献管理与导出</span>
+        <h2>管理参考文献，以及导出 PDF / Word</h2>
 
-        <h3>1. 三步导入知网 / Google Scholar 参考文献</h3>
+        <h3>1. 三步导入参考文献</h3>
         <ol>
-          <li><strong>导出代码：</strong>在中国知网（CNKI）检索结果勾选你要引用的论文 → 点击上方「导出与分析」→「导出文献」→ 在左侧格式栏点击 <strong>BibTeX</strong> → 点击「复制到剪贴板」（Google Scholar 则点论文下方的「引用」→ 左下角「BibTeX」）。</li>
-          <li><strong>粘贴保存：</strong>点开 VS Code 左侧的 <code>references.bib</code> 文件，把刚复制的内容粘贴到最下面。你会看到第一行类似 <code>@article{zhang2025,</code>，逗号前面的 <code>zhang2025</code> 就是这篇文献的“代号”（你可以随便改成好记的英文加数字）。</li>
-          <li><strong>正文引用：</strong>在正文中需要引用的句子末尾写 <code>[@zhang2025]</code>（多篇一起引就用英文分号隔开：<code>[@zhang2025; @knuth1984]</code>）。保存后，文末就会自动按国标 <strong>GB/T 7714—2015</strong> 生成排好序号的参考文献页！</li>
+          <li><strong>导出代码：</strong>在中国知网（CNKI）检索结果勾选你要引用的论文 → 点击上方「导出与分析」→「导出文献」→ 在左侧格式栏点击 <strong>BibTeX</strong> → 点击「复制到剪贴板」。</li>
+          <li><strong>粘贴保存：</strong>点开 VS Code 左侧的 <code>references.bib</code> 文件，把刚复制的内容粘贴到最下面。你会看到第一行类似 <code>@article{zhang2025,</code>，逗号前面的 <code>zhang2025</code> 就是这篇文献的“代号”（你可以随便改成好记的英文加数字，就和之前的图表一样）。</li>
+          <li><strong>正文引用：</strong>在正文中需要引用的句子位置写 <code>[@zhang2025]</code>（多篇一起引就用英文分号隔开：<code>[@zhang2025; @knuth1984]</code>）。保存后，文末就会自动按国标 <strong>GB/T 7714—2015</strong> 生成排好序号的参考文献页！</li>
         </ol>
 
-        <h3>2. 导出可编辑的 Word 发给导师批注</h3>
+        <h3>2. 导出为 PDF</h3>
+        <p>点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">在容器终端中导出 PDF</span>
+            <button type="button" class="copy-btn" data-copy="quarto render index.qmd --to zufe-thesis-docx">复制</button>
+          </div>
+          <pre class="code-body"><code>quarto render index.qmd --to zufe-thesis-pdf</code></pre>
+        </div>
+
+        <h3>3. 导出可编辑的 Word</h3>
         <p>如果导师习惯用 Word 看稿，点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
         <div class="code-panel">
           <div class="code-header">
-            <span class="code-filename">在容器终端中一键导出 Word</span>
+            <span class="code-filename">在容器终端中导出 Word</span>
             <button type="button" class="copy-btn" data-copy="quarto render index.qmd --to zufe-thesis-docx">复制</button>
           </div>
           <pre class="code-body"><code>quarto render index.qmd --to zufe-thesis-docx</code></pre>
@@ -409,10 +419,10 @@
         <div class="footer-brand">
           <div class="footer-brand-row">
             <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" width="28" height="28" />
-            <span>ZUFE Thesis Toolkit · ZUFE-Thesis-Quarto</span>
+            <span>ZUFE-Thesis-Quarto（隶属 ZUFE Thesis Toolkit）</span>
           </div>
           <p>
-            面向浙江财经大学本科 / 硕士 / 博士毕业论文 &amp; 专业实践报告的 Quarto 扩展。以 Markdown 写作，自动规范排版并渲染为 PDF / Word。
+            面向浙江财经大学本科 / 硕士 / 博士毕业论文 & 专业实践报告的 Quarto 扩展。以 Markdown 写作，自动排版并渲染为规范的 PDF / Word。
           </p>
         </div>
 

@@ -77,7 +77,7 @@
             <span class="hero-kicker">ZUFE-Thesis-Quarto</span>
             <h1 class="hero-title" id="hero-heading">以简单优雅的方式<br />撰写浙江财经大学论文</h1>
             <p class="hero-subtitle">
-              把全部精力留给思考与论证，彻底告别改编号、排目录、配文献的格式内耗。用最简约直观的纯文本语法写作，一键输出规范严谨的印刷级 PDF 与可编辑 Word。
+              彻底告别调编号、排目录、配文献的格式内耗。用简约直观的纯文本语法写作，一键输出完美符合格式要求的 PDF 或 Word。
             </p>
 
             <div class="hero-actions">
@@ -128,7 +128,7 @@
 
         <!-- Supported Thesis & Report Formats Card Strip -->
         <div class="hero-support-wrap" aria-label="支持的论文与报告类型">
-          <p class="hero-support-label">全面覆盖浙江财经大学学位论文与专业实践稿件版式</p>
+          <p class="hero-support-label">全面覆盖 · 浙江财经大学 · 学位论文 & 专业实践 · 稿件版式</p>
           <div class="hero-support-grid">
             <div class="support-card">
               <span class="support-card-icon" aria-hidden="true">
@@ -194,9 +194,9 @@
       <div class="container">
         <div class="row-head">
           <div>
-            <p class="row-eyebrow">SECTION 01 · MARKDOWN 与智能交叉引用</p>
-            <h2>Markdown 语法、图表与公式交叉引用</h2>
-            <p>鼠标悬停下方任意语法标记或右侧 PDF 区域，即可实时查看双向对应关系与语法工作方式。</p>
+            <p class="row-eyebrow">SECTION 01 · MARKDOWN 语法与智能交叉引用</p>
+            <h2>Markdown 语法、图表与公式智能引用</h2>
+            <p>传统 Word 写作需要耗费大量时间调整标题、配置图表题注与交叉引用。现在，这些工作均可自动完成，无需手动维护。</p>
           </div>
           <a href="./docs.html#sec-writing" class="btn btn-sm btn-secondary">语法参考 →</a>
         </div>
@@ -242,14 +242,14 @@
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-ref" data-sync="eq-ref" data-tip-code="@eq-... 正文公式引用" data-tip-desc="正文中输入 @ 加公式标签即可自动生成“式 2.1”，章节或公式顺序调整时全局自动同步。">@eq-mean</span> 仅用于演示公式编号。正式论文应清楚说明变量的含义、单位与适用条件，并对实际方法给出充分依据。</span></div>
             </div>
             <div class="code-footer-note">
-              <span>移动鼠标至虚线标记处，查看语法说明与右侧 A4 页面高亮联动</span>
+              <span>移动鼠标至虚线标记处，查看 Quarto 语法与 PDF 的联动</span>
             </div>
           </div>
 
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
-              <span>_output/index.pdf · 完整 A4 页面实拍</span>
-              <span>XeLaTeX 渲染</span>
+              <span>_output/index.pdf · 正文</span>
+              <span>XeLaTeX</span>
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
@@ -282,10 +282,10 @@
         <div class="row-head">
           <div>
             <p class="row-eyebrow">SECTION 02 · 标准文献管理</p>
-            <h2>BibTeX 规范文献与国标自动排版</h2>
-            <p>文献题录集中存入 <code>references.bib</code>，正文中按引用键调用，PDF 与 Word 自动按 GB/T 7714—2015 生成文献表。</p>
+            <h2>BibTeX 文献管理与自动排版</h2>
+            <p>结构化管理参考文献，集中存入 <code>references.bib</code>，正文按引用键调用，渲染时自动组织并生成参考文献列表。</p>
           </div>
-          <a href="./guide.html#guide-bib" class="btn btn-sm btn-secondary">知网导出教程 →</a>
+          <a href="./guide.html#guide-bib" class="btn btn-sm btn-secondary">文献管理教程 →</a>
         </div>
 
         <div class="split-showcase">
@@ -316,13 +316,13 @@
               <div class="code-line"><span class="code-line-content qmd-hotspot is-line-group" data-group="bib-quarto" data-sync="ref-1">}</span></div>
             </div>
             <div class="code-footer-note">
-              <span>序号按正文首次引用顺序编排（引言 [@quarto; @knuth1984]），与 .bib 内条目先后无关</span>
+              <span>序号会按正文首次引用顺序编排，与 <code>.bib</code> 内条目先后无关</span>
             </div>
           </div>
 
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
-              <span>_output/index.pdf · 参考文献页实拍</span>
+              <span>_output/index.pdf · 参考文献</span>
               <span>GB/T 7714—2015</span>
             </div>
             <div class="pdf-shot-body">
@@ -347,7 +347,7 @@
             <p class="row-eyebrow">SECTION 03 · 容器化一体化配置</p>
             <h2>Docker 零配置开箱即写</h2>
             <p>
-              自动按 GHCR → 南大 → DaoCloud 探测可用镜像源并在本地补齐所需字体，宿主机无需安装 Quarto、TeX 或字体。支持 VS Code 容器内实时预览与断网离线编译。
+              自动探测可用镜像源并在本地补齐所需字体，宿主机无需安装 Quarto、TeX 或字体。支持 VS Code 容器内实时预览与断网离线编译。
             </p>
             <div class="tag-list">
               <span class="tag-chip">免装 TeX Live 与字体</span>
@@ -386,7 +386,7 @@ docker compose -f .docker/compose.yaml run --rm render \
             <p class="row-eyebrow">SECTION 04 · 版本控制协作</p>
             <h2>与 Git 无缝协作</h2>
             <p>
-              纯文本 <code>.qmd</code> 与 <code>.bib</code> 精确记录哪一行被删减、改了哪个公式；内置 <code>.gitignore</code> 自动隔离编译产物与私有字体。
+              纯文本 <code>.qmd</code> 与 <code>.bib</code> 精确记录哪一行被删改，避免 Word 写作容易陷入的版本管理混乱困境。借助 Git 版本控制，每次修改均可精准追溯，历史版本随时回滚。
             </p>
             <div class="tag-list">
               <span class="tag-chip">行级删改精准追溯</span>
@@ -425,10 +425,10 @@ docker compose -f .docker/compose.yaml run --rm render \
         <div class="footer-brand">
           <div class="footer-brand-row">
             <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" width="28" height="28" />
-            <span>ZUFE Thesis Toolkit · ZUFE-Thesis-Quarto</span>
+            <span>ZUFE-Thesis-Quarto（隶属 ZUFE Thesis Toolkit）</span>
           </div>
           <p>
-            面向浙江财经大学本科 / 硕士 / 博士毕业论文 &amp; 专业实践报告的 Quarto 扩展。以 Markdown 写作，自动规范排版并渲染为 PDF / Word。
+            面向浙江财经大学本科 / 硕士 / 博士毕业论文 & 专业实践报告的 Quarto 扩展。以 Markdown 写作，自动排版并渲染为规范的 PDF / Word。
           </p>
         </div>
 
