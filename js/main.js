@@ -8,9 +8,9 @@
   const backup = "https://ghfast.top/";
   const imageTimeout = 6000;
 
-  function watchImage(img) {
+  function watchImage(img, releaseBatch) {
     const source = img.parentElement.querySelector("source");
-    if (!window.matchMedia(source.media).matches) return;
+    const useProxy = window.matchMedia(source.media).matches;
     let timer, resizeTimer;
 
     function stopTimer() {
@@ -22,6 +22,8 @@
       if (timer) return;
       timer = setTimeout(function () {
         stopTimer();
+        // Keep retrying this image without holding up the rest of the page.
+        releaseBatch();
         if (!img.complete || !img.naturalWidth) tryNextSource();
       }, imageTimeout);
     }
@@ -44,41 +46,82 @@
 
     function tryNextSource() {
       stopTimer();
+      if (!useProxy || !source.isConnected) {
+        releaseBatch();
+        return;
+      }
       if (source.srcset.startsWith(primary)) {
         source.srcset = source.srcset.replaceAll(primary, backup);
         startTimer();
       } else {
         clearTimeout(resizeTimer);
         window.removeEventListener("resize", onResize);
-        img.removeEventListener("error", tryNextSource);
-        img.removeEventListener("load", stopTimer);
         source.remove();
+        startTimer();
       }
     }
 
-    img.addEventListener("load", stopTimer);
+    img.addEventListener("load", function () {
+      stopTimer();
+      releaseBatch();
+    });
     img.addEventListener("error", tryNextSource);
-    if (img.srcset) window.addEventListener("resize", onResize);
+    if (useProxy && img.srcset) window.addEventListener("resize", onResize);
     if (!img.complete) {
       startTimer();
     } else if (!img.naturalWidth) {
       tryNextSource();
+    } else {
+      releaseBatch();
     }
   }
 
-  // A lazy image can be idle for minutes while the reader is above it.
+  // The reading order, a jump link and fast scrolling can all request the
+  // same picture. Share one promise and one set of fallback handlers.
+  const imageSelector = "picture[data-accelerated] img";
+  const imageJobs = new Map();
   const nearViewport = "IntersectionObserver" in window && new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
-      nearViewport.unobserve(entry.target);
-      watchImage(entry.target);
+      if (entry.isIntersecting) startImage(entry.target);
     });
   }, { rootMargin: "400px 0px" });
 
-  document.querySelectorAll("picture[data-accelerated] img").forEach(function (img) {
-    if (nearViewport && img.loading === "lazy") nearViewport.observe(img);
-    else watchImage(img);
-  });
+  function startImage(img) {
+    if (imageJobs.has(img)) return imageJobs.get(img);
+    if (nearViewport) nearViewport.unobserve(img);
+    if (img.loading === "lazy") img.loading = "eager";
+    const job = new Promise(function (resolve) {
+      watchImage(img, resolve);
+    });
+    imageJobs.set(img, job);
+    return job;
+  }
+
+  function prioritizeSection() {
+    const section = document.getElementById(location.hash.slice(1));
+    if (!section) return;
+    section.querySelectorAll(imageSelector).forEach(function (img) {
+      img.fetchPriority = "high";
+      startImage(img);
+    });
+  }
+
+  async function loadPageImages() {
+    const [first, ...remaining] = document.querySelectorAll("main " + imageSelector);
+    const badges = document.querySelectorAll("footer " + imageSelector);
+    if (nearViewport) {
+      document.querySelectorAll(imageSelector).forEach(function (img) {
+        if (img.loading === "lazy") nearViewport.observe(img);
+      });
+    }
+    prioritizeSection();
+    if (first) await startImage(first);
+    await Promise.all(remaining.map(startImage));
+    badges.forEach(startImage);
+  }
+
+  window.addEventListener("hashchange", prioritizeSection);
+  loadPageImages();
 
   /* =========================================================
      1. Mobile Top Navigation Drawer
