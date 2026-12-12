@@ -135,6 +135,14 @@ y = ax+b.
 $$
 
 SHORTEND 其中，参数表示线性变化关系。
+
+**BOLDLEAD 仅含强调的前段**
+
+$$
+y = ax+b.
+$$
+
+*BOLDEND 整段斜体说明。*
 """.lstrip()
 
 
@@ -180,7 +188,8 @@ class PdfWritingTests(unittest.TestCase):
     def test_display_math_balances_visible_gaps(self):
         boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
         scale = 2  # 每个 PDF 磅对应两个像素
-        expected = {"MEANLEAD", "MEANEND", "SHORTLEAD", "SHORTEND"}
+        labels = ("MEAN", "SHORT", "BOLD")
+        expected = {label + suffix for label in labels for suffix in ("LEAD", "END")}
         markers = {}
         for page, node in enumerate(ElementTree.fromstring(boxes).iterfind(".//{*}page"), 1):
             for word in node.iterfind(".//{*}word"):
@@ -191,7 +200,7 @@ class PdfWritingTests(unittest.TestCase):
 
         # 以公式前后两行正文的中心为裁切边界。求和号的文字框超出实际字形，
         # 所以使用墨迹间的两段空白来判断间距，不依赖字号或特定页码。
-        for label in ("MEAN", "SHORT"):
+        for label in labels:
             with self.subTest(display=label):
                 page, top = markers[label + "LEAD"]
                 tail, bottom = markers[label + "END"]

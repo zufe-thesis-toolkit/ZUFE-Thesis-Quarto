@@ -71,12 +71,18 @@ end
 -- Quarto allows blank lines around displays. In TeX a new paragraph at
 -- the display starts with an empty line. Attach only a standalone body
 -- display to its lead-in and leave the next paragraph's indent alone.
-local function prose(p)
-  if not p or p.t ~= "Para" then return false end
-  for _, inline in ipairs(p.content) do
+local function has_prose(inlines)
+  for _, inline in ipairs(inlines) do
     if inline.t == "Str" then return true end
+    -- Look inside styled text, but not inside image captions or footnotes.
+    if inline.t ~= "Image" and inline.t ~= "Note" and inline.content
+      and has_prose(inline.content) then return true end
   end
   return false
+end
+
+local function prose(p)
+  return p and p.t == "Para" and has_prose(p.content)
 end
 
 local function balance_displays(doc)
