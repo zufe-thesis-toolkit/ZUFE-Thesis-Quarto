@@ -25,7 +25,14 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。在 `index
 
 ## 二、`zufe-thesis` 字段
 
-以下列出扩展接受的全部字段，均写在 `zufe-thesis:` 下。未知字段或无效的枚举、布尔值会在渲染时报告错误。
+以下列出扩展接受的全部字段，均写在 `zufe-thesis:` 下。未知字段、无效的枚举或布尔值会中止渲染。`anonymous`、`degree` 等论文专用字段误写在顶层，或放在 `zufe-thesiss` 等误拼分组里，也会收到提示。
+
+```yaml
+zufe-thesis:
+  degree: master
+  anonymous: true
+  student-id: "00123"
+```
 
 | 字段 | 类型 / 默认 | 用途 |
 | --- | --- | --- |
@@ -38,7 +45,7 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。在 `index
 | `subtitle-en` | 文本，默认空 | 中文副标题的英文译文。留空时英文页面只显示主标题 |
 | `department` | 文本，默认空 | 所在学院 |
 | `major` | 文本，默认空 | 专业名称 |
-| `student-id` | 文本，默认空 | 学号请加引号，避免丢失前导零或长数字末位 |
+| `student-id` | 文本，默认空 | 纯数字学号必须加引号，如 `"00123"`。直接填数字会中止渲染，避免丢失前导零或长数字末位 |
 | `supervisor` | 文本，默认空 | 指导教师姓名 |
 | `class` | 文本，默认空 | 本科班级 |
 | `keywords-cn` | 文本或列表，默认空 | 中文摘要关键词，列表用中文分号分隔 |

@@ -146,11 +146,35 @@ local function completion_dates(meta, options)
   return chinese or date, english
 end
 
+-- A misplaced anonymous flag silently creates a named manuscript. Reserve
+-- thesis-specific keys, but leave ordinary Quarto metadata available.
+local shared_keys = {subtitle = true, ["abstract-title"] = true, class = true}
+local function check_placement(meta)
+  for key, value in pairs(meta) do
+    if allowed_options[key] and not shared_keys[key] then
+      fail("misplaced top-level option: " .. key, "OPTION",
+        "请将 " .. key .. " 移到 zufe-thesis: 下并缩进两格。")
+    end
+    if key ~= "zufe-thesis" and type(value) == "table" then
+      local name = key:lower():gsub("[^a-z]", "")
+      if name:match("^zufe") or name:match("thesis$") then
+        for field in pairs(value) do
+          if allowed_options[field] and not shared_keys[field] then
+            fail("misplaced thesis option: " .. key .. "." .. field, "OPTION",
+              "请检查分组名 " .. key .. "，将论文选项合并到 zufe-thesis: 下并缩进两格。")
+          end
+        end
+      end
+    end
+  end
+end
+
 local function configure(meta)
   if not optional_text(meta.title, "title") then
     fail("title is required", "TITLE",
       "请在入口文件顶部填写 title。空格和零宽字符不能作为论文题目。")
   end
+  check_placement(meta)
   local options = meta["zufe-thesis"]
   if options == nil then options = {} end
   if type(options) ~= "table" or (pandoc.utils.type(options) ~= "table" and pandoc.utils.type(options) ~= "MetaMap") then
@@ -162,10 +186,10 @@ local function configure(meta)
       fail("unknown zufe-thesis option: " .. key, "OPTION", "请检查字段名和缩进，删除不支持的选项。")
     end
   end
-  -- 未加引号的长学号在 Quarto 解析 YAML 时可能已经舍入，不能从排版文本还原末位。
+  -- Quarto 解析 YAML 后，数字学号的前导零或末位可能已经丢失。
   local raw = (execution_format().metadata or {})["zufe-thesis"]
   local id = type(raw) == "table" and raw["student-id"]
-  if type(id) == "number" and (math.abs(id) >= 2^53 or id % 1 ~= 0) then
+  if type(id) == "number" then
     fail('zufe-thesis.student-id must be quoted to preserve the exact ID, e.g. "202600000001"', "STUDENT-ID",
       "请给学号加双引号，避免丢失前导零或末位数字。")
   end

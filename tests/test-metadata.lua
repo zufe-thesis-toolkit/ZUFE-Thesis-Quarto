@@ -36,6 +36,16 @@ for _, key in ipairs({"degree", "report-style", "review-form", "anonymous", "pro
 end
 for _, key in ipairs({"degree", "report-style", "review-form"}) do options(key .. ": false", key) end
 check("title: 论文\nzufe-thesis: false", "zufe-thesis")
+for _, key in ipairs({"degree", "report-style", "anonymous", "review-form", "student-id", "title-en",
+                      "subtitle-en", "supervisor", "department", "major", "provenance", "date-cn",
+                      "date-en", "keywords-cn", "keywords-en", "docx-toc"}) do
+  check("title: 论文\n" .. key .. ": false", "top-level option: " .. key)
+end
+for _, group in ipairs({"zufe-thesiss", "zuf-thesis", "ZUFE_Thesis", "zufethesis"}) do
+  check("title: 论文\n" .. group .. ":\n  anonymous: true", group .. ".anonymous")
+end
+check("title: 论文\nsubtitle: 文档副标题\nabstract-title: 摘要\nclass: custom\nparams: {degree: 2, anonymous: true}")
+check("title: 论文\nzufe-theme: {color: black}\nzufe-thesis: {anonymous: true}")
 check("title: 论文\nauthor: {orcid: incomplete}", "author")
 check("title: 论文\nauthors: [甲, 乙]", "author")
 assert(stringify(check("title: 论文\nauthor: {name: 李四, affiliation: 金融学院}").author) == "李四")
@@ -59,13 +69,16 @@ for _, key in ipairs({"keywords-cn", "keywords-en"}) do
   end
 end
 
--- Quarto 会预先格式化日期。即使显示值只剩年份，也要从原输入核对日期并导出正确英文月份。
 local format = thesis.execution_format()
-for _, id in ipairs({1234567890123456800, 9.99, 202600000001}) do
+-- Quarto 的原始类型才能区分数字 123 和加了引号的学号 "00123"。
+for _, id in ipairs({1234567890123456800, 9.99, 202600000001, 123, 0}) do
   format.metadata = {["zufe-thesis"] = {["student-id"] = id}}
-  local result = options("student-id: " .. id, id ~= 202600000001 and "student-id")
-  if result then assert(stringify(result["student-id"]) == "202600000001") end
+  options("student-id: " .. id, "student-id")
 end
+format.metadata = {["zufe-thesis"] = {["student-id"] = "00123"}}
+assert(stringify(options('student-id: "00123"')["student-id"]) == "00123")
+
+-- Quarto 会预先格式化日期。即使显示值只剩年份，也要从原输入核对日期并导出正确英文月份。
 local months = {"January", "February", "March", "April", "May", "June",
                 "July", "August", "September", "October", "November", "December"}
 for _, year in ipairs({1900, 2000, 2024, 2025, 2100}) do

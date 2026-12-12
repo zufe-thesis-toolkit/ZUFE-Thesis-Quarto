@@ -27,6 +27,7 @@
 | 输入 | 应有结果 |
 | --- | --- |
 | 闰日、无效月份、全角与零宽空格、混入布尔值的关键词 | 合法年月中英文一致，空项不留多余分隔符，非法值指出字段 |
+| 把 `anonymous` 或 `degree` 写在顶层，误拼分组名，学号写成数字 | 两种格式都要在排版前中止。加引号的 `"00123"` 保留前导零 |
 | 打乱五类特殊块顺序，重复或嵌套致谢，把句点写成井号 | 合法内容只出现一次。匿名主稿不含致谢，冲突写法中止导出。正文中自己写的姓名仍须人工检查 |
 | 第 26、27 份附录 | 第 26 份为 Z，第 27 份在调用排版引擎前报错 |
 | 重复图、表、公式、章节标识，引用已删对象 | 两种格式都指出标识。中文表格、公式和章节标识在 PDF 中能解析到正确编号 |
@@ -37,9 +38,9 @@
 
 ## 验证真实导出
 
-`test-packaging.py` 从 ZIP 执行 `quarto use template`，在新项目里直接运行 `quarto render` 和 Word 导出命令。它分别注入错误日期、拼错的选项、重复标签、冲突内容块、缺失的本地图片和失效引用，要求命令失败，诊断指出目标和修复办法，且没有新论文或独立评阅表。
+`test-packaging.py` 从 ZIP 执行 `quarto use template`，在新项目里直接运行 `quarto render` 和 Word 导出命令。它分别注入错误日期、非法学位、错层级或误拼的选项和分组、数字学号、重复标签、冲突内容块、缺失的本地图片和失效引用，要求命令失败，诊断指出目标和修复办法，且没有新论文或独立评阅表。
 
-- 选项与字段可按 `ZUFE-OPTION`、`ZUFE-META`、`ZUFE-DATE`、`ZUFE-DEGREE` 等代码定位。
+- 选项与字段可按 `ZUFE-OPTION`、`ZUFE-META`、`ZUFE-DATE`、`ZUFE-DEGREE`、`ZUFE-STUDENT-ID` 等代码定位。
 - 正文结构和引用可按 `ZUFE-BLOCK`、`ZUFE-APPENDIX`、`ZUFE-DUPLICATE`、`ZUFE-REFERENCE`、`ZUFE-IMAGE` 定位。
 - Word 不能转换的公式或原生片段会报 `ZUFE-WORD-MATH` 或 `ZUFE-WORD-RAW`。PDF 中的 `ZUFE-MATH-WIDTH` 和 `ZUFE-LIST` 由 XeLaTeX 排版时报告。排版引擎失败后仍可能留下临时文件。
 
