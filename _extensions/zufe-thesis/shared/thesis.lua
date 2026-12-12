@@ -8,24 +8,48 @@ for _, key in ipairs({"degree", "report-style", "review-form", "anonymous", "pro
   allowed_options[key] = true
 end
 
--- A stable first line for agents, followed by a searchable cause and a
--- concrete edit. Report the entry path, never a guessed line in an include.
+local function clean(value)
+  return (tostring(value):gsub("[\000-\031\127]", " "))
+end
+
+-- Report the entry path, never a guessed line in an include.
+local function diagnostic(code)
+  local input = quarto.doc.input_file
+  if quarto.project.directory then input = pandoc.path.make_relative(input, quarto.project.directory) end
+  local format = FORMAT == "latex" and "PDF" or "DOCX"
+  return "[ZUFE-" .. code .. "] " .. format .. " | " .. clean(input)
+end
+
 local function fail(message, code, repair)
   if not (quarto and quarto.doc and quarto.doc.input_file) then
     assert(false, "ZUFE Thesis: " .. message) -- direct Pandoc / unit tests
   end
-  local input = quarto.doc.input_file
-  if quarto.project.directory then input = pandoc.path.make_relative(input, quarto.project.directory) end
-  local format = FORMAT == "latex" and "PDF" or "DOCX"
-  local function clean(value)
-    return (tostring(value):gsub("[\000-\031\127]", " "))
-  end
-  io.stderr:write("[ZUFE-" .. (code or "META") .. "] " .. format .. " | " .. clean(input) ..
+  io.stderr:write(diagnostic(code or "META") ..
     "\n  问题  " .. clean(message) .. "\n  修复  " .. clean(repair) .. "\n")
   io.stderr:flush()
   -- Quarto's error() logs and continues. Stop the Pandoc process just as
   -- Quarto's own filters do, without dumping a Lua stack for a user error.
   os.exit(1)
+end
+
+-- Check visible body blocks after Quarto resolves conditional content, before
+-- PDF moves appendices to metadata or Word creates run-in paragraphs.
+local function warn_deep_headings(doc)
+  local count, first = 0, nil
+  doc.blocks:walk({Header = function(header)
+    if header.level > 3 then
+      count = count + 1
+      first = first or header
+    end
+  end})
+  if not first then return end
+  local title = clean(stringify(first.content))
+  local cut = utf8.offset(title, 41)
+  if cut and cut <= #title then title = title:sub(1, cut - 1) .. "…" end
+  if title == "" then title = "无标题文字" end
+  io.stderr:write(diagnostic("HEADING-DEPTH") ..
+    "\n  提醒  发现 " .. count .. " 处四级及以上标题，首处为 " .. first.level .. " 级「" .. title .. "」。" ..
+    "\n  模板对深层标题的支持有限，将继续渲染。请核对标题排版、目录和引用编号。\n")
 end
 
 local function boolean(options, key, fallback)
@@ -370,4 +394,5 @@ local function check_reference(strong)
 end
 
 return {configure = configure, preflight = preflight, arrange = arrange, fail = fail,
+        warn_deep_headings = warn_deep_headings,
         check_reference = check_reference, execution_format = execution_format}

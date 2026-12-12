@@ -312,6 +312,7 @@ function Pandoc(doc)
   doc = doc:walk({Inlines = trim_reference_spaces, Strong = thesis.check_reference, Header = reserve, Div = reserve,
     BulletList = list_start, OrderedList = list_start,
     Span = reserve, Table = reserve, Image = reserve, CodeBlock = reserve})
+  thesis.warn_deep_headings(doc)
   local text_width = 9072
   local equation_style = "Thesis Equation"
   local caption_targets, subcaption_parents = {count = 0, chapter_scoped = {}}, {}

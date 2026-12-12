@@ -246,6 +246,53 @@ class PackagingTests(unittest.TestCase):
                     for stem in ("index", "index-review"):
                         self.assertFalse((project / "_output" / f"{stem}.{fmt}").exists())
 
+    def test_deep_headings_warn_once_without_stopping_render(self):
+        project = self.workspace / "标题提醒"
+        project.mkdir()
+        run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        source = """---
+title: 标题提醒
+zufe-thesis:
+  anonymous: true
+  review-form: none
+---
+
+# 章
+## 节
+### 小节
+
+```markdown
+#### 示例代码
+```
+
+::: {.content-visible when-format="html"}
+##### 仅网页可见
+:::
+
+::: {.acknowledgements}
+###### 隐藏致谢
+:::
+"""
+        entry = project / "index.qmd"
+        marker = "[ZUFE-HEADING-DEPTH]"
+        for fmt in (("docx", "pdf") if RENDER else ("docx",)):
+            command = ["quarto", "render"]
+            if fmt == "docx":
+                command.extend(["index.qmd", "--to", "zufe-thesis-docx"])
+            entry.write_text(source, encoding="utf-8")
+            self.assertNotIn(marker, run(command, project))
+            output = project / "_output" / f"index.{fmt}"
+            output.unlink()
+            entry.write_text(source + "\n#### 四级标题\n\n##### 五级标题\n\n正文。\n\n###### 六级标题\n\n正文。\n",
+                             encoding="utf-8")
+            log = run(command, project)
+            self.assertEqual(log.count(marker), 1)
+            self.assertIn(f"{marker} {fmt.upper()} | index.qmd", log)
+            self.assertIn("3 处四级及以上标题", log)
+            self.assertIn("4 级「四级标题」", log)
+            self.assertIn("继续渲染", log)
+            self.assertTrue(output.is_file())
+
     def test_installed_extension_renders_word_without_private_fonts(self):
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):

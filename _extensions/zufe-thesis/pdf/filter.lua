@@ -188,7 +188,7 @@ local function optional_callout_package(block)
   end
 end
 
-return {{Meta = thesis.configure, Note = protect_code, RawInline = align_reference,
+return {{Meta = thesis.configure, Pandoc = thesis.warn_deep_headings, Note = protect_code, RawInline = align_reference,
   RawBlock = optional_callout_package, Strong = thesis.check_reference, Div = function(div)
     if div.classes:includes("abstract-cn") or div.classes:includes("abstract-en") then
       return protect_code(div)
