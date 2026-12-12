@@ -264,6 +264,72 @@ kbd {
   color: var(--color-brand-primary);
 }
 
+/* The download links float over the page without changing the CTA dimensions. */
+.template-download {
+  position: relative;
+  display: inline-flex;
+}
+
+.template-download > button:not(.btn) {
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: inherit;
+  color: var(--color-brand-primary);
+  cursor: pointer;
+}
+
+.template-download > button:not(.btn):hover {
+  color: var(--color-brand-primary-hover);
+}
+
+#download-routes {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  width: min(256px, 100vw - 24px);
+  padding: 5px;
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+#download-routes.is-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+#download-routes a {
+  display: grid;
+  grid-template-columns: 1fr 92px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+#download-routes a:first-child {
+  color: var(--color-brand-primary-hover);
+}
+
+#download-routes a:hover,
+#download-routes a:focus-visible {
+  background: var(--color-brand-ice);
+  color: var(--color-brand-primary-hover);
+}
+
+#download-routes a span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-primary);
+}
+
 .btn-ghost {
   background-color: transparent;
   color: var(--color-text-secondary);

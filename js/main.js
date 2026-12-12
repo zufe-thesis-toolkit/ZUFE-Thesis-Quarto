@@ -29,6 +29,88 @@
     });
   }
 
+  // Only ZIP downloads use proxies. CLI commands keep the original GitHub URL.
+  const download = document.querySelector(".template-download");
+  if (download) {
+    // Without JavaScript the original link still downloads the official ZIP.
+    const fallback = download.querySelector("a");
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = fallback.className;
+    if (fallback.id) trigger.id = fallback.id;
+    trigger.append(...fallback.childNodes);
+    fallback.replaceWith(trigger);
+    const panel = document.createElement("span");
+    panel.id = "download-routes";
+    panel.hidden = true;
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", "下载线路");
+    const routes = [
+      ["国内加速（推荐）", "GH-Proxy", "bolt.svg", "https://gh-proxy.org/"],
+      ["国内备用", "GHFast", "bolt.svg", "https://ghfast.top/"],
+      ["官方直连", "GitHub", "mark-github-16.svg", ""]
+    ];
+    routes.forEach(function ([label, provider, icon, prefix]) {
+      const link = document.createElement("a");
+      link.href = prefix + fallback.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = label;
+      const name = document.createElement("span");
+      const logo = new Image(16, 16);
+      logo.src = "./assets/download/" + icon;
+      logo.alt = "";
+      name.append(logo, provider);
+      link.appendChild(name);
+      panel.appendChild(link);
+    });
+    download.appendChild(panel);
+    trigger.setAttribute("aria-controls", panel.id);
+    trigger.setAttribute("aria-expanded", "false");
+
+    function setOpen(open) {
+      panel.hidden = !open;
+      trigger.setAttribute("aria-expanded", String(open));
+      if (!open) return;
+      const rect = download.getBoundingClientRect();
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - panel.offsetWidth - 12));
+      panel.style.left = (left - rect.left) + "px";
+      const below = window.innerHeight - rect.bottom;
+      panel.classList.toggle("is-above", below < panel.offsetHeight + 12 && rect.top > below);
+    }
+
+    trigger.addEventListener("click", function () {
+      setOpen(panel.hidden);
+    });
+    trigger.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setOpen(true);
+        panel.firstElementChild.focus();
+      }
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !panel.hidden) {
+        if (panel.contains(document.activeElement)) trigger.focus();
+        setOpen(false);
+      }
+    });
+    function closeOutside(event) {
+      if (!panel.hidden && !download.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    panel.addEventListener("click", function (event) {
+      if (event.target.closest("a")) {
+        setOpen(false);
+        trigger.focus({ preventScroll: true });
+      }
+    });
+    window.addEventListener("resize", function () {
+      if (!panel.hidden) setOpen(true);
+    });
+  }
+
   /* =========================================================
      2. Universal Clipboard Copy Helper (Line-Number Safe)
      ========================================================= */
