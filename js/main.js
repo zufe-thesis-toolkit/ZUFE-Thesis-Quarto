@@ -8,7 +8,7 @@
   const backup = "https://ghfast.top/";
   const imageTimeout = 6000;
 
-  function watchScreenshot(img) {
+  function watchImage(img) {
     const source = img.parentElement.querySelector("source");
     if (!window.matchMedia(source.media).matches) return;
     let timer, resizeTimer;
@@ -71,13 +71,13 @@
     entries.forEach(function (entry) {
       if (!entry.isIntersecting) return;
       nearViewport.unobserve(entry.target);
-      watchScreenshot(entry.target);
+      watchImage(entry.target);
     });
   }, { rootMargin: "400px 0px" });
 
-  document.querySelectorAll("picture[data-screenshot] img").forEach(function (img) {
+  document.querySelectorAll("picture[data-accelerated] img").forEach(function (img) {
     if (nearViewport && img.loading === "lazy") nearViewport.observe(img);
-    else watchScreenshot(img);
+    else watchImage(img);
   });
 
   /* =========================================================
