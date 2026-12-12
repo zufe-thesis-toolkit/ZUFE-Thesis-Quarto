@@ -1,10 +1,14 @@
+:root {
+  --container-docs: 1480px;
+}
+
 .docs-shell {
   max-width: var(--container-docs);
   margin: 0 auto;
   padding: 0 24px;
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
-  gap: 44px;
+  grid-template-columns: 192px minmax(0, 1fr);
+  gap: 24px;
   align-items: start;
 }
 
@@ -144,7 +148,6 @@
 .docs-main {
   padding: 32px 0 80px;
   min-width: 0;
-  max-width: 1020px;
 }
 
 .docs-page-kicker {
@@ -318,6 +321,12 @@
 
 .doc-table tr.is-row-hidden {
   display: none;
+}
+
+@media (min-width: 861px) {
+  .doc-split .pdf-shot-body {
+    padding-inline: 18px;
+  }
 }
 
 @media (max-width: 860px) {
