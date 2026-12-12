@@ -136,6 +136,20 @@ def build(destination: Path) -> None:
     for identifier in ("Normal", "BodyText", "FirstParagraph"):
         configure_style(styles, identifier, identifier)
     configure_style(styles, "Compact", "Compact", indent=0)
+    # Only paragraphs with tall equations need flexible line height. Inherit
+    # the original alignment, quote margins, fonts and paragraph spacing.
+    for base_style in styles.findall(f"{{{W}}}style"):
+        identifier = base_style.get(f"{{{W}}}styleId")
+        if identifier not in ("BodyText", "Compact") and not identifier.startswith("BlockText"):
+            continue
+        name = base_style.find(f"{{{W}}}name").get(f"{{{W}}}val")
+        style = ET.SubElement(styles, f"{{{W}}}style", {
+            f"{{{W}}}type": "paragraph", f"{{{W}}}styleId": identifier + "Math",
+        })
+        element(style, "name", val=name + " Math")
+        element(style, "basedOn", val=identifier)
+        element(style, "semiHidden")
+        element(element(style, "pPr"), "spacing", line=441, lineRule="atLeast")
     for level, size, before, after in ((1, 16, 680, 400), (2, 14, 210, 150), (3, 12, 120, 65)):
         configure_style(styles, f"Heading{level}", f"heading {level}", size=size, cjk="SimHei",
                         align="center" if level == 1 else "left", indent=0,
@@ -214,6 +228,7 @@ def build(destination: Path) -> None:
         ("ThesisAlgorithmCaption", "Thesis Algorithm Caption", dict(indent=0, align="left", before=100, line_height=18, keep_next=True)),
         ("ThesisListingCaption", "Thesis Listing Caption", dict(size=12, align="center", before=160, after=60, keep_next=True)),
         ("ThesisCodeLine", "Thesis Code Line", dict(size=9, cjk="FangSong", align="left", line_height=16.7)),
+        ("ThesisListMarker", "Thesis List Marker", dict(indent=0, align="left", keep_next=True)),
         ("ThesisCodeBefore", "Thesis Code Before", dict(size=1, line_height=6, keep_next=True)),
         ("ThesisCodeAfter", "Thesis Code After", dict(size=1, line_height=9)),
         ("ThesisTable", "Thesis Table", dict(size=10.5, indent=0, line_height=18.9)),

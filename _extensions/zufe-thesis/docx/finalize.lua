@@ -61,6 +61,70 @@ local function trim_reference_spaces(inlines)
   return inlines
 end
 
+-- Pandoc splits a display inside prose into a paragraph with the surrounding
+-- style. Word clips tall OMML if that style specifies an exact line height.
+local function tall_math(block)
+  for _, item in ipairs(block.content) do
+    if item.t == "Math" and (item.mathtype == "DisplayMath"
+      or item.text:find("\\[dt]?frac") or item.text:find("\\begin{")) then
+      return true
+    end
+  end
+end
+
+local function math_prose(block)
+  if tall_math(block) then
+    local style = block.t == "Plain" and "Compact Math" or "Body Text Math"
+    return pandoc.Div({pandoc.Para(block.content)}, pandoc.Attr("", {}, {["custom-style"] = style})), false
+  end
+end
+
+-- Pandoc's standalone display writer emits an unnumbered w:p even inside a
+-- list. Use the same native OMML as an inline payload in a list paragraph.
+local function list_equation(formula)
+  local doc = pandoc.Pandoc({pandoc.Para({formula})})
+  for _, part in ipairs(pandoc.zip.Archive(pandoc.write(doc, "docx")).entries) do
+    if part.path == "word/document.xml" then
+      local omml = assert(part:contents():match("<m:oMathPara>.-</m:oMathPara>"))
+      omml = omml:gsub('<m:jc m:val="center"', '<m:jc m:val="left"', 1)
+      local para = pandoc.Para({pandoc.RawInline("openxml", omml)})
+      return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Compact Math"}))
+    end
+  end
+end
+
+local function mark_first(blocks)
+  local first = blocks[1]
+  if not first then return end
+  if first.t == "CodeBlock" then
+    blocks[1] = code.render(first, true)
+  elseif first.t == "BlockQuote" or first.t == "Div" then
+    mark_first(first.content)
+  elseif first.t == "Plain" or first.t == "Para" then
+    local formula = first.content[1]
+    if not formula then return end
+    if formula.t == "Math" and formula.mathtype == "DisplayMath" then
+      blocks[1] = list_equation(formula)
+      first.content:remove(1)
+      local next_item = first.content[1]
+      if next_item and (next_item.t == "SoftBreak" or next_item.t == "Space") then first.content:remove(1) end
+      if #first.content > 0 then blocks:insert(2, first) end
+    elseif #first.content == 1 and formula.t == "Span" and formula.identifier:match("^eq%-")
+      and formula.content[1] and formula.content[1].t == "Math" then
+      -- Numbered equations use a three-cell table with native caption fields.
+      -- Keep the list marker with that table instead of stealing the next item's number.
+      blocks[1] = pandoc.Para(first.content)
+      local marker = pandoc.Para({pandoc.RawInline("openxml", "<w:r/>")})
+      blocks:insert(1, pandoc.Div({marker}, pandoc.Attr("", {}, {["custom-style"] = "Thesis List Marker"})))
+    end
+  end
+end
+
+local function list_start(list)
+  for _, blocks in ipairs(list.content) do mark_first(blocks) end
+  return list
+end
+
 -- Pandoc normally applies one Block Text style at every quote depth. Keep
 -- paragraphs and rich inlines editable, with the margins of LaTeX's quote list.
 local function style_quote(quote, depth)
@@ -72,6 +136,7 @@ local function style_quote(quote, depth)
       if count == 1 then name = name .. " Only"
       elseif index == 1 then name = name .. " First"
       elseif index == count then name = name .. " Last" end
+      if tall_math(block) then name = name .. " Math" end
       quote.content[index] = pandoc.Div({block}, pandoc.Attr("", {}, {["custom-style"] = name}))
     elseif block.t == "BlockQuote" then
       quote.content[index] = style_quote(block, depth + 1)
@@ -206,6 +271,7 @@ function Pandoc(doc)
     identifiers[id] = true
   end
   doc = doc:walk({Inlines = trim_reference_spaces, Strong = thesis.check_reference, Header = reserve, Div = reserve,
+    BulletList = list_start, OrderedList = list_start,
     Span = reserve, Table = reserve, Image = reserve, CodeBlock = reserve})
   local text_width = 9072
   local equation_style = "Thesis Equation"
@@ -422,6 +488,9 @@ function Pandoc(doc)
   doc = doc:walk({traverse = "topdown", BlockQuote = function(quote)
     return style_quote(quote, 1), false
   end})
+  doc = doc:walk({traverse = "topdown", Div = function(div)
+    if div.attributes["custom-style"] then return nil, false end
+  end, Note = function() return nil, false end, Para = math_prose, Plain = math_prose})
   -- A leftover raw fragment would disappear in the DOCX writer: never accept that silently.
   local function check_raw(item)
     assert(item.format == "openxml", "ZUFE Thesis DOCX: unconverted " .. item.format .. " content: " .. item.text:sub(1, 160))

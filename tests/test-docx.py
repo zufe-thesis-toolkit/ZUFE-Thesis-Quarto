@@ -795,6 +795,78 @@ LATEXTABLE & 2 \\
         self.assertGreaterEqual(int(equation_style.find("w:pPr/w:spacing", NS).get(W + "after")), 100)
         self.assertEqual(equation_style.find("w:pPr/w:keepLines", NS).get(W + "val"), "1")
 
+    def test_tall_math_keeps_room_in_prose_quotes_and_lists(self):
+        source = METADATA + r"""
+# 公式
+
+普通行内式 $x=1$。
+
+$$\frac{a}{b}$$
+
+前文。
+$$\frac{x}{y}$$
+后文。
+
+嵌套分式 $\frac{\frac{1}{2}}{\frac{3}{4}}$。
+
+> 引用。
+> $$\begin{pmatrix}a&b\\c&d\\e&f\end{pmatrix}$$
+> 继续引用。
+
+1. $$\frac{x}{y}$$
+2. $$\begin{pmatrix}1&2\\3&4\\5&6\end{pmatrix}$$
+3. 第三项。
+   $$\frac{u}{v}$$
+   同项续文。
+4. > $$\frac{a}{b}$$
+5. $$x=y$$ {#eq-in-list}
+6. 末项，参见 @eq-in-list。
+"""
+        document, files, _ = self.render("math-prose", source)
+        styles = ET.fromstring(files["word/styles.xml"])
+        formulas = [p for p in document.iter(W + "p") if p.find(".//m:oMath", NS) is not None]
+        names = [p.find("w:pPr/w:pStyle", NS).get(W + "val") for p in formulas]
+        self.assertIn(names[0], ("FirstParagraph", "BodyText"))
+        self.assertEqual(names[1:], ["ThesisEquation", "BodyTextMath", "BodyTextMath", "BlockTextOnlyMath",
+                                    "CompactMath", "CompactMath", "CompactMath", "CompactMath", "ThesisEquation"])
+        for name in set(names):
+            spacing = styles.find(f"w:style[@w:styleId='{name}']/w:pPr/w:spacing", NS)
+            self.assertEqual(spacing.get(W + "lineRule"), "exact" if name == names[0] else "atLeast")
+            self.assertEqual(spacing.get(W + "line"), "441")
+        self.assertEqual(len(document.findall(".//m:m", NS)), 2)
+        self.assertIn("同项续文", self.text(document))
+        self.assertTrue(any("SEQ 式" in f.get(W + "instr") for f in document.iter(W + "fldSimple")))
+        number = formulas[5].find("w:pPr/w:numPr/w:numId", NS).get(W + "val")
+        self.assertEqual(len(document.findall(f".//w:numPr/w:numId[@w:val='{number}']", NS)), 6)
+
+    def test_code_first_list_items_keep_native_numbers_and_bullets(self):
+        source = METADATA + """
+# 步骤
+
+1. ~~~python
+   x = 1
+   print(x)
+   ~~~
+2. 第二步
+3. ~~~
+   纯文本
+   ~~~
+4. 第四步
+
+- ~~~
+  示例
+  ~~~
+- 另一项
+"""
+        document, _, _ = self.render("code-list", source)
+        numbered = [p for p in document.findall("w:body/w:p", NS) if p.find("w:pPr/w:numPr", NS) is not None]
+        self.assertEqual([self.text(p) for p in numbered], ["x = 1print(x)", "第二步", "纯文本", "第四步", "示例", "另一项"])
+        ids = [p.find("w:pPr/w:numPr/w:numId", NS).get(W + "val") for p in numbered]
+        self.assertEqual(ids, [ids[0]] * 4 + [ids[4]] * 2)
+        self.assertNotEqual(ids[0], ids[4])
+        self.assertIsNotNone(numbered[0].find(".//w:br", NS))
+        self.assertIsNotNone(numbered[0].find(".//w:color", NS))
+
     def test_unconvertible_math_fails_instead_of_becoming_literal_tex(self):
         for name, content in (("inline-unknown", r"正文 $\notacommand{x}$。"),
                               ("display-cancel", r"$$\cancelto{0}{x}+y$$ {#eq-cancel}")):
