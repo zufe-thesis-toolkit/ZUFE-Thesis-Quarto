@@ -52,7 +52,7 @@ end
 
 -- Only ordinary standalone displays. Quarto represents numbered equations
 -- as a LaTeX environment with one labelled span, unnumbered ones as Math.
-local function guard_display(para)
+local function display_label(para)
   local c = para.content
   local label
   if #c == 3 and c[1].t == "RawInline" and c[1].text == "\\begin{equation}"
@@ -61,11 +61,47 @@ local function guard_display(para)
   elseif #c == 1 and c[1].t == "Math" and c[1].mathtype == "DisplayMath" then
     label = "unnumbered display"
   end
-  if label then c:insert(pandoc.RawInline("latex", "\\zufeCheckDisplay{" .. label .. "}")) end
+  return label
+end
+
+local function guard_display(para, label)
+  para.content:insert(pandoc.RawInline("latex", "\\zufeCheckDisplay{" .. label .. "}"))
+end
+
+-- Quarto allows blank lines around displays. In TeX a new paragraph at
+-- the display starts with an empty line. Attach only a standalone body
+-- display to its lead-in and leave the next paragraph's indent alone.
+local function prose(p)
+  if not p or p.t ~= "Para" then return false end
+  for _, inline in ipairs(p.content) do
+    if inline.t == "Str" then return true end
+  end
+  return false
+end
+
+local function balance_displays(doc)
+  local blocks, body = doc.blocks, pandoc.Blocks({})
+  for i, p in ipairs(blocks) do
+    local label = p.t == "Para" and display_label(p)
+    if label and prose(blocks[i-1]) and prose(blocks[i+1]) then
+      local lead = body[#body].content
+      lead:insert(pandoc.RawInline("latex", "\\begingroup\\zufeDisplaySpacing{}"))
+      guard_display(p, label)
+      lead:extend(p.content)
+      lead:insert(pandoc.RawInline("latex", "\\endgroup"))
+    else
+      body:insert(p)
+    end
+  end
+  doc.blocks = body
+  return doc
 end
 
 local function wrap_prose(block)
-  if block.t == "Para" then guard_display(block) end
+  -- Displays outside the main text and those without adjacent prose
+  -- still need the width check even though they keep their own spacing.
+  local label = block.t == "Para" and display_label(block)
+  if label then guard_display(block, label) end
   -- Only touch displayed text, never link destinations, labels or metadata.
   block.content = block.content:walk({Str = function(word)
     return breakable(word.text, pandoc.Str, 72)
@@ -155,6 +191,7 @@ return {{Meta = thesis.configure, Note = protect_code, RawInline = align_referen
   {Table = style_table, CodeBlock = style_code, Meta = function(meta)
     if FORMAT == "latex" then return review_pdf(meta, directory, review, thesis.execution_format) end
   end},
+  {Pandoc = balance_displays},
   {Para = wrap_prose, Plain = wrap_prose, Code = function(code)
     if #code.classes == 0 and plain(code) then return breakable(code.text, pandoc.Code, 72) end
   end}}

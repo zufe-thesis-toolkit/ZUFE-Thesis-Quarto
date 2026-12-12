@@ -117,6 +117,24 @@ plain_text
 说明见脚注。[^long]
 
 [^long]: NOTESTART 长脚注内容 NOTEEND
+
+# 公式留白
+
+MEANLEAD 对于一组示例观测值 $x_1,\ldots,x_n$，算术平均值定义为
+
+$$
+\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.
+$$ {#eq-mean}
+
+MEANEND 以上均值的定义见 @eq-mean。
+
+SHORTLEAD 短句
+
+$$
+y = ax+b.
+$$
+
+SHORTEND 其中，参数表示线性变化关系。
 """.lstrip()
 
 
@@ -159,20 +177,54 @@ class PdfWritingTests(unittest.TestCase):
         text = subprocess.check_output(["pdftotext", "-layout", cls.pdf, "-"], text=True)
         cls.visible = "".join(text.split())
 
+    def test_display_math_balances_visible_gaps(self):
+        boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
+        scale = 2  # 每个 PDF 磅对应两个像素
+        expected = {"MEANLEAD", "MEANEND", "SHORTLEAD", "SHORTEND"}
+        markers = {}
+        for page, node in enumerate(ElementTree.fromstring(boxes).iterfind(".//{*}page"), 1):
+            for word in node.iterfind(".//{*}word"):
+                if word.text in expected:
+                    center = (float(word.attrib["yMin"]) + float(word.attrib["yMax"])) / 2
+                    markers[word.text] = (page, round(center * scale))
+        self.assertEqual(set(markers), expected)
+
+        # 以公式前后两行正文的中心为裁切边界。求和号的文字框超出实际字形，
+        # 所以使用墨迹间的两段空白来判断间距，不依赖字号或特定页码。
+        for label in ("MEAN", "SHORT"):
+            with self.subTest(display=label):
+                page, top = markers[label + "LEAD"]
+                tail, bottom = markers[label + "END"]
+                self.assertEqual(page, tail)
+                image = subprocess.check_output([
+                    "pdftoppm", "-gray", "-singlefile", "-r", str(72 * scale), "-f", str(page), "-l", str(page),
+                    "-y", str(top), "-H", str(bottom - top), self.pdf,
+                ])
+                _, dimensions, _, pixels = image.split(b"\n", 3)
+                width, height = map(int, dimensions.split())
+                ink = [y for y in range(height) if min(pixels[y * width:(y + 1) * width]) < 190]
+                # 排除公式内部的小空隙，允许行高、字形和栅格取整带来的几磅差异。
+                gaps = [(b - a - 1) / scale for a, b in zip(ink, ink[1:]) if b - a - 1 >= 6 * scale]
+                self.assertEqual(len(gaps), 2, gaps)
+                self.assertAlmostEqual(gaps[0], gaps[1], delta=5, msg=gaps)
+
     def test_overwide_equation_reports_its_identifier(self):
         project = self.pdf.parent.parent
         formula = "+".join(f"x_{{{n}}}" for n in range(70))
-        (project / "wide.qmd").write_text(
+        source = (
             "---\ntitle: 测试\nzufe-thesis:\n  review-form: none\n---\n\n"
-            "# 公式\n\n以下等式需要分行。\n\n$$\n" + formula + "\n$$ {#eq-overflow}\n", encoding="utf-8")
-        result = subprocess.run(["quarto", "render", "wide.qmd", "--to", "zufe-thesis-pdf"],
-                                cwd=project, capture_output=True, text=True, timeout=150)
-        log = result.stdout + result.stderr
-        self.assertNotEqual(result.returncode, 0, log)
-        self.assertIn("ZUFE-MATH-WIDTH", log)
-        self.assertIn("eq-overflow", log)
-        self.assertIn("aligned", log)
-        self.assertFalse((project / "_output/wide.pdf").exists())
+            "# 公式\n\n以下等式需要分行。\n\n$$\n" + formula + "\n$$ {#eq-overflow}\n")
+        for stem, suffix in (("wide", ""), ("wide-body", "\n公式后的正文。\n")):
+            with self.subTest(stem=stem):
+                (project / f"{stem}.qmd").write_text(source + suffix, encoding="utf-8")
+                result = subprocess.run(["quarto", "render", f"{stem}.qmd", "--to", "zufe-thesis-pdf"],
+                                        cwd=project, capture_output=True, text=True, timeout=150)
+                log = result.stdout + result.stderr
+                self.assertNotEqual(result.returncode, 0, log)
+                self.assertIn("ZUFE-MATH-WIDTH", log)
+                self.assertIn("eq-overflow", log)
+                self.assertIn("aligned", log)
+                self.assertFalse((project / f"_output/{stem}.pdf").exists())
 
     def test_callout_survives_without_extra_packages(self):
         self.assertIn("TIPTITLE", self.visible)

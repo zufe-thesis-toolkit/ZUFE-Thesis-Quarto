@@ -84,6 +84,15 @@
   \ClassError{zufe-quarto}{[ZUFE-LIST] Too deeply nested.\MessageBreak
     列表嵌套过深，请减少缩进或将外层改成小节}{Check the list or quote at the line reported below.}}
 
+% Only used locally for a Quarto display between two text paragraphs.
+% Keep the same skips even if the preceding line is short.
+\newcommand{\zufeDisplaySpacing}{%
+  \abovedisplayskip=10pt
+  \belowdisplayskip=\abovedisplayskip
+  \abovedisplayshortskip=\abovedisplayskip
+  \belowdisplayshortskip=\belowdisplayskip
+}
+
 % Inspect the actual display after TeX has shrunk any available glue.
 % Measuring the natural width in a second box would reject equations that fit.
 \newcommand{\zufeCheckDisplay}[1]{%
