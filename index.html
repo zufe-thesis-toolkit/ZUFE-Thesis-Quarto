@@ -20,7 +20,7 @@
   <header class="site-header">
     <div class="nav-inner">
       <a href="./index.html" class="brand-link" id="nav-brand-home">
-        <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" class="brand-logo" width="34" height="34" />
+        <img src="./assets/logo.webp" alt="ZUFE Thesis Toolkit" class="brand-logo" width="34" height="34" />
         <span class="brand-title-group">
           <span>ZUFE Thesis Quarto</span>
           <span class="brand-version">v2.1.4</span>
@@ -116,7 +116,12 @@
           <div class="hero-visual" id="hero-tilt-stage">
             <div class="perspective-shot" id="hero-perspective-shot">
               <img
-                src="./assets/vscode-preview.png"
+                src="./assets/vscode-preview-1400.webp"
+                srcset="./assets/vscode-preview-800.webp 800w,
+                        ./assets/vscode-preview-1400.webp 1400w,
+                        ./assets/vscode-preview.webp 2800w"
+                sizes="(max-width: 960px) calc(100vw - 70px), 548px"
+                fetchpriority="high"
                 alt="左侧 VS Code 编辑 QMD 源文件，右侧实时输出浙江财经大学论文 PDF"
                 width="1400"
                 height="860"
@@ -253,7 +258,7 @@
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
-                <img src="./assets/pdf-method.png" alt="论文第二章实际 PDF 渲染 A4 页面截图" width="1819" height="2573" />
+                <img loading="lazy" src="./assets/pdf-method.webp" alt="论文第二章实际 PDF 渲染 A4 页面截图" width="1819" height="2573" />
                 <div class="pdf-hl-box" data-pdf-zone="h1" style="left:38.54%;top:16.09%;width:22.87%;height:2.64%;" title="一级章标题"></div>
                 <div class="pdf-hl-box" data-pdf-zone="h2-1" style="left:11.27%;top:21.69%;width:22.54%;height:2.37%;" title="二级节标题 2.1"></div>
                 <div class="pdf-hl-box" data-pdf-zone="fig-ref" style="left:15.61%;top:25.42%;width:5.55%;height:2.10%;" title="正文引用：图 2.1"></div>
@@ -327,7 +332,7 @@
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
-                <img src="./assets/pdf-references.png" alt="参考文献页 GB/T 7714-2015 实际 PDF 渲染截图" width="1819" height="1220" />
+                <img loading="lazy" src="./assets/pdf-references.webp" alt="参考文献页 GB/T 7714-2015 实际 PDF 渲染截图" width="1819" height="1220" />
                 <div class="pdf-hl-box" data-pdf-zone="ref-1" style="left:15.94%;top:46.56%;width:53.99%;height:4.51%;" title="参考文献 [1]"></div>
                 <div class="pdf-hl-box" data-pdf-zone="ref-2" style="left:15.94%;top:52.13%;width:60.14%;height:4.51%;" title="参考文献 [2]"></div>
               </div>
@@ -424,7 +429,7 @@ docker compose -f .docker/compose.yaml run --rm render \
       <div class="footer-grid">
         <div class="footer-brand">
           <div class="footer-brand-row">
-            <img src="./assets/logo.png" alt="ZUFE Thesis Toolkit" width="28" height="28" />
+            <img src="./assets/logo.webp" alt="ZUFE Thesis Toolkit" width="28" height="28" />
             <span>ZUFE-Thesis-Quarto（隶属 ZUFE Thesis Toolkit）</span>
           </div>
           <p>
@@ -434,16 +439,16 @@ docker compose -f .docker/compose.yaml run --rm render \
 
         <div class="footer-easter-wrap">
           <span class="footer-easter-badge" title="Make ZUFE Great Again! (Classic)">
-            <img src="./assets/zufe-maga-classic.svg?v=20261209o" alt="MAKE ZUFE GREAT AGAIN! (Classic)" width="104" height="52" />
+            <img loading="lazy" src="./assets/zufe-maga-classic.svg?v=20261209o" alt="MAKE ZUFE GREAT AGAIN! (Classic)" width="104" height="52" />
           </span>
           <span class="footer-easter-badge" title="Make ZUFE Great Again (2024)">
-            <img src="./assets/zufe-maga-2024.svg?v=20261209o" alt="MAKE ZUFE GREAT AGAIN (2024)" width="131" height="52" />
+            <img loading="lazy" src="./assets/zufe-maga-2024.svg?v=20261209o" alt="MAKE ZUFE GREAT AGAIN (2024)" width="131" height="52" />
           </span>
           <span class="footer-easter-badge is-poster" title="Keep Calm and Carry On — ZUFE 1974">
-            <img src="./assets/keep-calm-zufe.svg?v=20261209o" alt="KEEP CALM AND CARRY ON (ZUFE)" width="53" height="74" />
+            <img loading="lazy" src="./assets/keep-calm-zufe.svg?v=20261209o" alt="KEEP CALM AND CARRY ON (ZUFE)" width="53" height="74" />
           </span>
           <span class="footer-easter-badge is-poster" title="ZUFE Pop-Art Poster">
-            <img src="./assets/weijiang-k-maq-centered.svg?v=20261209o" alt="ZUFE Pop-Art Portrait Poster" width="49" height="74" />
+            <img loading="lazy" src="./assets/weijiang-k-maq-centered.svg?v=20261209o" alt="ZUFE Pop-Art Portrait Poster" width="49" height="74" />
           </span>
         </div>
       </div>
