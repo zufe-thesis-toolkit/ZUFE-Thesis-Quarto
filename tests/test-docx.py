@@ -506,6 +506,111 @@ BODYSECOND 参见""")
         self.assertIn("DOCPROPERTY", self.files["word/header1.xml"].decode())
         self.assertIn("浙江财经大学本科生毕业论文（设计）", self.files["docProps/custom.xml"].decode())
 
+    def test_deep_headings_keep_links_and_run_in_without_joining_the_toc(self):
+        source = METADATA + """
+# 章
+## 节
+### 小节
+
+参见 @sec-four、@sec-five、@sec-six。
+
+#### 四级标题 {#sec-four}
+
+四级正文。
+
+##### 2026 五级标题 {#sec-five}
+
+五级正文有 **强调** 和脚注。[^n]
+
+[^n]: 原生脚注正文。
+
+###### 六级标题 {#sec-six}
+
+六级正文含 $x^2$。
+"""
+        doc, files, _ = self.render("deep-headings", source)
+        styles = ET.fromstring(files["word/styles.xml"])
+        spacing = styles.find("w:style[@w:styleId='ThesisRunInBody']/w:pPr/w:spacing", NS)
+        self.assertEqual(spacing.get(W + "lineRule"), "exact")
+        paragraphs = doc.findall(".//w:p", NS)
+        bookmarks = {n.get(W + "name") for n in doc.findall(".//w:bookmarkStart", NS)}
+        links = {n.get(W + "anchor") for n in doc.findall(".//w:hyperlink", NS)}
+        for target in ("sec-four", "sec-five", "sec-six"):
+            self.assertIn(target, bookmarks & links)
+        for level, text in ((4, "四级标题"), (5, "2026 五级标题"), (6, "六级标题")):
+            style = f"Heading{level}"
+            index, heading = next((i, p) for i, p in enumerate(paragraphs)
+                                  if p.find(f"w:pPr/w:pStyle[@w:val='{style}']", NS) is not None)
+            self.assertEqual(self.text(heading).strip(), text)
+            self.assertEqual(self.text(doc).count(text), 1)  # default TOC stops at H3
+            props = styles.find(f"w:style[@w:styleId='{style}']", NS)
+            self.assertEqual(props.find("w:rPr/w:rFonts", NS).get(W + "eastAsia"), "SimSun")
+            self.assertEqual(props.find("w:rPr/w:color", NS).get(W + "val"), "000000")
+            self.assertEqual(props.find("w:rPr/w:i", NS).get(W + "val"), "0")
+            self.assertEqual(props.find("w:pPr/w:ind", NS).get(W + "firstLine"), "480" if level == 6 else "0")
+            separator = heading.find("w:pPr/w:rPr/w:specVanish", NS)
+            self.assertEqual(separator is not None, level > 4)
+            if level > 4:
+                self.assertTrue(self.text(heading).endswith("\u2003"))
+                self.assertEqual(paragraphs[index + 1].find("w:pPr/w:pStyle", NS).get(W + "val"), "ThesisRunInBody")
+        self.assertIn("原生脚注正文", self.text(ET.fromstring(files["word/footnotes.xml"])))
+        self.assertIsNotNone(doc.find(".//m:oMath", NS))
+
+    def test_deep_headings_preserve_rich_content_and_non_prose_followers(self):
+        source = METADATA + r"""
+# 章
+## 节
+### 小节
+#### 四级
+##### [来源](https://example.org/source) {#sec-linked}
+
+保留链接。
+
+###### 六级列表
+
+1. 第一项
+2. 第二项
+
+##### 含分式的正文
+
+保留高公式 $\dfrac{a}{b}$ 的分母。
+
+##### 接下来是另一个标题
+###### 未列出 {.unlisted}
+
+末段。
+"""
+        doc, files, _ = self.render("deep-blocks", source)
+        self.assertIn(b'https://example.org/source', files["word/_rels/document.xml.rels"])
+        self.assertIn("第一项", self.text(doc))
+        self.assertIsNotNone(doc.find(".//w:pStyle[@w:val='BodyTextMath']", NS))
+        self.assertIsNotNone(doc.find(".//m:den", NS))
+        self.assertEqual(len(doc.findall(".//w:specVanish", NS)), 1)
+        self.assertIsNotNone(doc.find(".//w:pStyle[@w:val='ThesisUnlistedHeading6']", NS))
+
+    def test_deep_toc_copies_text_without_duplicating_anchors_or_prose(self):
+        source = METADATA.replace("bibliography:", "toc-depth: 6\nbibliography:") + """
+# 章
+## 节
+### 小节
+#### 四级
+##### 带[**标签**]{#my-anchor}的标题
+
+五级正文。
+
+###### 六级标题
+
+六级正文。跳到[这里](#my-anchor)。
+"""
+        doc, _, _ = self.render("deep-toc", source)
+        self.assertEqual(len(doc.findall(".//w:bookmarkStart[@w:name='my-anchor']", NS)), 1)
+        self.assertIsNotNone(doc.find(".//w:hyperlink[@w:anchor='my-anchor']", NS))
+        text = self.text(doc)
+        for title in ("带标签的标题", "六级标题"):
+            self.assertEqual(text.count(title), 2)
+        for body in ("五级正文", "六级正文"):
+            self.assertEqual(text.count(body), 1)
+
     def test_toc_regeneration_uses_only_listed_entries_with_requested_depth(self):
         source = METADATA.replace("bibliography:", "toc-depth: 2\nbibliography:") + r'''
 # LISTED 主章

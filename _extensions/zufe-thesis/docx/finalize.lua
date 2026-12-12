@@ -79,18 +79,20 @@ local function math_prose(block)
   end
 end
 
+local function word_paragraph(content)
+  local doc = pandoc.Pandoc({pandoc.Para(content)})
+  for _, part in ipairs(pandoc.zip.Archive(pandoc.write(doc, "docx")).entries) do
+    if part.path == "word/document.xml" then return part:contents() end
+  end
+end
+
 -- Pandoc's standalone display writer emits an unnumbered w:p even inside a
 -- list. Use the same native OMML as an inline payload in a list paragraph.
 local function list_equation(formula)
-  local doc = pandoc.Pandoc({pandoc.Para({formula})})
-  for _, part in ipairs(pandoc.zip.Archive(pandoc.write(doc, "docx")).entries) do
-    if part.path == "word/document.xml" then
-      local omml = assert(part:contents():match("<m:oMathPara>.-</m:oMathPara>"))
-      omml = omml:gsub('<m:jc m:val="center"', '<m:jc m:val="left"', 1)
-      local para = pandoc.Para({pandoc.RawInline("openxml", omml)})
-      return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Compact Math"}))
-    end
-  end
+  local omml = assert(word_paragraph({formula}):match("<m:oMathPara>.-</m:oMathPara>"))
+  omml = omml:gsub('<m:jc m:val="center"', '<m:jc m:val="left"', 1)
+  local para = pandoc.Para({pandoc.RawInline("openxml", omml)})
+  return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Compact Math"}))
 end
 
 local function mark_first(blocks)
@@ -211,6 +213,41 @@ local function format_section_number(header)
   return header
 end
 
+-- A Word style separator hides just the paragraph mark. The heading and
+-- its following prose remain independently editable, including in the TOC.
+local function run_in_heading(header)
+  -- External relationships, notes and named spans need the full document
+  -- writer. Never copy their private IDs out of a temporary DOCX.
+  local needs_writer = false
+  local function skip() needs_writer = true end
+  header:walk({Note = skip, Image = skip, Link = skip, Cite = skip,
+    Span = function(span) if span.identifier ~= "" then skip() end end,
+    RawInline = function(raw) if raw.format ~= "openxml" then skip() end end})
+  if needs_writer then return nil end
+  local runs = word_paragraph(header.content):match("<w:p><w:pPr>.-</w:pPr>(.-)</w:p>")
+  if not runs then return nil end
+  local style = (header.classes:includes("unlisted") and "ThesisUnlistedHeading" or "Heading") .. header.level
+  local xml = '<w:p><w:pPr><w:pStyle w:val="' .. style .. '"/>'
+    .. '<w:rPr><w:vanish/><w:specVanish/></w:rPr></w:pPr>'
+    .. runs .. '<w:r><w:t>' .. utf8.char(0x2003) .. '</w:t></w:r></w:p>'
+  return pandoc.Div({pandoc.RawBlock("openxml", xml)}, pandoc.Attr(header.identifier))
+end
+
+local function run_in_sections(blocks)
+  for i = 1, #blocks - 1 do
+    local h, p = blocks[i], blocks[i+1]
+    -- Tall equations need the flexible line height supplied by math_prose.
+    if h.t == "Header" and (h.level == 5 or h.level == 6) and p.t == "Para" and not tall_math(p) then
+      local heading = run_in_heading(h)
+      if heading then
+        blocks[i] = heading
+        blocks[i+1] = pandoc.Div({p}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Run In Body"}))
+      end
+    end
+  end
+  return blocks
+end
+
 local function populate_toc(doc, identifiers)
   local headers, next_target = {}, 0
   local function record(content, level, label)
@@ -219,6 +256,8 @@ local function populate_toc(doc, identifiers)
     local id = tostring(900000 + #headers)
     local title = pandoc.Span(label or content):walk({
       Note = function() return {} end, Link = function(link) return link.content end,
+      -- Named text belongs to the heading, not its copy in the cached TOC.
+      Span = function(span) span.identifier = ""; return span end,
     }).content
     headers[#headers + 1] = {target = target, level = level, title = title, abstract = label ~= nil}
     content:insert(1, pandoc.RawInline("openxml", '<w:bookmarkStart w:id="' .. id .. '" w:name="' .. target .. '"/>'))
@@ -472,6 +511,7 @@ function Pandoc(doc)
   -- Resolve forward and backward references after every caption has its bookmark.
   doc = doc:walk({Link = function(link) return captions.reference(caption_targets, link) end})
   doc = populate_toc(doc:walk({Header = format_section_number}), identifiers)
+  doc = doc:walk({Blocks = run_in_sections})
   doc = doc:walk({Header = function(header)
     captions.mark_chapter(header, caption_targets)
     header.attributes["zufe-appendix"] = nil

@@ -17,6 +17,8 @@ contributes:
       # The thesis filter inserts the editable TOC after the abstracts.
       toc: false
       number-sections: true
+      # Like ctexbook, number through subsection and keep deeper titles.
+      number-depth: 3
       lang: zh
       crossref:
         chapters: true

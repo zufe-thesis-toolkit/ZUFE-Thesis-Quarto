@@ -18,6 +18,7 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。在 `index
 | `format` | `zufe-thesis-pdf` 使用 XeLaTeX，`zufe-thesis-docx` 导出可编辑 Word。见 [DOCX 说明](docx.md) |
 | `toc` | PDF 是否生成目录，默认 `true`。Word 目录使用下方的 `docx-toc` |
 | `toc-depth` | 目录收录的标题层数，模板默认 3，Word 支持 1 到 9 |
+| `number-depth` | Word 默认给前三层标题编号，可单独调整编号深度，不改变目录深度。见[分章与引用](writing.md#一分章与引用) |
 | `classoption` | 其他 ctexbook 选项，如 `twoside`；不能用 `fontset` 覆盖内置字体映射 |
 | `include-in-header` | 高级 LaTeX 导言区 `.tex` 文件 |
 
