@@ -236,11 +236,86 @@
 
 .code-body.cover-metadata {
   justify-content: flex-start;
+  container-type: inline-size;
 }
 
 /* Keep highlighted YAML keys aligned with the front matter delimiters. */
 .cover-metadata .qmd-hotspot {
   padding-inline: 2px;
+}
+
+.include-lines {
+  margin-top: 1em;
+  overflow-x: auto;
+}
+
+.include-lines .code-line {
+  grid-template-columns: 38px minmax(max-content, max(22em, 58%)) max-content;
+  min-height: 2em;
+}
+
+.include-lines .code-line-content,
+.include-note {
+  white-space: nowrap;
+}
+
+.include-note {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-style: normal;
+}
+
+.include-note::before { content: "<!-- "; }
+.include-note::after { content: " -->"; }
+
+@container (max-width: 465px) {
+  .include-lines {
+    font-size: var(--text-xs);
+  }
+
+  .include-lines .code-line {
+    column-gap: 6px;
+  }
+
+  .include-note {
+    font-size: 11px;
+  }
+}
+
+@container (max-width: 414px) {
+  .include-note::before,
+  .include-note::after {
+    content: none;
+  }
+
+  .cover-metadata > .code-line {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .include-lines .code-line {
+    grid-template-columns: 28px minmax(max-content, 1fr) max-content;
+    gap: 6px;
+    font-size: clamp(11px, 3.6cqi, 12px);
+  }
+}
+
+/* Give the longest filename the number gutter on very narrow panels. */
+@container (max-width: 310px) {
+  .cover-metadata .code-line::before {
+    content: none;
+  }
+
+  .cover-metadata .code-line {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    padding-left: 8px;
+  }
+
+  .include-lines .code-line {
+    grid-template-columns: minmax(max-content, 1fr) max-content;
+    font-size: clamp(10px, 3.9cqi, 12px);
+    letter-spacing: -0.025em;
+  }
 }
 
 /* Beginner Software Download Cards */

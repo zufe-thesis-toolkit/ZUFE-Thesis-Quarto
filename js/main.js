@@ -263,7 +263,14 @@
     const lineEls = targetEl.querySelectorAll(".code-line-content");
     if (lineEls.length > 0) {
       return Array.from(lineEls)
-        .map(function (el) { return el.textContent || ""; })
+        .map(function (el) {
+          // Quarto includes need their own line and surrounding blank lines.
+          const note = el.nextElementSibling;
+          if (note && note.classList.contains("include-note")) {
+            return "\n<!-- " + note.title + " -->\n\n" + el.textContent;
+          }
+          return el.textContent || "";
+        })
         .join("\n");
     }
     return targetEl.textContent || "";

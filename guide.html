@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="./css/tokens.css?v=20261209o" />
   <link rel="stylesheet" href="./css/base.css?v=20261212g" />
-  <link rel="stylesheet" href="./css/docs.css?v=20261212c" />
+  <link rel="stylesheet" href="./css/docs.css?v=20261212e" />
 </head>
 <body>
   <header class="site-header">
@@ -220,7 +220,7 @@
       <article class="doc-section" id="guide-step-4">
         <span class="doc-step-pill">STEP 4 · 填写封面资料</span>
         <h2>在 <code>index.qmd</code> 顶部修改你的封面信息</h2>
-        <p>点开 <code>index.qmd</code>，最上面两条 <code>---</code> 之间的文字就是封面信息。<strong>只需把双引号 <code>"..."</code> 里的示例文字改成你自己的信息</strong>，按 <kbd>Ctrl+S</kbd> 保存即可：</p>
+        <p>打开 <code>index.qmd</code>，先在两条 <code>---</code> 之间<strong>把双引号里的示例文字换成自己的信息</strong>，按 <kbd>Ctrl+S</kbd> 保存。下方的 <code>include</code> 按顺序引入各章。填写封面时保留这些行，写正文时再打开 <code>article/</code> 下对应的文件。</p>
 
         <div class="doc-split">
           <div class="code-panel">
@@ -232,7 +232,7 @@
               </span>
               <button type="button" class="copy-btn" data-copy-target="#guide-yaml-code">复制</button>
             </div>
-            <div class="code-body has-lines cover-metadata" id="guide-yaml-code" role="region" aria-label="index.qmd 封面填写示例">
+            <div class="code-body has-lines cover-metadata" id="guide-yaml-code" role="region" aria-label="index.qmd 封面填写与章节引入示例">
               <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-title" data-tip-code="title（论文题目）" data-tip-desc="把双引号里的文字改成你的中文论文题目，封面下划线会自动对齐。"><span class="tok-key">title</span>: <span class="tok-str">"基于 Quarto 的学位论文协作写作方法"</span></span></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-author" data-tip-code="author（学生姓名）" data-tip-desc="填写你的姓名，封面与文末评阅表都会自动填好。"><span class="tok-key">author</span>: <span class="tok-str">"示例作者"</span></span></span></div>
@@ -254,9 +254,18 @@
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-kw-cn" data-tip-code="keywords-cn（中文关键词）" data-tip-desc="用英文逗号隔开各个关键词，中文摘要下方会自动用中文分号排印。"><span class="tok-key">keywords-cn</span>: [学位论文, 协作写作, 可复现排版]</span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-kw-en" data-tip-code="keywords-en（英文关键词）" data-tip-desc="用英文逗号隔开英文关键词，自动排印在英文摘要下方。"><span class="tok-key">keywords-en</span>: [thesis, collaborative writing, reproducible typesetting]</span></span></div>
               <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
+              <div class="include-lines">
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/abstract.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入中文摘要和英文摘要">中英文摘要</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/introduction.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入引言，介绍研究背景和论文结构">引言</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/method.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入方法章节，说明研究步骤">研究方法</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/results.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入结果与讨论，解释研究发现">结果与讨论</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/conclusion.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入结论，总结主要发现">结论</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/appendix.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入附录，收录补充材料和示例代码">附录</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/acknowledgements.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入致谢，盲审稿会自动省略本页">致谢</span></div>
+              </div>
             </div>
             <div class="code-footer-note">
-              <span>注意：冒号后面必须保留一个空格；学号外面的英文双引号不要删掉</span>
+              <span>冒号后保留一个空格，学号两侧的英文双引号也要保留。</span>
             </div>
           </div>
 
@@ -501,7 +510,7 @@
     </div>
   </footer>
 
-  <script src="./js/main.js?v=20261212j"></script>
+  <script src="./js/main.js?v=20261212k"></script>
   <script src="./js/docs.js?v=20261209o"></script>
 </body>
 </html>

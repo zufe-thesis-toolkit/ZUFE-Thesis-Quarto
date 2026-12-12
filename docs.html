@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="./css/tokens.css?v=20261209o" />
   <link rel="stylesheet" href="./css/base.css?v=20261209o" />
-  <link rel="stylesheet" href="./css/docs.css?v=20261212c" />
+  <link rel="stylesheet" href="./css/docs.css?v=20261212e" />
 </head>
 <body>
   <header class="site-header">
@@ -152,7 +152,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
       <!-- 2. YAML Metadata (Interactive Hover Sync + Line Numbers + Complete A4 Cover) -->
       <article class="doc-section" id="sec-yaml">
         <h2>二、封面与元字段（<code>index.qmd</code>）</h2>
-        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项：</p>
+        <p>在 <code>index.qmd</code> 顶部的 YAML 中配置封面与全局选项。第二条 <code>---</code> 之后的 <code>include</code> 按顺序引入各章。点击「复制」时，行尾说明会自动转为独立的注释行，并保留指令前后的空行。</p>
 
         <div class="doc-split">
           <div class="code-panel">
@@ -164,7 +164,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
               </span>
               <button type="button" class="copy-btn" data-copy-target="#doc-yaml-code">复制</button>
             </div>
-            <div class="code-body has-lines cover-metadata" id="doc-yaml-code" role="region" aria-label="index.qmd YAML 元数据">
+            <div class="code-body has-lines cover-metadata" id="doc-yaml-code" role="region" aria-label="index.qmd 封面元数据与章节引入示例">
               <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-title" data-tip-code="title（必填）" data-tip-desc="中文封面主标题；长题目需指定断行时可用 title: | 配合行尾 \ 换行，并另设 abstract-title。"><span class="tok-key">title</span>: <span class="tok-str">"基于 Quarto 的学位论文协作写作方法"</span></span></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="cov-author" data-tip-code="author" data-tip-desc="论文作者姓名，同时自动预填至文末或独立评阅表的姓名栏。"><span class="tok-key">author</span>: <span class="tok-str">"示例作者"</span></span></span></div>
@@ -186,6 +186,15 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-kw-cn" data-tip-code="keywords-cn" data-tip-desc="中文摘要关键词列表，编译时自动以中文分号连接排印在中文摘要下方。"><span class="tok-key">keywords-cn</span>: [学位论文, 协作写作, 可复现排版]</span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-kw-en" data-tip-code="keywords-en" data-tip-desc="英文摘要关键词列表，保留输入大小写并以英文分号连接。"><span class="tok-key">keywords-en</span>: [thesis, collaborative writing, reproducible typesetting]</span></span></div>
               <div class="code-line"><span class="code-line-content"><span class="tok-punct">---</span></span></div>
+              <div class="include-lines">
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/abstract.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入中文摘要和英文摘要">中英文摘要</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/introduction.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入引言，介绍研究背景和论文结构">引言</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/method.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入方法章节，说明研究步骤">研究方法</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/results.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入结果与讨论，解释研究发现">结果与讨论</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/conclusion.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入结论，总结主要发现">结论</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/appendix.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入附录，收录补充材料和示例代码">附录</span></div>
+                <div class="code-line"><span class="code-line-content"><span class="tok-punct">{{&lt;</span> <span class="tok-key">include</span> <span class="tok-str">article/acknowledgements.qmd</span> <span class="tok-punct">&gt;}}</span></span><span class="tok-comment include-note" title="插入致谢，盲审稿会自动省略本页">致谢</span></div>
+              </div>
             </div>
             <div class="code-footer-note">
               <span>英文题目与关键词位于摘要页，悬停时右侧自动翻页</span>
@@ -263,13 +272,21 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
             <button type="button" class="copy-btn" data-copy-target="#doc-include-code">复制</button>
           </div>
           <pre class="code-body"><code id="doc-include-code">{{&lt; include article/abstract.qmd &gt;}}
+
 {{&lt; include article/introduction.qmd &gt;}}
+
 {{&lt; include article/method.qmd &gt;}}
+
+{{&lt; include article/results.qmd &gt;}}
+
 {{&lt; include article/conclusion.qmd &gt;}}
+
 {{&lt; include article/appendix.qmd &gt;}}
+
 {{&lt; include article/acknowledgements.qmd &gt;}}
 
-<span class="tok-comment"># 标题：# 章 / ## 节 / ### 小节（两字章名留空用 &amp;nbsp;，勿写 ~~~~）</span>
+<span class="tok-comment">&lt;!-- 用 # 标记章，## 标记节，### 标记小节。两字章名用 &amp;nbsp; 留空，勿写 ~~~~。--&gt;</span>
+
 # 引&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;言 {#sec-introduction}
 ## 研究背景
 ## 补充说明 {.unnumbered .unlisted}</code></pre>
@@ -626,7 +643,7 @@ print(sum(values) / len(values))
     </div>
   </footer>
 
-  <script src="./js/main.js?v=20261212j"></script>
+  <script src="./js/main.js?v=20261212k"></script>
   <script src="./js/docs.js?v=20261209o"></script>
 </body>
 </html>
