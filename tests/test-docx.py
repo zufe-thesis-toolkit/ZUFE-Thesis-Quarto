@@ -127,7 +127,7 @@ class DocxTests(unittest.TestCase):
         shutil.copytree(ROOT / "_extensions", cls.workspace / "_extensions",
                         ignore=shutil.ignore_patterns("fonts", "__pycache__"))
         shutil.copy(ROOT / "references.bib", cls.workspace / "references.bib")
-        shutil.copy(ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png",
+        shutil.copy(ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/schoolLogo.png",
                     cls.workspace / "figure.png")
         cls.document, cls.files, cls.log = cls.render("complete", METADATA + CONTENT)
 
@@ -532,7 +532,7 @@ BODYSECOND 参见""")
             self.assertNotIn(marker, xml)
         self.assertIn("匿名", self.text(document))
         self.assertEqual(len(document.findall(".//w:drawing", NS)), 4)
-        self.assertIn((ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/bachelor/anonyLogo.png").read_bytes(), files.values())
+        self.assertIn((ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/anonyLogo.png").read_bytes(), files.values())
 
     def test_bachelor_cover_centers_the_printed_parenthesis(self):
         heading = next(p for p in self.document.findall("w:body/w:p", NS)

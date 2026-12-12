@@ -62,7 +62,7 @@ AcknowledgementSentinel
 \newif\ifzufeBachelor
 \newcommand{\zufeDegreeDir}{DEGREE}
 \newcommand{\reportStyle}{REPORT}
-''' .replace('DEGREE', degree).replace('REPORT', str(report))
+''' .replace('DEGREE', 'bachelor' if degree == 'bachelor' else 'graduate').replace('REPORT', str(report))
                     if degree == 'bachelor': source += '\\zufeBachelortrue\n'
                     if anonymous: source += '\\anonytrue\n'
                     source += macros + '\n\\begin{document}\n'

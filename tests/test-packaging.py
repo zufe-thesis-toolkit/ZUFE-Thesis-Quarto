@@ -176,6 +176,18 @@ class PackagingTests(unittest.TestCase):
                 [FONT_PLACEHOLDER.as_posix()],
             )
 
+    def test_cover_artwork_and_graduate_pages_are_shared(self):
+        assets = EXTENSION / "pdf/zufe-quarto-assets"
+        with zipfile.ZipFile(self.archive) as archive:
+            for folder, suffix in (("InitFile", ".png"), ("misc", ".tex")):
+                paths = [name for name in self.release_files
+                         if name.startswith(f"{assets}/{folder}/") and name.endswith(suffix)]
+                self.assertTrue(paths)
+                copies = {}
+                for name in sorted(paths):
+                    data = archive.read(name)
+                    self.assertEqual(copies.setdefault(data, name), name)
+
     def test_review_forms_install_as_latex_sources_without_pdf_backgrounds(self):
         released_forms = {Path(name).name for name in self.release_files
                           if Path(name).parent == REVIEW_DIRECTORY}

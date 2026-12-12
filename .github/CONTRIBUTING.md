@@ -26,7 +26,7 @@ python3 tests/test-docx.py          # 单独检查 Word 导出
 
 修改 Word 样式后运行 `python3 scripts/build-docx-reference.py`，并提交生成的 `_extensions/zufe-thesis/docx/reference.docx`。
 
-用 Word 打开样稿，等待分页后更新整个目录，再对照 PDF 检查字体、间距、公式和图表分页。边界样例为 `tests/fixtures/docx-math.qmd`、`docx-pagination.qmd`；后者的 `figure.png` 取自扩展的 `pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png`。XML 检查不能替代目视验收，学位与平台需分别记录。
+用 Word 打开样稿，等待分页后更新整个目录，再对照 PDF 检查字体、间距、公式和图表分页。边界样例为 `tests/fixtures/docx-math.qmd`、`docx-pagination.qmd`；后者的 `figure.png` 取自扩展的 `pdf/zufe-quarto-assets/InitFile/schoolLogo.png`。XML 检查不能替代目视验收，学位与平台需分别记录。
 
 ### 2.3 架构与环境变更
 

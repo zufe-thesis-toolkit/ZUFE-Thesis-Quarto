@@ -105,7 +105,7 @@ local function cover(meta, zufe)
     return graduate.front(meta, zufe, degree_name, line, section_break, page_break, directory)
   end
   local logo = zufe.anonymous and "anonyLogo.png" or "schoolLogo.png"
-  local asset = pandoc.path.join({directory, "../pdf/zufe-quarto-assets/InitFile/bachelor", logo})
+  local asset = pandoc.path.join({directory, "../pdf/zufe-quarto-assets/InitFile", logo})
   local name = "zufe-school-logo.png"
   pandoc.mediabag.insert(name, "image/png", pandoc.system.read_file(asset))
   local image = pandoc.Image({}, name, "", pandoc.Attr("", {}, {width = "50mm"}))

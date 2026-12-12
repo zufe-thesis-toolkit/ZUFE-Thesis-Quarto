@@ -184,45 +184,29 @@
 \fi
 
 % 学位类型对应的资源目录与称谓
-\newcommand{\zufeDegreeDir}{bachelor}
+\newcommand{\zufeDegreeDir}{\ifzufeBachelor bachelor\else graduate\fi}
 \newcommand{\zufeDegreeName}{本科}
 \newcommand{\zufeThesisLabelEN}{}
 \ifzufeMaster
-  \renewcommand{\zufeDegreeDir}{master}
   \renewcommand{\zufeDegreeName}{硕士}
   \renewcommand{\zufeThesisLabelEN}{MASTER\ \ THESIS}
 \fi
 \ifzufeDoctor
-  \renewcommand{\zufeDegreeDir}{doctor}
   \renewcommand{\zufeDegreeName}{博士}
   \renewcommand{\zufeThesisLabelEN}{DOCTORAL\ THESIS}
 \fi
 
-% 学位类型对应的图片资源目录
-\newcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile/bachelor}
-\ifzufeMaster\renewcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile/master}\fi
-\ifzufeDoctor\renewcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile/doctor}\fi
-
-% 本科封面使用「校徽+校名」合并图
+% 三类学位共用匿名图，具名硕博共用拆分的校徽和校名。
+\newcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile}
 \newcommand{\schoolLogoPath}{\zufeLogoDir/schoolLogo.png}
-% 硕士/博士封面使用独立的校徽与校名书法图
 \newcommand{\schoolEmblemPath}{\zufeLogoDir/emblem.png}
 \newcommand{\schoolNameImagePath}{\zufeLogoDir/schoolName.png}
-% 匿名时是否显示校名书法图
 \newif\ifzufeShowNameImage
 \zufeShowNameImagetrue
-
-\ifzufeBachelor
-  \renewcommand{\schoolEmblemPath}{\schoolLogoPath}
-\fi
 \ifanony
-  \ifzufeBachelor
-    \renewcommand{\schoolLogoPath}{\zufeLogoDir/anonyLogo.png}
-    \renewcommand{\schoolEmblemPath}{\schoolLogoPath}
-  \else
-    \renewcommand{\schoolEmblemPath}{\zufeLogoDir/anonyEmblem.png}
-    \zufeShowNameImagefalse
-  \fi
+  \renewcommand{\schoolLogoPath}{\zufeLogoDir/anonyLogo.png}
+  \renewcommand{\schoolEmblemPath}{\schoolLogoPath}
+  \zufeShowNameImagefalse
 \fi
 
 % 封面字段下划线（本科、硕士、博士封面共用）
@@ -430,7 +414,7 @@
 }
 
 % 学位相关的页面编排入口（供 main.tex 调用，使 main.tex 与学位类型无关）---------
-% 封面：按学位类型选择 misc/<degree>/cover.tex
+% 封面：按本科或研究生选择封面
 \newcommand{\zufeMakeCover}{\input{zufe-quarto-assets/misc/\zufeDegreeDir/cover}}
 
 % 声明/授权页：本科仅在毕业论文（reportStyle=0）时输出，其余学位均输出

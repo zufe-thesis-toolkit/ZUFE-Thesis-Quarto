@@ -6,8 +6,8 @@ local function spacer(points)
   return pandoc.RawBlock("openxml", ('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="%d" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>'):format(points * 20))
 end
 
-local function logo(directory, degree, name, dimensions)
-  local asset = pandoc.path.join({directory, "../pdf/zufe-quarto-assets/InitFile", degree, name .. ".png"})
+local function logo(directory, name, dimensions)
+  local asset = pandoc.path.join({directory, "../pdf/zufe-quarto-assets/InitFile", name .. ".png"})
   local src = "zufe-cover-" .. name .. ".png"
   pandoc.mediabag.insert(src, "image/png", pandoc.system.read_file(asset))
   return pandoc.Image({}, src, "", pandoc.Attr("", {}, dimensions))
@@ -60,10 +60,10 @@ function graduate.front(meta, zufe, name, line, section_break, page_break, direc
   local school = zufe.anonymous and "XX大学" or "浙江财经大学"
   local english = degree == "master" and "MASTER THESIS" or "DOCTORAL THESIS"
   identification(result, zufe.anonymous and "XXXXX" or "11482", line)
-  local images = pandoc.Inlines({logo(directory, degree, zufe.anonymous and "anonyEmblem" or "emblem", {height = "20mm"})})
+  local images = pandoc.Inlines({logo(directory, zufe.anonymous and "anonyLogo" or "emblem", {height = "20mm"})})
   if not zufe.anonymous then
     images:insert(pandoc.Str("　　 "))
-    images:insert(logo(directory, degree, "schoolName", {width = "79mm"}))
+    images:insert(logo(directory, "schoolName", {width = "79mm"}))
   end
   result:insert(line(images, "Graduate Logo"))
   result:insert(line(zufe.anonymous and "XX UNIVERSITY" or "ZHEJIANG UNIVERSITY OF FINANCE AND ECONOMICS", "Graduate English Label"))
