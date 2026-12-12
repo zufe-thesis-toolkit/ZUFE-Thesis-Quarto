@@ -18,6 +18,7 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。在 `index
 | `format` | `zufe-thesis-pdf` 使用 XeLaTeX，`zufe-thesis-docx` 导出可编辑 Word。见 [DOCX 说明](docx.md) |
 | `toc` | PDF 是否生成目录，默认 `true`。Word 目录使用下方的 `docx-toc` |
 | `toc-depth` | 目录收录的标题层数，模板默认 3，Word 支持 1 到 9 |
+| `number-depth` | Word 默认给前三层标题编号，可单独调整编号深度，不改变目录深度。见[分章与引用](writing.md#一分章与引用) |
 | `classoption` | 其他 ctexbook 选项，如 `twoside`；不能用 `fontset` 覆盖内置字体映射 |
 | `include-in-header` | 高级 LaTeX 导言区 `.tex` 文件 |
 
@@ -25,7 +26,14 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。在 `index
 
 ## 二、`zufe-thesis` 字段
 
-以下列出扩展接受的全部字段，均写在 `zufe-thesis:` 下。未知字段或无效的枚举、布尔值会在渲染时报告错误。
+以下列出扩展接受的全部字段，均写在 `zufe-thesis:` 下。未知字段、无效的枚举或布尔值会中止渲染。`anonymous`、`degree` 等论文专用字段误写在顶层，或放在 `zufe-thesiss` 等误拼分组里，也会收到提示。
+
+```yaml
+zufe-thesis:
+  degree: master
+  anonymous: true
+  student-id: "00123"
+```
 
 | 字段 | 类型 / 默认 | 用途 |
 | --- | --- | --- |
@@ -38,7 +46,7 @@ PDF 格式为 `zufe-thesis-pdf`，Word 格式为 `zufe-thesis-docx`。在 `index
 | `subtitle-en` | 文本，默认空 | 中文副标题的英文译文。留空时英文页面只显示主标题 |
 | `department` | 文本，默认空 | 所在学院 |
 | `major` | 文本，默认空 | 专业名称 |
-| `student-id` | 文本，默认空 | 学号。用引号保留前导零 |
+| `student-id` | 文本，默认空 | 纯数字学号必须加引号，如 `"00123"`。直接填数字会中止渲染，避免丢失前导零或长数字末位 |
 | `supervisor` | 文本，默认空 | 指导教师姓名 |
 | `class` | 文本，默认空 | 本科班级 |
 | `keywords-cn` | 文本或列表，默认空 | 中文摘要关键词，列表用中文分号分隔 |
@@ -79,10 +87,12 @@ zufe-thesis:
 | `.abstract-cn` | 中文摘要，最多一个 |
 | `.abstract-en` | 英文摘要，最多一个 |
 | `.thesis-conclusion` | 一个，固定在普通正文后、文献前；`title` 默认“结论”（字间四个不换行空格） |
-| `.thesis-appendix` | 可多个，按照 include 顺序自动编号为附录 A、B……；`title` 只写名称，可省略 |
+| `.thesis-appendix` | 最多 26 个，按 include 顺序自动编号为附录 A 至 Z；`title` 只写名称，可省略 |
 | `.acknowledgements` | 一个，`title` 默认“致谢”；自定义标题按原文输出 |
 
-写法见 [写作示例](writing.md)。页序为封面 → 声明 → 硕博扉页 → 双语摘要 → 目录 → 普通正文 → 结论 → 参考文献 → 附录 → 致谢 → 硕博封底。本科实践省略声明和致谢，未提供的结论、附录、致谢不输出。
+每个非空块只承担一种用途，先用 `:::` 结束当前块，再写下一个。空块不占名额。写法见 [写作示例](writing.md)。
+
+页序为封面 → 声明 → 硕博扉页 → 双语摘要 → 目录 → 普通正文 → 结论 → 参考文献 → 附录 → 致谢 → 硕博封底。本科实践省略声明和致谢，未提供的结论、附录、致谢不输出。
 
 具名 PDF 和 Word 默认在文末附评阅表，Word 中的表格可直接编辑。本科按论文或实践类型选取一页评阅单，硕博分别使用三页校内评阅书。模板从封面资料预填相应栏目，成绩、评语、签名及送审编号留给评阅流程填写。
 

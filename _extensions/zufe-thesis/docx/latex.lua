@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Convert the template's native TeX examples without flattening equations/code.
 local M = {}
+local thesis = ...
 local labels = {}
 local algorithm_number = 0
 local code_number = 0
@@ -12,8 +13,8 @@ local font_styles = {
 }
 
 local function fail(text)
-  assert(false, "ZUFE Thesis DOCX: unsupported LaTeX: " .. text:sub(1, 180)
-    .. ". Provide a DOCX alternative with .content-visible when-format=docx; no content was silently dropped.")
+  thesis.fail("unsupported LaTeX: " .. text, "WORD-RAW",
+    "Word 无法直接排版这条命令。请改用 Markdown，或用 .content-visible when-format=docx 提供替代内容。")
 end
 
 local function inlines(text)
@@ -34,7 +35,9 @@ local function algorithm(text)
   local result = pandoc.Blocks({pandoc.Div({pandoc.Para(title)}, pandoc.Attr(label, {}, {["custom-style"] = "Thesis Algorithm Caption"}))})
   local body = text:match("\\begin{algorithmic}%s*%b[](.-)\\end{algorithmic}")
     or text:match("\\begin{algorithmic}(.-)\\end{algorithmic}")
-  assert(body, "ZUFE Thesis DOCX: algorithm needs an algorithmic environment")
+  if not body then
+    thesis.fail("algorithm needs an algorithmic environment", "WORD-RAW", "请在 algorithm 内补全 algorithmic 环境。")
+  end
   local depth = 0
   local number_lines = tonumber(text:match("\\begin{algorithmic}%[(%d+)%]")) or 0
   local line_number = 0
@@ -78,6 +81,7 @@ local function algorithm(text)
 end
 
 local function raw_inline(item)
+  if item.format == "html" and item.text:match("^%s*<!%-%-.-%-%->%s*$") then return {} end
   if item.format ~= "latex" and item.format ~= "tex" then return nil end
   local label = item.text:match("^\\ref{([^}]+)}$")
   if label then
@@ -118,7 +122,9 @@ end
 local function raw_block(item)
   if item.format == "openxml" then return nil end
   if item.format ~= "latex" and item.format ~= "tex" then
-    assert(item.text:match("^%s*<!%-%-.-%-%->%s*$"), "ZUFE Thesis DOCX: unsupported raw " .. item.format .. " block")
+    if not item.text:match("^%s*<!%-%-.-%-%->%s*$") then
+      thesis.fail("unsupported raw " .. item.format .. " block", "WORD-RAW", "请将此原生块改写为标准 Markdown。")
+    end
     return {}
   end
   -- Pandoc preserves unknown commands under +raw_tex, allowing a loss check.

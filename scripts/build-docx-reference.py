@@ -136,11 +136,50 @@ def build(destination: Path) -> None:
     for identifier in ("Normal", "BodyText", "FirstParagraph"):
         configure_style(styles, identifier, identifier)
     configure_style(styles, "Compact", "Compact", indent=0)
+    # Only paragraphs with tall equations need flexible line height. Inherit
+    # the original alignment, quote margins, fonts and paragraph spacing.
+    for base_style in styles.findall(f"{{{W}}}style"):
+        identifier = base_style.get(f"{{{W}}}styleId")
+        if identifier not in ("BodyText", "Compact") and not identifier.startswith("BlockText"):
+            continue
+        name = base_style.find(f"{{{W}}}name").get(f"{{{W}}}val")
+        style = ET.SubElement(styles, f"{{{W}}}style", {
+            f"{{{W}}}type": "paragraph", f"{{{W}}}styleId": identifier + "Math",
+        })
+        element(style, "name", val=name + " Math")
+        element(style, "basedOn", val=identifier)
+        element(style, "semiHidden")
+        element(element(style, "pPr"), "spacing", line=441, lineRule="atLeast")
     for level, size, before, after in ((1, 16, 680, 400), (2, 14, 210, 150), (3, 12, 120, 65)):
         configure_style(styles, f"Heading{level}", f"heading {level}", size=size, cjk="SimHei",
                         align="center" if level == 1 else "left", indent=0,
                         before=before, after=after, bold=True, page_break=level == 1, keep_next=True,
                         line_height=24 if level == 1 else 22.03)
+    # ctexbook keeps the body font for deeper headings. Measured against
+    # 22.03 pt body lines, their extra skips are 17.44 pt and 8.05 pt.
+    for level in (4, 5, 6):
+        identifier = f"Heading{level}"
+        configure_style(styles, identifier, f"heading {level}", bold=True, keep_next=True,
+                        align="left", indent=480 if level == 6 else 0, before=349, after=161 if level == 4 else 0)
+        style = styles.find(f"{{{W}}}style[@{{{W}}}styleId='{identifier}']")
+        run = element(style, "rPr")
+        element(run, "iCs", val=0)
+        element(run, "bCs", val=1)
+        # Linked character styles also carry Pandoc's theme color and italics.
+        linked = styles.find(f"{{{W}}}style[@{{{W}}}styleId='{identifier}Char']")
+        linked.remove(element(linked, "rPr"))
+        linked.append(deepcopy(run))
+    # The paragraph after a Word style separator supplies line spacing
+    # for the joined text. Only the heading should have a first-line indent.
+    body = ET.SubElement(styles, f"{{{W}}}style", {
+        f"{{{W}}}type": "paragraph", f"{{{W}}}styleId": "ThesisRunInBody",
+    })
+    element(body, "name", val="Thesis Run In Body")
+    element(body, "basedOn", val="BodyText")
+    element(body, "next", val="BodyText")
+    properties = element(body, "pPr")
+    element(properties, "ind", firstLine=0)
+    element(properties, "spacing", before=349, after=0, line=441, lineRule="exact")
     for identifier in ("Caption", "ImageCaption", "TableCaption"):
         configure_style(styles, identifier, identifier, size=12, cjk="KaiTi",
                         align="center", indent=0, before=260 if identifier == "TableCaption" else 200,
@@ -214,6 +253,7 @@ def build(destination: Path) -> None:
         ("ThesisAlgorithmCaption", "Thesis Algorithm Caption", dict(indent=0, align="left", before=100, line_height=18, keep_next=True)),
         ("ThesisListingCaption", "Thesis Listing Caption", dict(size=12, align="center", before=160, after=60, keep_next=True)),
         ("ThesisCodeLine", "Thesis Code Line", dict(size=9, cjk="FangSong", align="left", line_height=16.7)),
+        ("ThesisListMarker", "Thesis List Marker", dict(indent=0, align="left", keep_next=True)),
         ("ThesisCodeBefore", "Thesis Code Before", dict(size=1, line_height=6, keep_next=True)),
         ("ThesisCodeAfter", "Thesis Code After", dict(size=1, line_height=9)),
         ("ThesisTable", "Thesis Table", dict(size=10.5, indent=0, line_height=18.9)),

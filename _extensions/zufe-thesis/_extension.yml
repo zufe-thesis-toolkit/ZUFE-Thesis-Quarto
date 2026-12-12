@@ -1,6 +1,6 @@
 title: ZUFE Thesis
 author: SeraphinaGlacia
-version: 2.1.4
+version: 2.2.0
 quarto-required: ">=1.10.18"
 contributes:
   formats:
@@ -10,12 +10,15 @@ contributes:
       csl: docx/gb7714-2015-numeric.csl
       cite-method: citeproc
       filters:
+        - shared/preflight.lua
         - docx/prepare.lua
         - quarto
         - docx/finalize.lua
       # The thesis filter inserts the editable TOC after the abstracts.
       toc: false
       number-sections: true
+      # Like ctexbook, number through subsection and keep deeper titles.
+      number-depth: 3
       lang: zh
       crossref:
         chapters: true
@@ -40,6 +43,7 @@ contributes:
         - pdf/partials/babel-lang.tex
         - pdf/partials/graphics.tex
       filters:
+        - shared/preflight.lua
         - quarto
         - pdf/filter.lua
       format-resources:

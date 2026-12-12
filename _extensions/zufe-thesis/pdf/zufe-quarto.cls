@@ -3,10 +3,10 @@
 % 
 \NeedsTeXFormat{LaTeX2e}[1995/12/01]
 % Layout source: sqsssq/ZUFE-Thesis v2.0.2 (02095c182d).
-\newcommand{\zufeTemplateVersion}{2.1.4}
+\newcommand{\zufeTemplateVersion}{2.2.0}
 \newcommand{\zufeTemplateName}{ZUFE-Thesis}
 \ProvidesClass{zufe-quarto}
-    [2026/11/29 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
+    [2026/12/12 v\zufeTemplateVersion\space ZUFE-Thesis Quarto class]
 
 % 学位类型（本科 / 硕士 / 博士），三者互斥，默认为本科
 \newif\ifzufeBachelor
@@ -78,6 +78,29 @@
 \RequirePackage{array}
 \RequirePackage{amsmath}
 \RequirePackage{amssymb}
+
+% Preserve the engine's nesting limit and report the offending source line.
+\renewcommand{\@toodeep}{%
+  \ClassError{zufe-quarto}{[ZUFE-LIST] Too deeply nested.\MessageBreak
+    列表嵌套过深，请减少缩进或将外层改成小节}{Check the list or quote at the line reported below.}}
+
+% Only used locally for a Quarto display between two text paragraphs.
+% Keep the same skips even if the preceding line is short.
+\newcommand{\zufeDisplaySpacing}{%
+  \abovedisplayskip=10pt
+  \belowdisplayskip=\abovedisplayskip
+  \abovedisplayshortskip=\abovedisplayskip
+  \belowdisplayshortskip=\belowdisplayskip
+}
+
+% Inspect the actual display after TeX has shrunk any available glue.
+% Measuring the natural width in a second box would reject equations that fit.
+\newcommand{\zufeCheckDisplay}[1]{%
+  \ifnum\badness>10000\relax
+    \ClassError{zufe-quarto}{[ZUFE-MATH-WIDTH] #1 is too wide.\MessageBreak
+      公式超出版心，请用 aligned 将长公式拆成多行}{Check the equation immediately above this line.}%
+  \fi}
+
 
 \hypersetup{
   hypertexnames=false,
@@ -184,45 +207,29 @@
 \fi
 
 % 学位类型对应的资源目录与称谓
-\newcommand{\zufeDegreeDir}{bachelor}
+\newcommand{\zufeDegreeDir}{\ifzufeBachelor bachelor\else graduate\fi}
 \newcommand{\zufeDegreeName}{本科}
 \newcommand{\zufeThesisLabelEN}{}
 \ifzufeMaster
-  \renewcommand{\zufeDegreeDir}{master}
   \renewcommand{\zufeDegreeName}{硕士}
   \renewcommand{\zufeThesisLabelEN}{MASTER\ \ THESIS}
 \fi
 \ifzufeDoctor
-  \renewcommand{\zufeDegreeDir}{doctor}
   \renewcommand{\zufeDegreeName}{博士}
   \renewcommand{\zufeThesisLabelEN}{DOCTORAL\ THESIS}
 \fi
 
-% 学位类型对应的图片资源目录
-\newcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile/bachelor}
-\ifzufeMaster\renewcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile/master}\fi
-\ifzufeDoctor\renewcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile/doctor}\fi
-
-% 本科封面使用「校徽+校名」合并图
+% 三类学位共用匿名图，具名硕博共用拆分的校徽和校名。
+\newcommand{\zufeLogoDir}{zufe-quarto-assets/InitFile}
 \newcommand{\schoolLogoPath}{\zufeLogoDir/schoolLogo.png}
-% 硕士/博士封面使用独立的校徽与校名书法图
 \newcommand{\schoolEmblemPath}{\zufeLogoDir/emblem.png}
 \newcommand{\schoolNameImagePath}{\zufeLogoDir/schoolName.png}
-% 匿名时是否显示校名书法图
 \newif\ifzufeShowNameImage
 \zufeShowNameImagetrue
-
-\ifzufeBachelor
-  \renewcommand{\schoolEmblemPath}{\schoolLogoPath}
-\fi
 \ifanony
-  \ifzufeBachelor
-    \renewcommand{\schoolLogoPath}{\zufeLogoDir/anonyLogo.png}
-    \renewcommand{\schoolEmblemPath}{\schoolLogoPath}
-  \else
-    \renewcommand{\schoolEmblemPath}{\zufeLogoDir/anonyEmblem.png}
-    \zufeShowNameImagefalse
-  \fi
+  \renewcommand{\schoolLogoPath}{\zufeLogoDir/anonyLogo.png}
+  \renewcommand{\schoolEmblemPath}{\schoolLogoPath}
+  \zufeShowNameImagefalse
 \fi
 
 % 封面字段下划线（本科、硕士、博士封面共用）
@@ -430,7 +437,7 @@
 }
 
 % 学位相关的页面编排入口（供 main.tex 调用，使 main.tex 与学位类型无关）---------
-% 封面：按学位类型选择 misc/<degree>/cover.tex
+% 封面：按本科或研究生选择封面
 \newcommand{\zufeMakeCover}{\input{zufe-quarto-assets/misc/\zufeDegreeDir/cover}}
 
 % 声明/授权页：本科仅在毕业论文（reportStyle=0）时输出，其余学位均输出
@@ -512,6 +519,17 @@
 % 伪代码跨页-----------------------------------------------------------------------
 
 \RequirePackage{listings}
+% listings 只在词元之间换行。超长标识符要分段送入原输出器，保留行号和着色。
+% 只在含超长词元的普通代码围栏分组内调用。
+\makeatletter
+\newcommand{\zufeWrapListing}{%
+  \let\zufe@append\lst@Append
+  \def\lst@Append{%
+    \ifnum\lst@length>31\relax
+      \lst@ifletter\lst@Output\else\lst@OutputOther\fi
+    \fi
+    \zufe@append}}
+\makeatother
 % 用来设置附录中代码的样式
 \renewcommand\lstlistingname{代码}
 \lstset{

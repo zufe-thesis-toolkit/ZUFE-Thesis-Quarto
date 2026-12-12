@@ -1,14 +1,35 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Finish native Word layout, object numbering, and the editable contents field.
 local stringify = pandoc.utils.stringify
-local captions = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "captions.lua"}))
-local code = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "code.lua"}))
+local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
+local captions = dofile(pandoc.path.join({directory, "captions.lua"}))
+local code = dofile(pandoc.path.join({directory, "code.lua"}))
+local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
 
 local function inline_edge(item, last)
-  while item and (item.t == "Emph" or item.t == "Strong" or item.t == "Span") do
+  while item and (item.t == "Emph" or item.t == "Strong" or item.t == "Span"
+    or (item.t == "Link" and not item.classes:includes("quarto-xref"))) do
     item = item.content[last and #item.content or 1]
   end
   return item
+end
+
+-- Do not center a paragraph just because it has an inline icon or a footnote
+-- containing an image. Standalone linked pictures still need figure spacing.
+local function only_images(content)
+  local found = false
+  for _, item in ipairs(content) do
+    if item.t == "Image" then
+      if item.src == "zufe-school-logo.png" or item.src:match("^zufe%-cover%-") then return false end
+      found = true
+    elseif item.t == "Link" or item.t == "Span" or item.t == "Emph" or item.t == "Strong" then
+      if not only_images(item.content) then return false end
+      found = true
+    elseif item.t ~= "Space" and item.t ~= "SoftBreak" and item.t ~= "LineBreak" then
+      return false
+    end
+  end
+  return found
 end
 
 local function is_object_reference(item)
@@ -40,6 +61,72 @@ local function trim_reference_spaces(inlines)
   return inlines
 end
 
+-- Pandoc splits a display inside prose into a paragraph with the surrounding
+-- style. Word clips tall OMML if that style specifies an exact line height.
+local function tall_math(block)
+  for _, item in ipairs(block.content) do
+    if item.t == "Math" and (item.mathtype == "DisplayMath"
+      or item.text:find("\\[dt]?frac") or item.text:find("\\begin{")) then
+      return true
+    end
+  end
+end
+
+local function math_prose(block)
+  if tall_math(block) then
+    local style = block.t == "Plain" and "Compact Math" or "Body Text Math"
+    return pandoc.Div({pandoc.Para(block.content)}, pandoc.Attr("", {}, {["custom-style"] = style})), false
+  end
+end
+
+local function word_paragraph(content)
+  local doc = pandoc.Pandoc({pandoc.Para(content)})
+  for _, part in ipairs(pandoc.zip.Archive(pandoc.write(doc, "docx")).entries) do
+    if part.path == "word/document.xml" then return part:contents() end
+  end
+end
+
+-- Pandoc's standalone display writer emits an unnumbered w:p even inside a
+-- list. Use the same native OMML as an inline payload in a list paragraph.
+local function list_equation(formula)
+  local omml = assert(word_paragraph({formula}):match("<m:oMathPara>.-</m:oMathPara>"))
+  omml = omml:gsub('<m:jc m:val="center"', '<m:jc m:val="left"', 1)
+  local para = pandoc.Para({pandoc.RawInline("openxml", omml)})
+  return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Compact Math"}))
+end
+
+local function mark_first(blocks)
+  local first = blocks[1]
+  if not first then return end
+  if first.t == "CodeBlock" then
+    blocks[1] = code.render(first, true)
+  elseif first.t == "BlockQuote" or first.t == "Div" then
+    mark_first(first.content)
+  elseif first.t == "Plain" or first.t == "Para" then
+    local formula = first.content[1]
+    if not formula then return end
+    if formula.t == "Math" and formula.mathtype == "DisplayMath" then
+      blocks[1] = list_equation(formula)
+      first.content:remove(1)
+      local next_item = first.content[1]
+      if next_item and (next_item.t == "SoftBreak" or next_item.t == "Space") then first.content:remove(1) end
+      if #first.content > 0 then blocks:insert(2, first) end
+    elseif #first.content == 1 and formula.t == "Span" and formula.identifier:match("^eq%-")
+      and formula.content[1] and formula.content[1].t == "Math" then
+      -- Numbered equations use a three-cell table with native caption fields.
+      -- Keep the list marker with that table instead of stealing the next item's number.
+      blocks[1] = pandoc.Para(first.content)
+      local marker = pandoc.Para({pandoc.RawInline("openxml", "<w:r/>")})
+      blocks:insert(1, pandoc.Div({marker}, pandoc.Attr("", {}, {["custom-style"] = "Thesis List Marker"})))
+    end
+  end
+end
+
+local function list_start(list)
+  for _, blocks in ipairs(list.content) do mark_first(blocks) end
+  return list
+end
+
 -- Pandoc normally applies one Block Text style at every quote depth. Keep
 -- paragraphs and rich inlines editable, with the margins of LaTeX's quote list.
 local function style_quote(quote, depth)
@@ -51,6 +138,7 @@ local function style_quote(quote, depth)
       if count == 1 then name = name .. " Only"
       elseif index == 1 then name = name .. " First"
       elseif index == count then name = name .. " Last" end
+      if tall_math(block) then name = name .. " Math" end
       quote.content[index] = pandoc.Div({block}, pandoc.Attr("", {}, {["custom-style"] = name}))
     elseif block.t == "BlockQuote" then
       quote.content[index] = style_quote(block, depth + 1)
@@ -103,6 +191,7 @@ end
 -- Preserve a single searchable number, with the extra space after its dots
 -- carried by Word character formatting just as zufe.cls uses horizontal glue.
 local function format_section_number(header)
+  if not header.attributes.number then return nil end
   local number = header.content[1]
   if not number or number.t ~= "Str" or header.classes:includes("unnumbered") then return nil end
   local level = header.level
@@ -124,13 +213,51 @@ local function format_section_number(header)
   return header
 end
 
-local function populate_toc(doc)
-  local headers = {}
+-- A Word style separator hides just the paragraph mark. The heading and
+-- its following prose remain independently editable, including in the TOC.
+local function run_in_heading(header)
+  -- External relationships, notes and named spans need the full document
+  -- writer. Never copy their private IDs out of a temporary DOCX.
+  local needs_writer = false
+  local function skip() needs_writer = true end
+  header:walk({Note = skip, Image = skip, Link = skip, Cite = skip,
+    Span = function(span) if span.identifier ~= "" then skip() end end,
+    RawInline = function(raw) if raw.format ~= "openxml" then skip() end end})
+  if needs_writer then return nil end
+  local runs = word_paragraph(header.content):match("<w:p><w:pPr>.-</w:pPr>(.-)</w:p>")
+  if not runs then return nil end
+  local style = (header.classes:includes("unlisted") and "ThesisUnlistedHeading" or "Heading") .. header.level
+  local xml = '<w:p><w:pPr><w:pStyle w:val="' .. style .. '"/>'
+    .. '<w:rPr><w:vanish/><w:specVanish/></w:rPr></w:pPr>'
+    .. runs .. '<w:r><w:t>' .. utf8.char(0x2003) .. '</w:t></w:r></w:p>'
+  return pandoc.Div({pandoc.RawBlock("openxml", xml)}, pandoc.Attr(header.identifier))
+end
+
+local function run_in_sections(blocks)
+  for i = 1, #blocks - 1 do
+    local h, p = blocks[i], blocks[i+1]
+    -- Tall equations need the flexible line height supplied by math_prose.
+    if h.t == "Header" and (h.level == 5 or h.level == 6) and p.t == "Para" and not tall_math(p) then
+      local heading = run_in_heading(h)
+      if heading then
+        blocks[i] = heading
+        blocks[i+1] = pandoc.Div({p}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Run In Body"}))
+      end
+    end
+  end
+  return blocks
+end
+
+local function populate_toc(doc, identifiers)
+  local headers, next_target = {}, 0
   local function record(content, level, label)
-    local target = "zufe_toc_" .. (#headers + 1)
+    repeat next_target = next_target + 1 until not identifiers["zufe_toc_" .. next_target]
+    local target = "zufe_toc_" .. next_target
     local id = tostring(900000 + #headers)
     local title = pandoc.Span(label or content):walk({
       Note = function() return {} end, Link = function(link) return link.content end,
+      -- Named text belongs to the heading, not its copy in the cached TOC.
+      Span = function(span) span.identifier = ""; return span end,
     }).content
     headers[#headers + 1] = {target = target, level = level, title = title, abstract = label ~= nil}
     content:insert(1, pandoc.RawInline("openxml", '<w:bookmarkStart w:id="' .. id .. '" w:name="' .. target .. '"/>'))
@@ -143,15 +270,15 @@ local function populate_toc(doc)
       return header
     end,
     Div = function(div)
-      local title = div.attributes["toc-title"]
-      if not title then return nil end
+      local title = div.attributes["zufe-toc-title"]
+      if not title or not div.identifier:match("^zufe%-abstract%-") then return nil end
       record(div.content[1].content, 1, pandoc.Inlines({pandoc.Str(title)}))
       return div
     end,
   })
   return doc:walk({Div = function(div)
-    if div.identifier ~= "zufe-word-toc" then return nil end
-    local depth = tonumber(div.attributes["toc-depth"])
+    local depth = tonumber(div.attributes["zufe-toc-depth"])
+    if not depth or #div.content > 0 then return nil end
     local abstracts, entries = pandoc.Blocks({}), pandoc.Blocks({})
     for _, header in ipairs(headers) do
       if header.level <= depth then
@@ -175,7 +302,17 @@ local function populate_toc(doc)
 end
 
 function Pandoc(doc)
-  doc = doc:walk({Inlines = trim_reference_spaces})
+  -- Reserve user identifiers before generating private TOC bookmarks.
+  local identifiers = {}
+  local function reserve(element)
+    local id = element.identifier
+    if id == "" then return end
+    identifiers[id] = true
+  end
+  doc = doc:walk({Inlines = trim_reference_spaces, Strong = thesis.check_reference, Header = reserve, Div = reserve,
+    BulletList = list_start, OrderedList = list_start,
+    Span = reserve, Table = reserve, Image = reserve, CodeBlock = reserve})
+  thesis.warn_deep_headings(doc)
   local text_width = 9072
   local equation_style = "Thesis Equation"
   local caption_targets, subcaption_parents = {count = 0, chapter_scoped = {}}, {}
@@ -237,14 +374,16 @@ function Pandoc(doc)
           header.content:remove(1)
           header.content:remove(1)
         end
-      else replace_number(header.content, letter, true) end
+      elseif header.attributes.number then replace_number(header.content, letter, true) end
       if header.level ~= 1 then header.attributes["zufe-appendix"] = nil end
       return header
     end,
     Link = function(link)
       local target = link.target:match("^#(.+)$")
       if target and link.classes:includes("zufe-latex-ref") then
-        assert(labels[target], "ZUFE Thesis DOCX: unresolved LaTeX reference " .. target)
+        if not labels[target] then
+          thesis.fail("unresolved LaTeX reference " .. target, "REFERENCE", "请核对引用名和对应的 LaTeX 标签。")
+        end
         link.content = {pandoc.Str(stringify(labels[target]))}
         link.classes = {}
         return link
@@ -332,11 +471,7 @@ function Pandoc(doc)
       end
     end,
     Para = function(para)
-      local has_image = false
-      pandoc.Pandoc({para}):walk({Image = function(image)
-        if image.src ~= "zufe-school-logo.png" and not image.src:match("^zufe%-cover%-") then has_image = true end
-      end})
-      if has_image then
+      if only_images(para.content) then
         return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Figure"}))
       end
       if #para.content ~= 1 then return nil end
@@ -369,16 +504,15 @@ function Pandoc(doc)
         pandoc.RawBlock("openxml", closing)}, pandoc.Attr(span.identifier))
     end,
     Plain = function(plain)
-      for _, item in ipairs(plain.content) do
-        if item.t == "Image" then
-          return pandoc.Div({pandoc.Para(plain.content)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Figure"}))
-        end
+      if only_images(plain.content) then
+        return pandoc.Div({pandoc.Para(plain.content)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Figure"}))
       end
     end,
   })
   -- Resolve forward and backward references after every caption has its bookmark.
   doc = doc:walk({Link = function(link) return captions.reference(caption_targets, link) end})
-  doc = populate_toc(doc:walk({Header = format_section_number}))
+  doc = populate_toc(doc:walk({Header = format_section_number}), identifiers)
+  doc = doc:walk({Blocks = run_in_sections})
   doc = doc:walk({Header = function(header)
     captions.mark_chapter(header, caption_targets)
     header.attributes["zufe-appendix"] = nil
@@ -397,11 +531,20 @@ function Pandoc(doc)
   doc = doc:walk({traverse = "topdown", BlockQuote = function(quote)
     return style_quote(quote, 1), false
   end})
+  doc = doc:walk({traverse = "topdown", Div = function(div)
+    if div.attributes["custom-style"] then return nil, false end
+  end, Note = function() return nil, false end, Para = math_prose, Plain = math_prose})
   -- A leftover raw fragment would disappear in the DOCX writer: never accept that silently.
   local function check_raw(item)
-    assert(item.format == "openxml", "ZUFE Thesis DOCX: unconverted " .. item.format .. " content: " .. item.text:sub(1, 160))
+    if item.format ~= "openxml" then
+      thesis.fail("unconverted " .. item.format .. " content: " .. item.text, "WORD-RAW",
+        "请改用标准 Markdown，或为这种原生内容提供 Word 专用版本。")
+    end
   end
   doc = doc:walk({RawBlock = check_raw, RawInline = check_raw})
+  local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
+  local review_pages = dofile(pandoc.path.join({directory, "review.lua"}))
+  review_pages(doc.meta, directory, review)
   doc.meta.zufe, doc.meta["zufe-thesis"] = nil, nil
   doc.meta["zufe-latex-labels"] = nil
   return doc

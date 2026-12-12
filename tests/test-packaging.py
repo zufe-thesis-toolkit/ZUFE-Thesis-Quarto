@@ -176,6 +176,18 @@ class PackagingTests(unittest.TestCase):
                 [FONT_PLACEHOLDER.as_posix()],
             )
 
+    def test_cover_artwork_and_graduate_pages_are_shared(self):
+        assets = EXTENSION / "pdf/zufe-quarto-assets"
+        with zipfile.ZipFile(self.archive) as archive:
+            for folder, suffix in (("InitFile", ".png"), ("misc", ".tex")):
+                paths = [name for name in self.release_files
+                         if name.startswith(f"{assets}/{folder}/") and name.endswith(suffix)]
+                self.assertTrue(paths)
+                copies = {}
+                for name in sorted(paths):
+                    data = archive.read(name)
+                    self.assertEqual(copies.setdefault(data, name), name)
+
     def test_review_forms_install_as_latex_sources_without_pdf_backgrounds(self):
         released_forms = {Path(name).name for name in self.release_files
                           if Path(name).parent == REVIEW_DIRECTORY}
@@ -196,6 +208,90 @@ class PackagingTests(unittest.TestCase):
         git("init", "--quiet", directory=project)
         run(["quarto", "add", str(self.archive), "--no-prompt"], project)
         self.assertEqual(guard.read_bytes(), original)
+
+    def test_template_render_stops_with_actionable_diagnostics(self):
+        from verify import run as run_logged
+
+        project = self.workspace / "学生草稿 新建"
+        project.mkdir()
+        run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        cases = [
+            ("DATE", 'date: "2025-02-29"', "正文", "2025-02-29"),
+            ("DEGREE", "zufe-thesis:\n  degree: mastre", "正文", "degree"),
+            ("OPTION", "zufe-thesis:\n  anonymuos: true", "正文", "anonymuos"),
+            ("OPTION", "anonymous: true\nzufe-thesis:\n  degree: master", "正文", "anonymous"),
+            ("OPTION", "degree: master", "正文", "degree"),
+            ("OPTION", "zufe-thesiss:\n  anonymous: true", "正文", "zufe-thesiss"),
+            ("STUDENT-ID", "zufe-thesis:\n  student-id: 00123", "正文", "student-id"),
+            ("DUPLICATE", "", "# 前言 {#sec-copy}\n\n# 内容 {#sec-copy}", "#sec-copy"),
+            ("BLOCK", "", "::: {.abstract-cn .acknowledgements}\n姓名\n:::", ".acknowledgements"),
+            ("IMAGE", "", "![图示](figures/缺图.png){#fig-lost}", "缺图.png"),
+            ("REFERENCE", "zufe-thesis:\n  review-form: separate", "参见 @fig-gone。", "@fig-gone"),
+        ]
+        for case, (code, metadata, body, target) in enumerate(cases, 1):
+            for fmt in ("pdf", "docx"):
+                with self.subTest(code=code, target=target, fmt=fmt):
+                    (project / "index.qmd").write_text(
+                        f"---\ntitle: 论文\n{metadata}\n---\n\n{body}\n", encoding="utf-8")
+                    command = ["quarto", "render"]  # default PDF from the installed _quarto.yml
+                    if fmt == "docx":
+                        command.extend(["index.qmd", "--to", "zufe-thesis-docx"])
+                    log = run_logged(command, project, self.workspace / f"{case}-{code}-{fmt}.log",
+                                     expect_failure=True, timeout=90)
+                    self.assertIn(f"[ZUFE-{code}] {fmt.upper()} | index.qmd", log)
+                    self.assertIn(target, log.split("问题")[-1])
+                    self.assertIn("修复", log)
+                    self.assertNotIn("stack traceback", log)
+                    self.assertNotIn("running xelatex", log)
+                    for stem in ("index", "index-review"):
+                        self.assertFalse((project / "_output" / f"{stem}.{fmt}").exists())
+
+    def test_deep_headings_warn_once_without_stopping_render(self):
+        project = self.workspace / "标题提醒"
+        project.mkdir()
+        run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        source = """---
+title: 标题提醒
+zufe-thesis:
+  anonymous: true
+  review-form: none
+---
+
+# 章
+## 节
+### 小节
+
+```markdown
+#### 示例代码
+```
+
+::: {.content-visible when-format="html"}
+##### 仅网页可见
+:::
+
+::: {.acknowledgements}
+###### 隐藏致谢
+:::
+"""
+        entry = project / "index.qmd"
+        marker = "[ZUFE-HEADING-DEPTH]"
+        for fmt in (("docx", "pdf") if RENDER else ("docx",)):
+            command = ["quarto", "render"]
+            if fmt == "docx":
+                command.extend(["index.qmd", "--to", "zufe-thesis-docx"])
+            entry.write_text(source, encoding="utf-8")
+            self.assertNotIn(marker, run(command, project))
+            output = project / "_output" / f"index.{fmt}"
+            output.unlink()
+            entry.write_text(source + "\n#### 四级标题\n\n##### 五级标题\n\n正文。\n\n###### 六级标题\n\n正文。\n",
+                             encoding="utf-8")
+            log = run(command, project)
+            self.assertEqual(log.count(marker), 1)
+            self.assertIn(f"{marker} {fmt.upper()} | index.qmd", log)
+            self.assertIn("3 处四级及以上标题", log)
+            self.assertIn("4 级「四级标题」", log)
+            self.assertIn("继续渲染", log)
+            self.assertTrue(output.is_file())
 
     def test_installed_extension_renders_word_without_private_fonts(self):
         for mode, project in self.projects.items():

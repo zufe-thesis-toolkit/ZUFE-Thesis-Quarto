@@ -2,7 +2,7 @@
 -- Use Pandoc's syntax tokenizer, retaining editable runs, line numbers and frames.
 local M = {}
 
-function M.render(block)
+function M.render(block, list_start)
   local source = block:clone()
   source.identifier = ""
   local archive = pandoc.zip.Archive(pandoc.write(pandoc.Pandoc({source}), "docx"))
@@ -18,6 +18,12 @@ function M.render(block)
     return '<w:rFonts w:ascii="Latin Modern Mono 9 Regular" w:hAnsi="Latin Modern Mono 9 Regular" w:eastAsia="FangSong"/>'
       .. '<w:color w:val="' .. (colors[token] or "000000") .. '"/><w:sz w:val="18"/>'
   end)
+  -- Word attaches the list marker to the first paragraph, never to a raw
+  -- table. Keep the highlighted runs and line breaks in that paragraph.
+  if list_start then
+    return pandoc.Div({pandoc.Para({pandoc.RawInline("openxml", runs)})},
+      pandoc.Attr(block.identifier, {}, {["custom-style"] = "Thesis Code Line"}))
+  end
   local lines = {}
   for line in (runs:gsub('<w:r><w:br%s*/></w:r>', '\1') .. '\1'):gmatch('(.-)\1') do lines[#lines + 1] = line end
   local rows = {}

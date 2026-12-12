@@ -125,7 +125,7 @@ class ReviewFormTests(unittest.TestCase):
         self.sidecar = self.output.with_stem(self.output.stem + "-review")
 
     def render(self, kind="bachelor", mode=None, *, anonymous=False, variant="pdf",
-               options=None, succeeds=True) -> str:
+               options=None, body=BODY, succeeds=True) -> str:
         practice = kind.startswith("practice-")
         settings = {"degree": "bachelor" if practice else kind,
                     "report-style": int(kind[-1]) if practice else 0, "anonymous": anonymous,
@@ -136,7 +136,7 @@ class ReviewFormTests(unittest.TestCase):
             settings["review-form"] = mode
         metadata = {"title": TITLE, "author": {"name": FIELDS["author"]}, "date": "2027-01-02",
                     "zufe-thesis": settings, "output-file": self.output.with_suffix("." + variant).name}
-        self.entry.write_text("---\n" + json.dumps(metadata, ensure_ascii=False) + "\n---\n" + BODY,
+        self.entry.write_text("---\n" + json.dumps(metadata, ensure_ascii=False) + "\n---\n" + body,
                               encoding="utf-8")
         result = subprocess.run(["quarto", "render", self.entry.relative_to(self.project),
                                  "--to", "zufe-thesis-" + variant], cwd=self.project,
@@ -275,6 +275,44 @@ class ReviewFormTests(unittest.TestCase):
                         if "EnglishCoverAudit" in page_text(page):
                             self.assertFalse(any(re.fullmatch(r"[-–—]+", word.text or "")
                                                  for word in page.iterfind(".//{*}word")))
+
+    def test_malformed_blocks_cannot_expose_acknowledgements(self):
+        cases = [
+            ("::: {.abstract-cn .acknowledgements}\n姓名\n:::", "split .abstract-cn"),
+            (":::: {.acknowledgements}\n::: {.thesis-appendix}\n姓名\n:::\n::::", "close .acknowledgements"),
+            ("::: {#acknowledgements}\n姓名\n:::", "use .acknowledgements"),
+            ('::: {.acknowledgements title="  "}\n姓名\n:::', "invalid .acknowledgements"),
+        ]
+        for variant in ("pdf", "docx"):
+            for block, diagnostic in cases:
+                with self.subTest(variant=variant, block=block):
+                    log = self.render(anonymous=True, variant=variant, body="\n# 章节\n\n" + block + "\n",
+                                      succeeds=False)
+                    self.assertIn(diagnostic, log)
+                    self.assertFalse(self.output.with_suffix("." + variant).exists())
+                    self.assertFalse(self.sidecar.with_suffix("." + variant).exists())
+
+    def test_copied_labels_cannot_create_ambiguous_references(self):
+        shutil.copy(EXTENSION / "pdf/zufe-quarto-assets/InitFile/schoolLogo.png", self.entry.parent / "figure.png")
+        objects = {
+            "fig-copy": "![重复](figure.png){#fig-copy}",
+            "tbl-copy": "|甲|乙|\n|---|---|\n|2|3|\n\n: 重复 {#tbl-copy}",
+            "eq-copy": "$$\na = 2\n$$ {#eq-copy}",
+            "sec-copy": "## 重复 {#sec-copy}",
+        }
+        for variant in ("pdf", "docx"):
+            for label, block in objects.items():
+                with self.subTest(variant=variant, label=label):
+                    body = f"\n# 正文\n\n{block}\n\n{block}\n\n参见 @{label}。\n"
+                    log = self.render(variant=variant, body=body, succeeds=False)
+                    self.assertIn(f"duplicate identifier #{label}", log)
+
+    def test_unresolved_references_stop_before_issuing_a_sheet(self):
+        for variant in ("pdf", "docx"):
+            with self.subTest(variant=variant):
+                log = self.render(variant=variant, body="\n# 测试\n\n见 @fig-missing。\n", succeeds=False)
+                self.assertIn("unresolved reference @fig-missing", log)
+                self.assertFalse(self.sidecar.with_suffix("." + variant).exists())
 
     def test_removed_doctoral_field_is_rejected_in_both_outputs(self):
         for variant in ("pdf", "docx"):

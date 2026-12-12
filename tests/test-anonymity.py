@@ -13,7 +13,7 @@ MODES = (('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doc
 
 
 class Anonymity(unittest.TestCase):
-    def test_pandoc_preserves_input_and_acknowledgement(self):
+    def test_pandoc_preserves_metadata_but_removes_hidden_acknowledgements(self):
         for degree, report in MODES:
             for anonymous in (False, True):
                 with self.subTest(degree=degree, report=report, anonymous=anonymous):
@@ -36,7 +36,11 @@ zufe-thesis:
 AcknowledgementSentinel
 :::
 """
-                    result = subprocess.run(['quarto', 'pandoc', '--from=markdown', '--to=json', '--lua-filter=' + str(EXT / 'pdf/filter.lua')], input=source, capture_output=True, text=True)
+                    result = subprocess.run(
+                        ['quarto', 'pandoc', '--from=markdown', '--to=json',
+                         '--lua-filter=' + str(EXT / 'shared/preflight.lua'),
+                         '--lua-filter=' + str(EXT / 'pdf/filter.lua')],
+                        input=source, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     doc = json.loads(result.stdout)
                     meta = doc['meta']; mapped = meta['zufe']['c']
@@ -45,7 +49,8 @@ AcknowledgementSentinel
                         self.assertIn(value, json.dumps(mapped[field]))
                     self.assertIn('AuthorSentinel', json.dumps(meta['author']))
                     self.assertIn('MetadataSentinel', json.dumps(meta['author-meta']))
-                    self.assertIn('AcknowledgementSentinel', json.dumps(mapped['acknowledgements']))
+                    expected = not anonymous and (degree != 'bachelor' or report == 0)
+                    self.assertEqual('AcknowledgementSentinel' in json.dumps(mapped), expected)
                     self.assertNotIn('AcknowledgementSentinel', json.dumps(doc['blocks']))
 
     def test_isolated_backcover_acknowledgement_ten_modes(self):
@@ -62,7 +67,7 @@ AcknowledgementSentinel
 \newif\ifzufeBachelor
 \newcommand{\zufeDegreeDir}{DEGREE}
 \newcommand{\reportStyle}{REPORT}
-''' .replace('DEGREE', degree).replace('REPORT', str(report))
+''' .replace('DEGREE', 'bachelor' if degree == 'bachelor' else 'graduate').replace('REPORT', str(report))
                     if degree == 'bachelor': source += '\\zufeBachelortrue\n'
                     if anonymous: source += '\\anonytrue\n'
                     source += macros + '\n\\begin{document}\n'

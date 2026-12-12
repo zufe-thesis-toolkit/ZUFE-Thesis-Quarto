@@ -127,7 +127,7 @@ class DocxTests(unittest.TestCase):
         shutil.copytree(ROOT / "_extensions", cls.workspace / "_extensions",
                         ignore=shutil.ignore_patterns("fonts", "__pycache__"))
         shutil.copy(ROOT / "references.bib", cls.workspace / "references.bib")
-        shutil.copy(ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/bachelor/schoolLogo.png",
+        shutil.copy(ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/schoolLogo.png",
                     cls.workspace / "figure.png")
         cls.document, cls.files, cls.log = cls.render("complete", METADATA + CONTENT)
 
@@ -350,6 +350,8 @@ class DocxTests(unittest.TestCase):
 
 See @fig-first for the diagram. A normal [link](https://example.org) stays spaced.
 
+[参见](https://example.org) @tbl-first [所列](https://example.org)。
+
 BODYSECOND 参见""")
         document, _, _ = self.render("cross-reference-spacing", METADATA + source)
         paragraphs = [self.text(p) for p in document.findall(".//w:p", NS)]
@@ -357,6 +359,24 @@ BODYSECOND 参见""")
         english = next(p for p in paragraphs if p.startswith("See "))
         self.assertEqual(chinese, "见图1.1所示。根据表1.1所列数据，代入式1.1可知。")
         self.assertEqual(english, "See 图1.1 for the diagram. A normal link stays spaced.")
+        self.assertIn("参见表1.1所列。", paragraphs)
+
+    def test_many_references_and_code_lines_keep_their_content(self):
+        lines = [f"print('NO{i:04d} 中文 # & <x>')" for i in range(1000)]
+        body = ("# 压力测试\n\n" + "参见 @fig-one。\n\n" * 1200
+                + "![唯一目标](figure.png){#fig-one}\n\n```python\n" + "\n".join(lines) + "\n```\n")
+        document, _, _ = self.render("many-references", METADATA + body)
+        references = [field for field in document.iter(W + "fldSimple")
+                      if field.get(W + "instr").strip().startswith("REF ")]
+        self.assertEqual(len(references), 1200)
+        self.assertEqual({self.text(field) for field in references}, {"1.1"})
+        targets = {field.get(W + "instr").split()[1] for field in references}
+        self.assertEqual(len(targets), 1)
+        self.assertEqual(sum(mark.get(W + "name") in targets for mark in document.iter(W + "bookmarkStart")), 1)
+        code = next(table for table in document.iter(W + "tbl")
+                    if table.find("w:tblPr/w:tblCaption[@w:val='Thesis code']", NS) is not None)
+        self.assertEqual([[self.text(cell) for cell in row.findall("w:tc", NS)] for row in code.findall("w:tr", NS)],
+                         [[str(i), line] for i, line in enumerate(lines, 1)])
 
     def test_appendix_caption_equation_and_link_numbers(self):
         text = self.text(self.document).replace("\xa0", " ")
@@ -486,6 +506,111 @@ BODYSECOND 参见""")
         self.assertIn("DOCPROPERTY", self.files["word/header1.xml"].decode())
         self.assertIn("浙江财经大学本科生毕业论文（设计）", self.files["docProps/custom.xml"].decode())
 
+    def test_deep_headings_keep_links_and_run_in_without_joining_the_toc(self):
+        source = METADATA + """
+# 章
+## 节
+### 小节
+
+参见 @sec-four、@sec-five、@sec-six。
+
+#### 四级标题 {#sec-four}
+
+四级正文。
+
+##### 2026 五级标题 {#sec-five}
+
+五级正文有 **强调** 和脚注。[^n]
+
+[^n]: 原生脚注正文。
+
+###### 六级标题 {#sec-six}
+
+六级正文含 $x^2$。
+"""
+        doc, files, _ = self.render("deep-headings", source)
+        styles = ET.fromstring(files["word/styles.xml"])
+        spacing = styles.find("w:style[@w:styleId='ThesisRunInBody']/w:pPr/w:spacing", NS)
+        self.assertEqual(spacing.get(W + "lineRule"), "exact")
+        paragraphs = doc.findall(".//w:p", NS)
+        bookmarks = {n.get(W + "name") for n in doc.findall(".//w:bookmarkStart", NS)}
+        links = {n.get(W + "anchor") for n in doc.findall(".//w:hyperlink", NS)}
+        for target in ("sec-four", "sec-five", "sec-six"):
+            self.assertIn(target, bookmarks & links)
+        for level, text in ((4, "四级标题"), (5, "2026 五级标题"), (6, "六级标题")):
+            style = f"Heading{level}"
+            index, heading = next((i, p) for i, p in enumerate(paragraphs)
+                                  if p.find(f"w:pPr/w:pStyle[@w:val='{style}']", NS) is not None)
+            self.assertEqual(self.text(heading).strip(), text)
+            self.assertEqual(self.text(doc).count(text), 1)  # default TOC stops at H3
+            props = styles.find(f"w:style[@w:styleId='{style}']", NS)
+            self.assertEqual(props.find("w:rPr/w:rFonts", NS).get(W + "eastAsia"), "SimSun")
+            self.assertEqual(props.find("w:rPr/w:color", NS).get(W + "val"), "000000")
+            self.assertEqual(props.find("w:rPr/w:i", NS).get(W + "val"), "0")
+            self.assertEqual(props.find("w:pPr/w:ind", NS).get(W + "firstLine"), "480" if level == 6 else "0")
+            separator = heading.find("w:pPr/w:rPr/w:specVanish", NS)
+            self.assertEqual(separator is not None, level > 4)
+            if level > 4:
+                self.assertTrue(self.text(heading).endswith("\u2003"))
+                self.assertEqual(paragraphs[index + 1].find("w:pPr/w:pStyle", NS).get(W + "val"), "ThesisRunInBody")
+        self.assertIn("原生脚注正文", self.text(ET.fromstring(files["word/footnotes.xml"])))
+        self.assertIsNotNone(doc.find(".//m:oMath", NS))
+
+    def test_deep_headings_preserve_rich_content_and_non_prose_followers(self):
+        source = METADATA + r"""
+# 章
+## 节
+### 小节
+#### 四级
+##### [来源](https://example.org/source) {#sec-linked}
+
+保留链接。
+
+###### 六级列表
+
+1. 第一项
+2. 第二项
+
+##### 含分式的正文
+
+保留高公式 $\dfrac{a}{b}$ 的分母。
+
+##### 接下来是另一个标题
+###### 未列出 {.unlisted}
+
+末段。
+"""
+        doc, files, _ = self.render("deep-blocks", source)
+        self.assertIn(b'https://example.org/source', files["word/_rels/document.xml.rels"])
+        self.assertIn("第一项", self.text(doc))
+        self.assertIsNotNone(doc.find(".//w:pStyle[@w:val='BodyTextMath']", NS))
+        self.assertIsNotNone(doc.find(".//m:den", NS))
+        self.assertEqual(len(doc.findall(".//w:specVanish", NS)), 1)
+        self.assertIsNotNone(doc.find(".//w:pStyle[@w:val='ThesisUnlistedHeading6']", NS))
+
+    def test_deep_toc_copies_text_without_duplicating_anchors_or_prose(self):
+        source = METADATA.replace("bibliography:", "toc-depth: 6\nbibliography:") + """
+# 章
+## 节
+### 小节
+#### 四级
+##### 带[**标签**]{#my-anchor}的标题
+
+五级正文。
+
+###### 六级标题
+
+六级正文。跳到[这里](#my-anchor)。
+"""
+        doc, _, _ = self.render("deep-toc", source)
+        self.assertEqual(len(doc.findall(".//w:bookmarkStart[@w:name='my-anchor']", NS)), 1)
+        self.assertIsNotNone(doc.find(".//w:hyperlink[@w:anchor='my-anchor']", NS))
+        text = self.text(doc)
+        for title in ("带标签的标题", "六级标题"):
+            self.assertEqual(text.count(title), 2)
+        for body in ("五级正文", "六级正文"):
+            self.assertEqual(text.count(body), 1)
+
     def test_toc_regeneration_uses_only_listed_entries_with_requested_depth(self):
         source = METADATA.replace("bibliography:", "toc-depth: 2\nbibliography:") + r'''
 # LISTED 主章
@@ -523,6 +648,27 @@ BODYSECOND 参见""")
         self.assertIn(r'"title" & <tag> C:\path', entries)
         self.assertIn("“curly”", entries)
 
+    def test_unnumbered_numeric_title_and_user_attributes_survive_toc_generation(self):
+        source = METADATA.replace("bibliography:", "number-sections: false\nbibliography:") + """
+# 42**加粗短语**量化 {#zufe_toc_1}
+
+::: {#zufe-word-toc toc-depth=2}
+重点正文 <!-- TODO: PRIVATE --> 结尾
+:::
+
+::: {toc-title="伪标题"}
+:::
+"""
+        doc, files, _ = self.render("numeric-title", source)
+        self.assertEqual(self.text(doc).count("42加粗短语量化"), 2)
+        self.assertEqual(self.text(doc).count("重点正文"), 1)
+        self.assertIn("结尾", self.text(doc))
+        self.assertNotIn(b"PRIVATE", files["word/document.xml"])
+        self.assertNotIn("伪标题", self.text(doc))
+        names = [mark.get(W + "name") for mark in doc.iter(W + "bookmarkStart")]
+        self.assertEqual(names.count("zufe_toc_1"), 1)
+        self.assertEqual(len(names), len(set(names)))
+
     def test_anonymous_document_scrubs_identity_and_acknowledgements(self):
         source = METADATA.replace("  degree: bachelor", "  degree: bachelor\n  anonymous: true") + CONTENT
         document, files, _ = self.render("anonymous", source)
@@ -532,7 +678,7 @@ BODYSECOND 参见""")
             self.assertNotIn(marker, xml)
         self.assertIn("匿名", self.text(document))
         self.assertEqual(len(document.findall(".//w:drawing", NS)), 4)
-        self.assertIn((ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/bachelor/anonyLogo.png").read_bytes(), files.values())
+        self.assertIn((ROOT / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/anonyLogo.png").read_bytes(), files.values())
 
     def test_bachelor_cover_centers_the_printed_parenthesis(self):
         heading = next(p for p in self.document.findall("w:body/w:p", NS)
@@ -695,6 +841,24 @@ LATEXTABLE & 2 \\
                 style = paragraph.find("w:pPr/w:pStyle", NS)
                 self.assertIn(style.get(W + "val"), {"ThesisLogo", "ThesisFigure"})
 
+    def test_inline_and_footnote_icons_do_not_center_body_paragraphs(self):
+        doc, files, _ = self.render("inline-icons", METADATA + """
+# 图标测试
+
+行内 ![小图](figure.png){width=3mm} 图标。
+
+注释^[脚注 ![](figure.png){width=3mm} 图标。]后续正文。
+
+[![](figure.png){width=20mm}](https://example.org)
+""")
+        paragraphs = doc.findall("w:body/w:p", NS)
+        for marker in ("行内", "后续正文"):
+            paragraph = next(p for p in paragraphs if marker in self.text(p))
+            self.assertIn(paragraph.find("w:pPr/w:pStyle", NS).get(W + "val"), {"FirstParagraph", "BodyText"})
+        self.assertEqual(sum(p.find("w:pPr/w:pStyle[@w:val='ThesisFigure']", NS) is not None
+                             for p in paragraphs), 1)
+        self.assertIsNotNone(ET.fromstring(files["word/footnotes.xml"]).find(".//w:drawing", NS))
+
     def test_table_captions_do_not_use_figure_spacing(self):
         captions = {"正文表格": "TableCaption", "附录甲表格": "TableCaption", "正文图片": "ImageCaption"}
         for title, expected_style in captions.items():
@@ -735,6 +899,78 @@ LATEXTABLE & 2 \\
         equation_style = styles.find("w:style[@w:styleId='ThesisEquation']", NS)
         self.assertGreaterEqual(int(equation_style.find("w:pPr/w:spacing", NS).get(W + "after")), 100)
         self.assertEqual(equation_style.find("w:pPr/w:keepLines", NS).get(W + "val"), "1")
+
+    def test_tall_math_keeps_room_in_prose_quotes_and_lists(self):
+        source = METADATA + r"""
+# 公式
+
+普通行内式 $x=1$。
+
+$$\frac{a}{b}$$
+
+前文。
+$$\frac{x}{y}$$
+后文。
+
+嵌套分式 $\frac{\frac{1}{2}}{\frac{3}{4}}$。
+
+> 引用。
+> $$\begin{pmatrix}a&b\\c&d\\e&f\end{pmatrix}$$
+> 继续引用。
+
+1. $$\frac{x}{y}$$
+2. $$\begin{pmatrix}1&2\\3&4\\5&6\end{pmatrix}$$
+3. 第三项。
+   $$\frac{u}{v}$$
+   同项续文。
+4. > $$\frac{a}{b}$$
+5. $$x=y$$ {#eq-in-list}
+6. 末项，参见 @eq-in-list。
+"""
+        document, files, _ = self.render("math-prose", source)
+        styles = ET.fromstring(files["word/styles.xml"])
+        formulas = [p for p in document.iter(W + "p") if p.find(".//m:oMath", NS) is not None]
+        names = [p.find("w:pPr/w:pStyle", NS).get(W + "val") for p in formulas]
+        self.assertIn(names[0], ("FirstParagraph", "BodyText"))
+        self.assertEqual(names[1:], ["ThesisEquation", "BodyTextMath", "BodyTextMath", "BlockTextOnlyMath",
+                                    "CompactMath", "CompactMath", "CompactMath", "CompactMath", "ThesisEquation"])
+        for name in set(names):
+            spacing = styles.find(f"w:style[@w:styleId='{name}']/w:pPr/w:spacing", NS)
+            self.assertEqual(spacing.get(W + "lineRule"), "exact" if name == names[0] else "atLeast")
+            self.assertEqual(spacing.get(W + "line"), "441")
+        self.assertEqual(len(document.findall(".//m:m", NS)), 2)
+        self.assertIn("同项续文", self.text(document))
+        self.assertTrue(any("SEQ 式" in f.get(W + "instr") for f in document.iter(W + "fldSimple")))
+        number = formulas[5].find("w:pPr/w:numPr/w:numId", NS).get(W + "val")
+        self.assertEqual(len(document.findall(f".//w:numPr/w:numId[@w:val='{number}']", NS)), 6)
+
+    def test_code_first_list_items_keep_native_numbers_and_bullets(self):
+        source = METADATA + """
+# 步骤
+
+1. ~~~python
+   x = 1
+   print(x)
+   ~~~
+2. 第二步
+3. ~~~
+   纯文本
+   ~~~
+4. 第四步
+
+- ~~~
+  示例
+  ~~~
+- 另一项
+"""
+        document, _, _ = self.render("code-list", source)
+        numbered = [p for p in document.findall("w:body/w:p", NS) if p.find("w:pPr/w:numPr", NS) is not None]
+        self.assertEqual([self.text(p) for p in numbered], ["x = 1print(x)", "第二步", "纯文本", "第四步", "示例", "另一项"])
+        ids = [p.find("w:pPr/w:numPr/w:numId", NS).get(W + "val") for p in numbered]
+        self.assertEqual(ids, [ids[0]] * 4 + [ids[4]] * 2)
+        self.assertNotEqual(ids[0], ids[4])
+        self.assertIsNotNone(numbered[0].find(".//w:br", NS))
+        self.assertIsNotNone(numbered[0].find(".//w:color", NS))
 
     def test_unconvertible_math_fails_instead_of_becoming_literal_tex(self):
         for name, content in (("inline-unknown", r"正文 $\notacommand{x}$。"),
