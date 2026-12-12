@@ -1,14 +1,35 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Finish native Word layout, object numbering, and the editable contents field.
 local stringify = pandoc.utils.stringify
-local captions = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "captions.lua"}))
-local code = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "code.lua"}))
+local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
+local captions = dofile(pandoc.path.join({directory, "captions.lua"}))
+local code = dofile(pandoc.path.join({directory, "code.lua"}))
+local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
 
 local function inline_edge(item, last)
-  while item and (item.t == "Emph" or item.t == "Strong" or item.t == "Span") do
+  while item and (item.t == "Emph" or item.t == "Strong" or item.t == "Span"
+    or (item.t == "Link" and not item.classes:includes("quarto-xref"))) do
     item = item.content[last and #item.content or 1]
   end
   return item
+end
+
+-- Do not center a paragraph just because it has an inline icon or a footnote
+-- containing an image. Standalone linked pictures still need figure spacing.
+local function only_images(content)
+  local found = false
+  for _, item in ipairs(content) do
+    if item.t == "Image" then
+      if item.src == "zufe-school-logo.png" or item.src:match("^zufe%-cover%-") then return false end
+      found = true
+    elseif item.t == "Link" or item.t == "Span" or item.t == "Emph" or item.t == "Strong" then
+      if not only_images(item.content) then return false end
+      found = true
+    elseif item.t ~= "Space" and item.t ~= "SoftBreak" and item.t ~= "LineBreak" then
+      return false
+    end
+  end
+  return found
 end
 
 local function is_object_reference(item)
@@ -103,6 +124,7 @@ end
 -- Preserve a single searchable number, with the extra space after its dots
 -- carried by Word character formatting just as zufe.cls uses horizontal glue.
 local function format_section_number(header)
+  if not header.attributes.number then return nil end
   local number = header.content[1]
   if not number or number.t ~= "Str" or header.classes:includes("unnumbered") then return nil end
   local level = header.level
@@ -124,10 +146,11 @@ local function format_section_number(header)
   return header
 end
 
-local function populate_toc(doc)
-  local headers = {}
+local function populate_toc(doc, identifiers)
+  local headers, next_target = {}, 0
   local function record(content, level, label)
-    local target = "zufe_toc_" .. (#headers + 1)
+    repeat next_target = next_target + 1 until not identifiers["zufe_toc_" .. next_target]
+    local target = "zufe_toc_" .. next_target
     local id = tostring(900000 + #headers)
     local title = pandoc.Span(label or content):walk({
       Note = function() return {} end, Link = function(link) return link.content end,
@@ -143,15 +166,15 @@ local function populate_toc(doc)
       return header
     end,
     Div = function(div)
-      local title = div.attributes["toc-title"]
-      if not title then return nil end
+      local title = div.attributes["zufe-toc-title"]
+      if not title or not div.identifier:match("^zufe%-abstract%-") then return nil end
       record(div.content[1].content, 1, pandoc.Inlines({pandoc.Str(title)}))
       return div
     end,
   })
   return doc:walk({Div = function(div)
-    if div.identifier ~= "zufe-word-toc" then return nil end
-    local depth = tonumber(div.attributes["toc-depth"])
+    local depth = tonumber(div.attributes["zufe-toc-depth"])
+    if not depth or #div.content > 0 then return nil end
     local abstracts, entries = pandoc.Blocks({}), pandoc.Blocks({})
     for _, header in ipairs(headers) do
       if header.level <= depth then
@@ -175,7 +198,15 @@ local function populate_toc(doc)
 end
 
 function Pandoc(doc)
-  doc = doc:walk({Inlines = trim_reference_spaces})
+  -- Reserve user identifiers before generating private TOC bookmarks.
+  local identifiers = {}
+  local function reserve(element)
+    local id = element.identifier
+    if id == "" then return end
+    identifiers[id] = true
+  end
+  doc = doc:walk({Inlines = trim_reference_spaces, Strong = thesis.check_reference, Header = reserve, Div = reserve,
+    Span = reserve, Table = reserve, Image = reserve, CodeBlock = reserve})
   local text_width = 9072
   local equation_style = "Thesis Equation"
   local caption_targets, subcaption_parents = {count = 0, chapter_scoped = {}}, {}
@@ -237,7 +268,7 @@ function Pandoc(doc)
           header.content:remove(1)
           header.content:remove(1)
         end
-      else replace_number(header.content, letter, true) end
+      elseif header.attributes.number then replace_number(header.content, letter, true) end
       if header.level ~= 1 then header.attributes["zufe-appendix"] = nil end
       return header
     end,
@@ -332,11 +363,7 @@ function Pandoc(doc)
       end
     end,
     Para = function(para)
-      local has_image = false
-      pandoc.Pandoc({para}):walk({Image = function(image)
-        if image.src ~= "zufe-school-logo.png" and not image.src:match("^zufe%-cover%-") then has_image = true end
-      end})
-      if has_image then
+      if only_images(para.content) then
         return pandoc.Div({para}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Figure"}))
       end
       if #para.content ~= 1 then return nil end
@@ -369,16 +396,14 @@ function Pandoc(doc)
         pandoc.RawBlock("openxml", closing)}, pandoc.Attr(span.identifier))
     end,
     Plain = function(plain)
-      for _, item in ipairs(plain.content) do
-        if item.t == "Image" then
-          return pandoc.Div({pandoc.Para(plain.content)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Figure"}))
-        end
+      if only_images(plain.content) then
+        return pandoc.Div({pandoc.Para(plain.content)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Figure"}))
       end
     end,
   })
   -- Resolve forward and backward references after every caption has its bookmark.
   doc = doc:walk({Link = function(link) return captions.reference(caption_targets, link) end})
-  doc = populate_toc(doc:walk({Header = format_section_number}))
+  doc = populate_toc(doc:walk({Header = format_section_number}), identifiers)
   doc = doc:walk({Header = function(header)
     captions.mark_chapter(header, caption_targets)
     header.attributes["zufe-appendix"] = nil

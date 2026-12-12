@@ -496,6 +496,17 @@
 % 伪代码跨页-----------------------------------------------------------------------
 
 \RequirePackage{listings}
+% listings 只在词元之间换行。超长标识符要分段送入原输出器，保留行号和着色。
+% 只在含超长词元的普通代码围栏分组内调用。
+\makeatletter
+\newcommand{\zufeWrapListing}{%
+  \let\zufe@append\lst@Append
+  \def\lst@Append{%
+    \ifnum\lst@length>31\relax
+      \lst@ifletter\lst@Output\else\lst@OutputOther\fi
+    \fi
+    \zufe@append}}
+\makeatother
 % 用来设置附录中代码的样式
 \renewcommand\lstlistingname{代码}
 \lstset{

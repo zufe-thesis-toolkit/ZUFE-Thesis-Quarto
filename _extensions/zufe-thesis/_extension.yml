@@ -10,6 +10,7 @@ contributes:
       csl: docx/gb7714-2015-numeric.csl
       cite-method: citeproc
       filters:
+        - shared/preflight.lua
         - docx/prepare.lua
         - quarto
         - docx/finalize.lua
@@ -40,6 +41,7 @@ contributes:
         - pdf/partials/babel-lang.tex
         - pdf/partials/graphics.tex
       filters:
+        - shared/preflight.lua
         - quarto
         - pdf/filter.lua
       format-resources:

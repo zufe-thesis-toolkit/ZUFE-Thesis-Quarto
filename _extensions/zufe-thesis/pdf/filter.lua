@@ -4,8 +4,78 @@ local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
 local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
 local review_pdf = dofile(pandoc.path.join({directory, "review.lua"}))
 
+-- Quarto writes raw references, but Pandoc escapes non-ASCII identifiers for
+-- headings, tables and equations. Ask the same writer for the target spelling.
+-- Figures are handled entirely by Quarto and retain their original labels.
+local encoded = {}
+local function align_reference(item)
+  if item.format ~= "latex" then return end
+  local id = item.text:match("^\\ref{([^}]+)}$")
+  if not id or not id:find("[\128-\255]") then return end
+  local kind = id:match("^(%a+)%-")
+  if kind ~= "tbl" and kind ~= "eq" and kind ~= "sec" then return end
+  if not encoded[id] then
+    local target = pandoc.Span("x", pandoc.Attr(id))
+    local tex = pandoc.write(pandoc.Pandoc({pandoc.Plain({target})}), "latex")
+    encoded[id] = assert(tex:match("\\label{([^}]+)}"), "Cannot encode #" .. id)
+  end
+  item.text = "\\ref{" .. encoded[id] .. "}"
+  return item
+end
+
+-- PDF has no automatic line breaks inside a long identifier or a verbatim
+-- string. Split only long ASCII runs, leaving UTF-8 characters intact.
+local function breakable(text, inline, limit)
+  if #text <= 32 then return nil end
+  local result, start = pandoc.Inlines({}), 1
+  for first, run in text:gmatch("()([ -~]+)") do
+    -- The body fits about 72 monospace characters. Wide capitals in
+    -- proportional text can take twice that space. Tables are narrower.
+    local width = #run
+    if inline == pandoc.Str and width <= limit then
+      local _, wide = run:gsub("[A-Zmw]", "")
+      width = width + wide
+    end
+    if #run > 32 and width > limit then
+      for cut = first + 11, first + #run - 2, 12 do
+        result:insert(inline(text:sub(start, cut)))
+        result:insert(pandoc.RawInline("latex", "\\allowbreak{}"))
+        start = cut + 1
+      end
+    end
+  end
+  if start > 1 then
+    result:insert(inline(text:sub(start)))
+    return result
+  end
+end
+
+local function wrap_prose(block)
+  -- Only touch displayed text, never link destinations, labels or metadata.
+  block.content = block.content:walk({Str = function(word)
+    return breakable(word.text, pandoc.Str, 72)
+  end})
+  return block
+end
+
+-- Verbatim environments cannot be scanned inside \footnote or the two
+-- abstract macros. Keep indentation and blank lines as escaped inline code.
+local function literal_code(block)
+  local lines = pandoc.Inlines({})
+  for line in (block.text .. "\n"):gmatch("([^\n]*)\n") do
+    if #lines > 0 then lines:insert(pandoc.LineBreak()) end
+    lines:insert(pandoc.Code(line == "" and " " or line))
+  end
+  return pandoc.Para(lines)
+end
+
+local function protect_code(container)
+  return container:walk({CodeBlock = literal_code})
+end
+
 local function style_table(tab)
   -- Match the upstream table examples, without changing raw LaTeX tables.
+  tab = tab:walk({Str = function(word) return breakable(word.text, pandoc.Str, 32) end})
   return {
     pandoc.RawBlock("latex", "\\begingroup\n\\linespread{1.5}\\zihao{5}\\songti\\selectfont"),
     tab,
@@ -15,23 +85,52 @@ end
 
 local code_styles = {python = "Python", java = "Java", cpp = "C++", ["c++"] = "C++"}
 
+local function plain(code)
+  for _ in pairs(code.attributes) do return false end
+  return code.identifier == ""
+end
+
 local function style_code(block)
   -- Only plain language fences: retain Quarto's handling of executable cells,
   -- captions, annotations and explicit author options.
-  if FORMAT ~= "latex" or #block.classes ~= 1 or block.identifier ~= "" then return nil end
-  for _ in pairs(block.attributes) do return nil end
-  local style = code_styles[block.classes[1]:lower()]
-  if not style then return nil end
+  if FORMAT ~= "latex" or #block.classes > 1 or not plain(block) then return nil end
+  local style = code_styles[(block.classes[1] or ""):lower()]
+  -- listings can wrap at spaces, but not inside a single long token.
+  -- Plain verbatim cannot wrap even at spaces. Count CJK at double width.
+  if not style then
+    for line in block.text:gmatch("[^\n]+") do
+      local width = 0
+      for _, c in utf8.codes(line) do
+        width = width + (c == 9 and 4 or c < 128 and 1 or 2)
+        if width > 72 then return literal_code(block) end
+      end
+    end
+    return nil
+  end
+  local wrap = false
+  for run in block.text:gmatch("[!-~]+") do
+    if #run > 72 then wrap = true; break end
+  end
   -- A literal listings terminator must remain displayed code, not become TeX.
   if block.text:find("\\end{lstlisting}", 1, true) then return nil end
   block.classes = {}
   block.attributes.style = style
-  return pandoc.RawBlock("latex", pandoc.write(pandoc.Pandoc({block}), "latex", {
+  local latex = pandoc.write(pandoc.Pandoc({block}), "latex", {
     highlight_method = "idiomatic",
-  }))
+  })
+  if wrap then latex = "\\begingroup\\zufeWrapListing\n" .. latex .. "\n\\endgroup" end
+  return pandoc.RawBlock("latex", latex)
 end
 
-return {{Meta = thesis.configure}, {Pandoc = thesis.arrange},
+return {{Meta = thesis.configure, Note = protect_code, RawInline = align_reference,
+  Strong = thesis.check_reference, Div = function(div)
+    if div.classes:includes("abstract-cn") or div.classes:includes("abstract-en") then
+      return protect_code(div)
+    end
+  end}, {Pandoc = thesis.arrange},
   {Table = style_table, CodeBlock = style_code, Meta = function(meta)
     if FORMAT == "latex" then return review_pdf(meta, directory, review, thesis.execution_format) end
+  end},
+  {Para = wrap_prose, Plain = wrap_prose, Code = function(code)
+    if #code.classes == 0 and plain(code) then return breakable(code.text, pandoc.Code, 72) end
   end}}

@@ -78,6 +78,7 @@ local function algorithm(text)
 end
 
 local function raw_inline(item)
+  if item.format == "html" and item.text:match("^%s*<!%-%-.-%-%->%s*$") then return {} end
   if item.format ~= "latex" and item.format ~= "tex" then return nil end
   local label = item.text:match("^\\ref{([^}]+)}$")
   if label then

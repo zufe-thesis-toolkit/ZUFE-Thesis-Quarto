@@ -350,6 +350,8 @@ class DocxTests(unittest.TestCase):
 
 See @fig-first for the diagram. A normal [link](https://example.org) stays spaced.
 
+[参见](https://example.org) @tbl-first [所列](https://example.org)。
+
 BODYSECOND 参见""")
         document, _, _ = self.render("cross-reference-spacing", METADATA + source)
         paragraphs = [self.text(p) for p in document.findall(".//w:p", NS)]
@@ -357,6 +359,24 @@ BODYSECOND 参见""")
         english = next(p for p in paragraphs if p.startswith("See "))
         self.assertEqual(chinese, "见图1.1所示。根据表1.1所列数据，代入式1.1可知。")
         self.assertEqual(english, "See 图1.1 for the diagram. A normal link stays spaced.")
+        self.assertIn("参见表1.1所列。", paragraphs)
+
+    def test_many_references_and_code_lines_keep_their_content(self):
+        lines = [f"print('NO{i:04d} 中文 # & <x>')" for i in range(1000)]
+        body = ("# 压力测试\n\n" + "参见 @fig-one。\n\n" * 1200
+                + "![唯一目标](figure.png){#fig-one}\n\n```python\n" + "\n".join(lines) + "\n```\n")
+        document, _, _ = self.render("many-references", METADATA + body)
+        references = [field for field in document.iter(W + "fldSimple")
+                      if field.get(W + "instr").strip().startswith("REF ")]
+        self.assertEqual(len(references), 1200)
+        self.assertEqual({self.text(field) for field in references}, {"1.1"})
+        targets = {field.get(W + "instr").split()[1] for field in references}
+        self.assertEqual(len(targets), 1)
+        self.assertEqual(sum(mark.get(W + "name") in targets for mark in document.iter(W + "bookmarkStart")), 1)
+        code = next(table for table in document.iter(W + "tbl")
+                    if table.find("w:tblPr/w:tblCaption[@w:val='Thesis code']", NS) is not None)
+        self.assertEqual([[self.text(cell) for cell in row.findall("w:tc", NS)] for row in code.findall("w:tr", NS)],
+                         [[str(i), line] for i, line in enumerate(lines, 1)])
 
     def test_appendix_caption_equation_and_link_numbers(self):
         text = self.text(self.document).replace("\xa0", " ")
@@ -522,6 +542,27 @@ BODYSECOND 参见""")
             self.assertNotIn(marker, entries)
         self.assertIn(r'"title" & <tag> C:\path', entries)
         self.assertIn("“curly”", entries)
+
+    def test_unnumbered_numeric_title_and_user_attributes_survive_toc_generation(self):
+        source = METADATA.replace("bibliography:", "number-sections: false\nbibliography:") + """
+# 42**加粗短语**量化 {#zufe_toc_1}
+
+::: {#zufe-word-toc toc-depth=2}
+重点正文 <!-- TODO: PRIVATE --> 结尾
+:::
+
+::: {toc-title="伪标题"}
+:::
+"""
+        doc, files, _ = self.render("numeric-title", source)
+        self.assertEqual(self.text(doc).count("42加粗短语量化"), 2)
+        self.assertEqual(self.text(doc).count("重点正文"), 1)
+        self.assertIn("结尾", self.text(doc))
+        self.assertNotIn(b"PRIVATE", files["word/document.xml"])
+        self.assertNotIn("伪标题", self.text(doc))
+        names = [mark.get(W + "name") for mark in doc.iter(W + "bookmarkStart")]
+        self.assertEqual(names.count("zufe_toc_1"), 1)
+        self.assertEqual(len(names), len(set(names)))
 
     def test_anonymous_document_scrubs_identity_and_acknowledgements(self):
         source = METADATA.replace("  degree: bachelor", "  degree: bachelor\n  anonymous: true") + CONTENT
@@ -694,6 +735,24 @@ LATEXTABLE & 2 \\
             if paragraph.find(".//w:drawing", NS) is not None:
                 style = paragraph.find("w:pPr/w:pStyle", NS)
                 self.assertIn(style.get(W + "val"), {"ThesisLogo", "ThesisFigure"})
+
+    def test_inline_and_footnote_icons_do_not_center_body_paragraphs(self):
+        doc, files, _ = self.render("inline-icons", METADATA + """
+# 图标测试
+
+行内 ![小图](figure.png){width=3mm} 图标。
+
+注释^[脚注 ![](figure.png){width=3mm} 图标。]后续正文。
+
+[![](figure.png){width=20mm}](https://example.org)
+""")
+        paragraphs = doc.findall("w:body/w:p", NS)
+        for marker in ("行内", "后续正文"):
+            paragraph = next(p for p in paragraphs if marker in self.text(p))
+            self.assertIn(paragraph.find("w:pPr/w:pStyle", NS).get(W + "val"), {"FirstParagraph", "BodyText"})
+        self.assertEqual(sum(p.find("w:pPr/w:pStyle[@w:val='ThesisFigure']", NS) is not None
+                             for p in paragraphs), 1)
+        self.assertIsNotNone(ET.fromstring(files["word/footnotes.xml"]).find(".//w:drawing", NS))
 
     def test_table_captions_do_not_use_figure_spacing(self):
         captions = {"正文表格": "TableCaption", "附录甲表格": "TableCaption", "正文图片": "ImageCaption"}

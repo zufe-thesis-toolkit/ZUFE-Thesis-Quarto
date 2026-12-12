@@ -156,7 +156,7 @@ local function abstracts(meta, zufe)
       local value = zufe[language == "cn" and "subtitle" or "subtitle-en"]
       local title_block = line(title, value and title_style or title_style .. " Only")
       title_block.identifier = "zufe-abstract-" .. language
-      title_block.attributes["toc-title"] = language == "cn" and "摘    要" or "Abstract"
+      title_block.attributes["zufe-toc-title"] = language == "cn" and "摘    要" or "Abstract"
       result:insert(title_block)
       if value then
         result:insert(line(value, prefix .. (language == "cn" and "Subtitle" or "Subtitle EN")))
@@ -227,7 +227,7 @@ function Pandoc(doc)
     result:insert(line("目　录", "TOC Heading"))
     local depth = tonumber(stringify(meta["toc-depth"] or PANDOC_WRITER_OPTIONS.toc_depth or "3")) or 3
     assert(depth >= 1 and depth <= 9 and depth % 1 == 0, "ZUFE Thesis DOCX: toc-depth must be 1..9")
-    result:insert(pandoc.Div({}, pandoc.Attr("zufe-word-toc", {}, {["toc-depth"] = tostring(depth)})))
+    result:insert(pandoc.Div({}, pandoc.Attr("", {}, {["zufe-toc-depth"] = tostring(depth)})))
   end
   if zufe["has-abstract"] or zufe["docx-toc"] then
     result:insert(pandoc.RawBlock("openxml", '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'
@@ -244,7 +244,6 @@ function Pandoc(doc)
     meta["reference-section-title"] = nil
   end
   for index, appendix in ipairs(zufe.appendices) do
-    assert(index <= 26, "ZUFE Thesis DOCX: at most 26 appendices are supported")
     local letter = string.char(64 + index)
     local title = pandoc.Inlines({pandoc.Str("附录" .. letter .. "　")})
     title:extend(inline(appendix.title))
