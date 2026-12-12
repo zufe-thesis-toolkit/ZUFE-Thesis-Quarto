@@ -22,6 +22,8 @@ case "$name" in
         if [ "${1:-}" != /opt/zufe/runtime.json ]; then exec /bin/cp "$@"; fi
         [ "${ZUFE_CHECK_TEST_FAILURE:-}" != environment ] || exit 72
         printf '{}\n' > "$2/runtime.json" ;;
+    quarto)
+        [ "$*" = 'pandoc lua tests/test-metadata.lua' ] || exit 94 ;;
     python3|uv)
         case "$*" in
             'export --offline --locked --script scripts/verify.py '*|*test-*.py*) exit 0 ;;
@@ -53,7 +55,7 @@ case "$name" in
 esac
 MOCK
 chmod +x "$work/mock-tool"
-for tool in cp uv python3 brew tlmgr sudo; do
+for tool in cp uv quarto python3 brew tlmgr sudo; do
     ln -s "$work/mock-tool" "$commands/$tool"
 done
 fail() { printf 'FAIL shared check: %s\n' "$*" >&2; exit 1; }
@@ -87,6 +89,9 @@ for artifacts in "$@"; do
 done
 [ "$(grep -c '^render-complete$' "$state/calls")" = 1 ] || fail 'full regression did not run exactly once'
 grep -q 'tests/test-review-forms.py -v$' "$state/calls" || fail 'review form renders missing'
+grep -q 'tests/test-pdf-writing.py -v$' "$state/calls" || fail 'PDF writing checks missing'
+grep -q 'tests/test-writing-stress.py$' "$state/calls" || fail 'long manuscript checks missing'
+grep -q '^quarto pandoc lua tests/test-metadata.lua$' "$state/calls" || fail 'missing writing checks'
 printf 'PASS shared check: independent runs preserve the preinstalled runtime\n'
 run_check render 42
 grep -q 'intentional render failure' "$state/output" || fail 'tee hid the render error'
@@ -100,6 +105,8 @@ printf 'PASS shared check: runtime record failure cannot report success\n'
 run_check '' 0 --contracts
 ! grep -q '^render-complete$' "$state/calls" || fail 'contracts rendered PDFs'
 ! grep -q 'tests/test-packaging.py --render$' "$state/calls" || fail 'contracts ran PDF checks'
+! grep -q 'tests/test-pdf-writing.py' "$state/calls" || fail 'contracts ran PDF writing checks'
+! grep -q 'tests/test-writing-stress.py' "$state/calls" || fail 'contracts ran long PDF renders'
 ! grep -q 'tests/test-review-forms.py' "$state/calls" || fail 'contracts rendered review forms'
 grep -q 'Contract checks complete' "$state/output" || fail 'contract scope not reported'
 printf 'PASS shared check: contract mode excludes font-dependent renders\n'

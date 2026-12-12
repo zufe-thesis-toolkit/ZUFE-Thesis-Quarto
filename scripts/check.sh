@@ -87,6 +87,7 @@ run_step font-setup python3 tests/test-font-setup.py
 run_step script-lock uv export --offline --locked --script scripts/verify.py --format requirements.txt \
     --output-file "$artifacts/environment/verification-requirements.txt"
 run_step verifier-mocks python3 tests/test-verify.py
+run_step metadata quarto pandoc lua tests/test-metadata.lua
 run_step docx python3 tests/test-docx.py
 if [ "$contracts_only" = true ]; then
     run_step packaging python3 tests/test-packaging.py
@@ -98,5 +99,7 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
 run_step packaging-pdf python3 tests/test-packaging.py --render
 run_step anonymity python3 tests/test-anonymity.py
 run_step review-forms python3 tests/test-review-forms.py -v
+run_step pdf-writing python3 tests/test-pdf-writing.py -v
+run_step writing-stress python3 tests/test-writing-stress.py
 run_step abstract-spacing python3 tests/test-abstract-spacing.py --work-dir "$artifacts/abstract-spacing"
 run_step render python3 scripts/verify.py --work-dir "$scratch/verify"

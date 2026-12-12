@@ -18,7 +18,7 @@ bash scripts/check.sh              # 完整验收
 python3 tests/test-docx.py          # 单独检查 Word 导出
 ```
 
-报告位于 `.work/checks/run.*/artifacts/`。提交时注明验证范围；CI 配置见 [verify.yml](workflows/verify.yml)。
+[学生写作压力测试](../tests/README.md)列出单项命令、长文种子与预期结果。报告位于 `.work/checks/run.*/artifacts/`。提交时注明验证范围；CI 配置见 [verify.yml](workflows/verify.yml)。
 
 ### 2.2 排版与样式
 
