@@ -2,6 +2,20 @@
 
 标题、图表、公式、引用、include 和代码单元使用标准 Quarto 语法。PDF 与 Word 共用 `zufe-thesis:` 参数及下文的摘要／结论／附录／致谢内容块；[Word 导出](docx.md)另有转换范围限制。
 
+## 渲染失败时
+
+通过 `quarto use template` 或 `quarto add` 安装后，使用本扩展格式渲染就会自动检查。无需另装测试脚本。下面是一条缺少图引用目标时的提示。
+
+```text
+[ZUFE-REFERENCE] PDF | index.qmd
+  问题  unresolved reference @fig-gone. Check the label and its visibility in this format.
+  修复  请搜索此引用，补齐对应的 {#标识} 或改正拼写，并检查该对象在当前格式下是否可见。
+```
+
+第一行列出错误码、输出格式和入口文件。分章写作时，在入口与引入的章节中搜索对应字段或标识。修好后重跑同一条命令。
+
+**用 Agent 或脚本导出时**，保留标准错误输出，避免使用 `--quiet`。以命令退出码判定成功，遇到非零值停止后续提交或分发。上次成品和本次编译的中间文件可能仍在磁盘。语法解析、宏包或 LaTeX 自身的错误可能只有原生提示。
+
 ## 一、分章与引用
 
 从根目录渲染 `index.qmd`。各章放在 `article/`，在入口按顺序引入：

@@ -49,13 +49,14 @@ local function fill_cell(cell, height, values)
 end
 
 return function(meta, directory, review)
-  local mode, destination = review.resolve(meta, "docx")
+  local zufe = meta["zufe-review-fields"]
+  meta["zufe-review-fields"] = nil
+  local mode, destination = review.resolve({zufe = zufe}, "docx")
   if mode == "none" then return end
-  local zufe = meta.zufe
   local kind = review.kind(zufe)
   local practice = kind == "practice-1" or kind == "practice-2"
   local values = {
-    PRACTICE = zufe["report-style"], TITLE = meta.title, DEPARTMENT = zufe.department, CLASS = zufe.class,
+    PRACTICE = zufe["report-style"], TITLE = zufe.title, DEPARTMENT = zufe.department, CLASS = zufe.class,
     STUDENT_ID = zufe["student-id"], AUTHOR = zufe.author, MAJOR = zufe.major,
   }
   local source = path.join({directory, "review", (practice and "practice" or kind) .. ".xml"})

@@ -209,6 +209,38 @@ class PackagingTests(unittest.TestCase):
         run(["quarto", "add", str(self.archive), "--no-prompt"], project)
         self.assertEqual(guard.read_bytes(), original)
 
+    def test_template_render_stops_with_actionable_diagnostics(self):
+        from verify import run as run_logged
+
+        project = self.workspace / "学生草稿 新建"
+        project.mkdir()
+        run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        cases = [
+            ("DATE", 'date: "2025-02-29"', "正文", "2025-02-29"),
+            ("OPTION", "zufe-thesis:\n  anonymuos: true", "正文", "anonymuos"),
+            ("DUPLICATE", "", "# 前言 {#sec-copy}\n\n# 内容 {#sec-copy}", "#sec-copy"),
+            ("BLOCK", "", "::: {.abstract-cn .acknowledgements}\n姓名\n:::", ".acknowledgements"),
+            ("IMAGE", "", "![图示](figures/缺图.png){#fig-lost}", "缺图.png"),
+            ("REFERENCE", "zufe-thesis:\n  review-form: separate", "参见 @fig-gone。", "@fig-gone"),
+        ]
+        for code, metadata, body, target in cases:
+            for fmt in ("pdf", "docx"):
+                with self.subTest(code=code, fmt=fmt):
+                    (project / "index.qmd").write_text(
+                        f"---\ntitle: 论文\n{metadata}\n---\n\n{body}\n", encoding="utf-8")
+                    command = ["quarto", "render"]  # default PDF from the installed _quarto.yml
+                    if fmt == "docx":
+                        command.extend(["index.qmd", "--to", "zufe-thesis-docx"])
+                    log = run_logged(command, project, self.workspace / f"{code}-{fmt}.log",
+                                     expect_failure=True, timeout=90)
+                    self.assertIn(f"[ZUFE-{code}] {fmt.upper()} | index.qmd", log)
+                    self.assertIn(target, log.split("问题")[-1])
+                    self.assertIn("修复", log)
+                    self.assertNotIn("stack traceback", log)
+                    self.assertNotIn("running xelatex", log)
+                    for stem in ("index", "index-review"):
+                        self.assertFalse((project / "_output" / f"{stem}.{fmt}").exists())
+
     def test_installed_extension_renders_word_without_private_fonts(self):
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):

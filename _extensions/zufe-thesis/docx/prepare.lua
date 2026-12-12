@@ -2,10 +2,8 @@
 -- Arrange semantic thesis sections before Quarto resolves DOCX cross-references.
 local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
-local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
-local review_pages = dofile(pandoc.path.join({directory, "review.lua"}))
 local graduate = dofile(pandoc.path.join({directory, "graduate.lua"}))
-local latex = dofile(pandoc.path.join({directory, "latex.lua"}))
+local latex = assert(loadfile(pandoc.path.join({directory, "latex.lua"})))(thesis)
 local stringify = pandoc.utils.stringify
 
 local function inline(value)
@@ -178,7 +176,10 @@ end
 local function image_for_word(image)
   if not image.src:lower():match("%.pdf$") then return nil end
   local ok, png = pcall(pandoc.pipe, "pdftoppm", {"-singlefile", "-png", "-r", "300", image.src}, "")
-  assert(ok and png:sub(1, 8) == "\137PNG\r\n\26\n", "ZUFE Thesis DOCX: PDF image needs pdftoppm (included in the Docker environment): " .. image.src)
+  if not ok or png:sub(1, 8) ~= "\137PNG\r\n\26\n" then
+    thesis.fail("cannot convert PDF image: " .. image.src, "IMAGE",
+      "请核对 PDF 插图路径和文件本身，并确认 pdftoppm 可用。项目 Docker 环境已包含此工具。")
+  end
   local name = "zufe-docx-" .. pandoc.utils.sha1(image.src .. png) .. ".png"
   pandoc.mediabag.insert(name, "image/png", png)
   image.src = name
@@ -198,15 +199,19 @@ local function check_math(math)
       break
     end
   end
-  assert(converted, "ZUFE Thesis DOCX: cannot convert math to an editable Word equation: " .. math.text:sub(1, 200)
-    .. ". Use supported math or an explicit DOCX alternative.")
+  if not converted then
+    thesis.fail("cannot convert math to an editable Word equation: " .. math.text, "WORD-MATH",
+      "请检查公式中的命令和括号，或用 .content-visible when-format=docx 提供可编辑的替代内容。")
+  end
   checked_math[math.text] = true
 end
 
 function Pandoc(doc)
   assert(FORMAT == "docx", "ZUFE Thesis DOCX filter requires DOCX output")
-  assert(not PANDOC_WRITER_OPTIONS.table_of_contents,
-    "ZUFE Thesis DOCX: use zufe-thesis.docx-toc to control the correctly positioned thesis TOC, not toc: true")
+  if PANDOC_WRITER_OPTIONS.table_of_contents then
+    thesis.fail("toc: true conflicts with zufe-thesis.docx-toc", "TOC",
+      "请移除 Word 格式下的 toc: true，改用 zufe-thesis 下的 docx-toc。")
+  end
   doc.meta = thesis.configure(doc.meta)
   doc = thesis.arrange(doc)
   local meta, zufe = doc.meta, doc.meta.zufe
@@ -226,7 +231,9 @@ function Pandoc(doc)
   if zufe["docx-toc"] then
     result:insert(line("目　录", "TOC Heading"))
     local depth = tonumber(stringify(meta["toc-depth"] or PANDOC_WRITER_OPTIONS.toc_depth or "3")) or 3
-    assert(depth >= 1 and depth <= 9 and depth % 1 == 0, "ZUFE Thesis DOCX: toc-depth must be 1..9")
+    if not depth or depth < 1 or depth > 9 or depth % 1 ~= 0 then
+      thesis.fail("toc-depth must be 1..9", "TOC", "请将 toc-depth 改成 1 至 9 之间的整数。")
+    end
     result:insert(pandoc.Div({}, pandoc.Attr("", {}, {["zufe-toc-depth"] = tostring(depth)})))
   end
   if zufe["has-abstract"] or zufe["docx-toc"] then
@@ -264,7 +271,13 @@ function Pandoc(doc)
     meta["zufe-back-cover"] = pandoc.MetaBlocks(graduate.back(line))
     meta["zufe-back-section"] = pandoc.MetaBlocks({pandoc.RawBlock("openxml", '<w:sectPr><w:headerReference w:type="default" r:id="rIdZufeReviewHeader"/><w:footerReference w:type="default" r:id="rIdZufeReviewFooter"/><w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1984" w:right="1417" w:bottom="1417" w:left="1417" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>')})
   end
-  review_pages(meta, directory, review)
+  -- Do not write or delete a separate form until the final validation pass.
+  -- Carry only printable strings, never another copy of the manuscript.
+  local fields = {title = stringify(meta.title), anonymous = zufe.anonymous}
+  for _, key in ipairs({"degree", "report-style", "review-form", "department", "class", "student-id", "author", "major"}) do
+    fields[key] = stringify(zufe[key])
+  end
+  meta["zufe-review-fields"] = pandoc.MetaMap(fields)
   -- The cover is authored above; suppress Pandoc's generic title block and metadata leakage.
   meta.title, meta.subtitle, meta.author, meta.authors, meta.date = nil, nil, nil, nil, nil
   -- The extracted sections now live in the body. Keeping copies in metadata

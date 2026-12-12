@@ -50,7 +50,22 @@ local function breakable(text, inline, limit)
   end
 end
 
+-- Only ordinary standalone displays. Quarto represents numbered equations
+-- as a LaTeX environment with one labelled span, unnumbered ones as Math.
+local function guard_display(para)
+  local c = para.content
+  local label
+  if #c == 3 and c[1].t == "RawInline" and c[1].text == "\\begin{equation}"
+      and c[2].t == "Span" and c[3].t == "RawInline" and c[3].text == "\\end{equation}" then
+    label = c[2].identifier:gsub("[^%w%-_:.\128-\255]", "?")
+  elseif #c == 1 and c[1].t == "Math" and c[1].mathtype == "DisplayMath" then
+    label = "unnumbered display"
+  end
+  if label then c:insert(pandoc.RawInline("latex", "\\zufeCheckDisplay{" .. label .. "}")) end
+end
+
 local function wrap_prose(block)
+  if block.t == "Para" then guard_display(block) end
   -- Only touch displayed text, never link destinations, labels or metadata.
   block.content = block.content:walk({Str = function(word)
     return breakable(word.text, pandoc.Str, 72)
@@ -122,8 +137,17 @@ local function style_code(block)
   return pandoc.RawBlock("latex", latex)
 end
 
+-- Quarto also injects these packages when all callouts were hidden.
+local function optional_callout_package(block)
+  local package = block.format == "tex" and block.text:match("^\\@ifpackageloaded{(%w+)}{}{\\usepackage[^\n]+}$")
+  if package == "tcolorbox" or package == "fontawesome5" then
+    block.text = "\\IfFileExists{" .. package .. ".sty}{" .. block.text .. "}{}"
+    return block
+  end
+end
+
 return {{Meta = thesis.configure, Note = protect_code, RawInline = align_reference,
-  Strong = thesis.check_reference, Div = function(div)
+  RawBlock = optional_callout_package, Strong = thesis.check_reference, Div = function(div)
     if div.classes:includes("abstract-cn") or div.classes:includes("abstract-en") then
       return protect_code(div)
     end

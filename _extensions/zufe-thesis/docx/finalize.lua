@@ -341,7 +341,9 @@ function Pandoc(doc)
     Link = function(link)
       local target = link.target:match("^#(.+)$")
       if target and link.classes:includes("zufe-latex-ref") then
-        assert(labels[target], "ZUFE Thesis DOCX: unresolved LaTeX reference " .. target)
+        if not labels[target] then
+          thesis.fail("unresolved LaTeX reference " .. target, "REFERENCE", "请核对引用名和对应的 LaTeX 标签。")
+        end
         link.content = {pandoc.Str(stringify(labels[target]))}
         link.classes = {}
         return link
@@ -493,9 +495,15 @@ function Pandoc(doc)
   end, Note = function() return nil, false end, Para = math_prose, Plain = math_prose})
   -- A leftover raw fragment would disappear in the DOCX writer: never accept that silently.
   local function check_raw(item)
-    assert(item.format == "openxml", "ZUFE Thesis DOCX: unconverted " .. item.format .. " content: " .. item.text:sub(1, 160))
+    if item.format ~= "openxml" then
+      thesis.fail("unconverted " .. item.format .. " content: " .. item.text, "WORD-RAW",
+        "请改用标准 Markdown，或为这种原生内容提供 Word 专用版本。")
+    end
   end
   doc = doc:walk({RawBlock = check_raw, RawInline = check_raw})
+  local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
+  local review_pages = dofile(pandoc.path.join({directory, "review.lua"}))
+  review_pages(doc.meta, directory, review)
   doc.meta.zufe, doc.meta["zufe-thesis"] = nil, nil
   doc.meta["zufe-latex-labels"] = nil
   return doc

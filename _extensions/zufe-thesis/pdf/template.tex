@@ -78,7 +78,8 @@ $endif$
 \renewcommand{\baselinestretch}{1.53}
 % Upstream normally selects this body size in the abstracts; Quarto can omit them.
 \zihao{-4}
-\interfootnotelinepenalty=10000
+% Prefer intact footnotes, but allow a page break if a note exceeds the page.
+\interfootnotelinepenalty=9999
 
 $body$
 

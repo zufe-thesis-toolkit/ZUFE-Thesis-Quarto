@@ -79,6 +79,20 @@
 \RequirePackage{amsmath}
 \RequirePackage{amssymb}
 
+% Preserve the engine's nesting limit and report the offending source line.
+\renewcommand{\@toodeep}{%
+  \ClassError{zufe-quarto}{[ZUFE-LIST] Too deeply nested.\MessageBreak
+    列表嵌套过深，请减少缩进或将外层改成小节}{Check the list or quote at the line reported below.}}
+
+% Inspect the actual display after TeX has shrunk any available glue.
+% Measuring the natural width in a second box would reject equations that fit.
+\newcommand{\zufeCheckDisplay}[1]{%
+  \ifnum\badness>10000\relax
+    \ClassError{zufe-quarto}{[ZUFE-MATH-WIDTH] #1 is too wide.\MessageBreak
+      公式超出版心，请用 aligned 将长公式拆成多行}{Check the equation immediately above this line.}%
+  \fi}
+
+
 \hypersetup{
   hypertexnames=false,
 }

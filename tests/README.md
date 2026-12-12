@@ -35,8 +35,18 @@
 | 五类各 10 章，随机打乱章节和段落 | 每稿 364 个内容标记在两种输出中逐一核对次数，图表和公式编号随新章序变化。每份 Word 另查 40 个原生脚注和 30 个引用域 |
 | 打包、安装和更新 | 封面图片、硕博页面无重复副本，用户包不含测试底稿及私有字体 |
 
+## 验证真实导出
+
+`test-packaging.py` 从 ZIP 执行 `quarto use template`，在新项目里直接运行 `quarto render` 和 Word 导出命令。它分别注入错误日期、拼错的选项、重复标签、冲突内容块、缺失的本地图片和失效引用，要求命令失败，诊断指出目标和修复办法，且没有新论文或独立评阅表。
+
+- 选项与字段可按 `ZUFE-OPTION`、`ZUFE-META`、`ZUFE-DATE`、`ZUFE-DEGREE` 等代码定位。
+- 正文结构和引用可按 `ZUFE-BLOCK`、`ZUFE-APPENDIX`、`ZUFE-DUPLICATE`、`ZUFE-REFERENCE`、`ZUFE-IMAGE` 定位。
+- Word 不能转换的公式或原生片段会报 `ZUFE-WORD-MATH` 或 `ZUFE-WORD-RAW`。PDF 中的 `ZUFE-MATH-WIDTH` 和 `ZUFE-LIST` 由 XeLaTeX 排版时报告。排版引擎失败后仍可能留下临时文件。
+
 ## 已知边界
 
 - 默认 LaTeX 同类列表最多连续嵌套四层。遇到 `Too deeply nested` 时可把外层改为小节。
-- Quarto 提示框可能在过滤正文前就加载 `tcolorbox` 等宏包。精简版 TeX 缺包时可用项目 Docker 环境。
+- 缺少 `tcolorbox` 或 `fontawesome5` 时，普通 PDF 提示框用保留标题和正文的引用块排版。需专属编号的提示框会提示补齐宏包。
+- 单独成段的公式在 TeX 检测到排版溢出时会提示用 `aligned` 拆行。分页可能重置溢出信息，原生 LaTeX 和复杂嵌套公式仍需检查成品。
+- 纵向长图为题注预留约四行。更长题注或多排组合图应核对页脚。
 - 长串断行测试针对普通段落、Markdown 表格和常规代码围栏。原生 LaTeX、自定宽度的极窄列及自定义代码选项仍需核对成品。

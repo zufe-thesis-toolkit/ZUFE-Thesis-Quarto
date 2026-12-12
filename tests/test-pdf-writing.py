@@ -1,9 +1,11 @@
 """Render fragile Markdown and check the visible text, not just XeLaTeX's exit code."""
 
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -38,13 +40,18 @@ EN_MARK
 ```
 :::
 
-::: {.acknowledgements}
+:::: {.acknowledgements}
 PRIVATE_ACK
+
+::: {.callout-tip}
+HIDDEN_TIP
+:::
+
 
 ~~~python
 print("\iftrue")
 ~~~
-:::
+::::
 
 # 长标识符 {#sec-样本β}
 
@@ -79,6 +86,10 @@ FENCES
 
 这是一个标识符WIDE。
 
+::: {.callout-note title="**提示** TIPTITLE"}
+TIPBODY 保留提示框中的正文。
+:::
+
 普通网址 <https://example.org/research/documents/2026>、脚本名称 `project_research_analysis_preprocessing.py` 和上标 x^2^。
 
 ```
@@ -92,7 +103,32 @@ print("SHORT")
 ```
 plain_text
 ```
+
+# 纵向长图
+
+![SCALEAUTO 普通题注。](tall.png){#fig-auto}
+
+![SCALEWIDTH 多行说明文末。CAPTIONEND](tall.png){#fig-width width=55%}
+
+![SCALEHEIGHT 指定高度。](tall.png){#fig-height height=24cm}
+
+# 跨页脚注
+
+说明见脚注。[^long]
+
+[^long]: NOTESTART 长脚注内容 NOTEEND
 """.lstrip()
+
+
+def tall_png() -> bytes:
+    # 临时绘制一张超出正文高度的灰度长图，不依赖额外图像库或样例文件。
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", 250, 1600, 8, 0, 0, 0, 0)
+    pixels = (b"\0" + b"\xcc" * 250) * 1600
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 
 class PdfWritingTests(unittest.TestCase):
@@ -102,21 +138,46 @@ class PdfWritingTests(unittest.TestCase):
         cls.addClassCleanup(work.cleanup)
         project = Path(work.name)
         shutil.copytree(ROOT / "_extensions/zufe-thesis", project / "_extensions/zufe-thesis")
-        (project / "_quarto.yml").write_text("project:\n  type: default\n", encoding="utf-8")
+        (project / "_quarto.yml").write_text("project:\n  type: default\n  output-dir: _output\n", encoding="utf-8")
         cls.labels = ("python", "cpp", "java", "r", "")
         fences = "\n\n".join(f'```{lang}\nx = "BLOCK{i}_{TOKEN}"\n```'
                              for i, lang in enumerate(cls.labels))
         source = PAPER.replace("TOKEN", TOKEN).replace("URL", URL).replace("FENCES", fences)
         source = source.replace("WIDE", WIDE).replace("CHINESE", CHINESE)
+        source = source.replace("多行说明文末。", "图示说明数据来源，样本来自各年度调查问卷。" * 6)
+        cls.interviews = [f"NOTE{i:03d}" for i in range(190)]
+        notes = " ".join(f"{key} 来自学生个人访谈的原始问卷和访谈记录" for key in cls.interviews)
+        source = source.replace("长脚注内容", notes)
+        (project / "tall.png").write_bytes(tall_png())
         (project / "index.qmd").write_text(source, encoding="utf-8")
         result = subprocess.run(["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf", "--no-execute"],
                                 cwd=project, capture_output=True, text=True, timeout=180)
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
-        cls.pdf = project / "index.pdf"
+        cls.pdf = project / "_output/index.pdf"
         cls.tex = (project / "index.tex").read_text(encoding="utf-8")
         text = subprocess.check_output(["pdftotext", "-layout", cls.pdf, "-"], text=True)
         cls.visible = "".join(text.split())
+
+    def test_overwide_equation_reports_its_identifier(self):
+        project = self.pdf.parent.parent
+        formula = "+".join(f"x_{{{n}}}" for n in range(70))
+        (project / "wide.qmd").write_text(
+            "---\ntitle: 测试\nzufe-thesis:\n  review-form: none\n---\n\n"
+            "# 公式\n\n以下等式需要分行。\n\n$$\n" + formula + "\n$$ {#eq-overflow}\n", encoding="utf-8")
+        result = subprocess.run(["quarto", "render", "wide.qmd", "--to", "zufe-thesis-pdf"],
+                                cwd=project, capture_output=True, text=True, timeout=150)
+        log = result.stdout + result.stderr
+        self.assertNotEqual(result.returncode, 0, log)
+        self.assertIn("ZUFE-MATH-WIDTH", log)
+        self.assertIn("eq-overflow", log)
+        self.assertIn("aligned", log)
+        self.assertFalse((project / "_output/wide.pdf").exists())
+
+    def test_callout_survives_without_extra_packages(self):
+        self.assertIn("TIPTITLE", self.visible)
+        self.assertIn("TIPBODY", self.visible)
+        self.assertNotIn("HIDDEN_TIP", self.tex)
 
     def test_unicode_targets_and_hidden_code(self):
         self.assertIn("交叉检查表1.1、式1.1和章节1。", self.visible)
@@ -157,6 +218,23 @@ class PdfWritingTests(unittest.TestCase):
         self.assertIn(URL, self.visible)
         annotations = subprocess.check_output(["pdfinfo", "-url", self.pdf], text=True)
         self.assertIn(URL, annotations)
+
+    def test_tall_figures_leave_room_for_captions(self):
+        boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
+        words = list(ElementTree.fromstring(boxes).iterfind(".//{*}word"))
+        for marker in ("SCALEAUTO", "SCALEWIDTH", "CAPTIONEND", "SCALEHEIGHT"):
+            matches = [word for word in words if marker in (word.text or "")]
+            self.assertEqual(len(matches), 1, marker)
+            # A4 页码从约 785 磅开始，图注必须完全位于页码之上。
+            self.assertLess(float(matches[0].attrib["yMax"]), 780, marker)
+
+    def test_long_footnote_can_continue_onto_the_next_page(self):
+        text = subprocess.check_output(["pdftotext", self.pdf, "-"], text=True)
+        for identifier in self.interviews:
+            self.assertEqual(self.visible.count(identifier), 1, identifier)
+        self.assertIn("NOTESTART", text)
+        self.assertIn("NOTEEND", text)
+        self.assertIn("\f", text.split("NOTESTART", 1)[1].split("NOTEEND", 1)[0])
 
 
 if __name__ == "__main__":

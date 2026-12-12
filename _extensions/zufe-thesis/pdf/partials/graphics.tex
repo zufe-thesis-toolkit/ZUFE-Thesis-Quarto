@@ -12,5 +12,16 @@ $if(graphics)$
   \else\usebox{\pandoc@box}%
   \fi%
 }
+% Explicit image dimensions bypass \pandocbounded. Inside a figure only,
+% leave room for caption skips and up to four lines of caption text.
+\NewCommandCopy\zufe@originalgraphics\includegraphics
+\newsavebox{\zufe@image}
+\newcommand\zufe@figurebounds{%
+  \RenewDocumentCommand{\includegraphics}{s O{} m}{%
+    \sbox\zufe@image{\IfBooleanTF{##1}{\zufe@originalgraphics*}{\zufe@originalgraphics}[##2]{##3}}%
+    \ifdim\dimexpr\ht\zufe@image+\dp\zufe@image\relax>\dimexpr\textheight-6\baselineskip\relax
+      \resizebox*{!}{\dimexpr\textheight-6\baselineskip\relax}{\usebox\zufe@image}%
+    \else\usebox\zufe@image\fi}}
+\AddToHook{env/figure/begin}{\zufe@figurebounds}
 \makeatother
 $endif$

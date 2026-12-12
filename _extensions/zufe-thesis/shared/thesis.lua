@@ -8,17 +8,32 @@ for _, key in ipairs({"degree", "report-style", "review-form", "anonymous", "pro
   allowed_options[key] = true
 end
 
-local function fail(message)
-  -- Quarto replaces Lua's global error() with a non-fatal logger.
-  -- assert is the standard Lua exception path and stops Pandoc before TeX runs.
-  assert(false, "ZUFE Thesis: " .. message)
+-- A stable first line for agents, followed by a searchable cause and a
+-- concrete edit. Report the entry path, never a guessed line in an include.
+local function fail(message, code, repair)
+  if not (quarto and quarto.doc and quarto.doc.input_file) then
+    assert(false, "ZUFE Thesis: " .. message) -- direct Pandoc / unit tests
+  end
+  local input = quarto.doc.input_file
+  if quarto.project.directory then input = pandoc.path.make_relative(input, quarto.project.directory) end
+  local format = FORMAT == "latex" and "PDF" or "DOCX"
+  local function clean(value)
+    return (tostring(value):gsub("[\000-\031\127]", " "))
+  end
+  io.stderr:write("[ZUFE-" .. (code or "META") .. "] " .. format .. " | " .. clean(input) ..
+    "\n  问题  " .. clean(message) .. "\n  修复  " .. clean(repair) .. "\n")
+  io.stderr:flush()
+  -- Quarto's error() logs and continues. Stop the Pandoc process just as
+  -- Quarto's own filters do, without dumping a Lua stack for a user error.
+  os.exit(1)
 end
 
 local function boolean(options, key, fallback)
   local value = options[key]
   if value == nil then return fallback end
   if type(value) ~= "boolean" then
-    fail("zufe-thesis." .. key .. " must be true or false")
+    fail("zufe-thesis." .. key .. " must be true or false", "META",
+      "将此项改成不带引号的 true 或 false。")
   end
   return value
 end
@@ -27,7 +42,8 @@ local function optional_text(value, field)
   if value == nil then return nil end
   local kind = pandoc.utils.type(value)
   if kind ~= "Inlines" and kind ~= "Blocks" and kind ~= "string" then
-    fail(field .. " must be text")
+    fail(field .. " must be text", "META",
+      "请填写文本，删除不用的可选字段。列表和布尔值不能代替文本。")
   end
   -- 从网页粘贴的零宽空格、BOM 和全角空格不能单独构成标题。保留非空原文及其格式。
   for _, code in utf8.codes(stringify(value)) do
@@ -60,14 +76,16 @@ local function author_name(meta)
   if author == nil then return pandoc.MetaInlines({}) end
   local kind = pandoc.utils.type(author)
   if kind == "List" then
-    if #author > 1 then fail("a thesis must have a single author") end
+    if #author > 1 then fail("a thesis must have a single author", "AUTHOR",
+      "请在 author 或 authors 中只保留一位论文作者。") end
     author = author[1]
   end
   if author == nil then return pandoc.MetaInlines({}) end
   if pandoc.utils.type(author) == "table" or pandoc.utils.type(author) == "MetaMap" then
     author = author.name or author.literal
     if type(author) == "table" and author.literal then author = author.literal end
-    if author == nil then fail("author must include a name") end
+    if author == nil then fail("author must include a name", "AUTHOR",
+      "请填写 author 姓名或作者对象中的 name。") end
   end
   return optional_text(author, "author") or pandoc.MetaInlines({})
 end
@@ -99,7 +117,8 @@ local function completion_dates(meta, options)
   local text = stringify(date)
   if text == "Invalid Date" then
     if chinese then return chinese, english end
-    fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording")
+    fail("date must be a Quarto date (for example 2026-10-01); use zufe-thesis.date-cn for literal Chinese wording", "DATE",
+      "请用真实日期，例如 date: \"2026-10-01\"。需要自定义中文日期时使用 date-cn。")
   end
   -- A display format such as "YYYY" may omit the month entirely.
   local metadata = execution_format().metadata or {}
@@ -113,7 +132,8 @@ local function completion_dates(meta, options)
   local y, m, d = source:match("^%s*(%d%d%d%d)[-/.](%d%d?)[-/.](%d%d?)%s*$")
   if y then source = string.format("%s-%02d-%02d", y, m, d) end
   local iso = pandoc.utils.normalize_date(source)
-  if y and not iso then fail("date is not a valid calendar date: " .. source) end
+  if y and not iso then fail("date is not a valid calendar date: " .. source, "DATE",
+    "请核对日期的月份和天数。闰年二月最多 29 天，平年最多 28 天。") end
   iso = iso or pandoc.utils.normalize_date(text)
   local year, month
   if iso then year, month = iso:match("^(%d%d%d%d)%-(%d%d)") end
@@ -128,36 +148,45 @@ end
 
 local function configure(meta)
   if not optional_text(meta.title, "title") then
-    fail("title is required")
+    fail("title is required", "TITLE",
+      "请在入口文件顶部填写 title。空格和零宽字符不能作为论文题目。")
   end
   local options = meta["zufe-thesis"]
   if options == nil then options = {} end
   if type(options) ~= "table" or (pandoc.utils.type(options) ~= "table" and pandoc.utils.type(options) ~= "MetaMap") then
-    fail("zufe-thesis must be a YAML mapping")
+    fail("zufe-thesis must be a YAML mapping", "META",
+      "请在 zufe-thesis 下缩进两格填写选项，例如 degree: bachelor。")
   end
   for key in pairs(options) do
-    if not allowed_options[key] then fail("unknown zufe-thesis option: " .. key) end
+    if not allowed_options[key] then
+      fail("unknown zufe-thesis option: " .. key, "OPTION", "请检查字段名和缩进，删除不支持的选项。")
+    end
   end
   -- 未加引号的长学号在 Quarto 解析 YAML 时可能已经舍入，不能从排版文本还原末位。
   local raw = (execution_format().metadata or {})["zufe-thesis"]
   local id = type(raw) == "table" and raw["student-id"]
   if type(id) == "number" and (math.abs(id) >= 2^53 or id % 1 ~= 0) then
-    fail('zufe-thesis.student-id must be quoted to preserve the exact ID, e.g. "202600000001"')
+    fail('zufe-thesis.student-id must be quoted to preserve the exact ID, e.g. "202600000001"', "STUDENT-ID",
+      "请给学号加双引号，避免丢失前导零或末位数字。")
   end
   for _, key in ipairs({"mainfont", "sansfont", "monofont", "CJKmainfont", "CJKsansfont", "CJKmonofont", "fontfamily"}) do
-    if meta[key] then fail(key .. " conflicts with the template's fixed fonts") end
+    if meta[key] then fail(key .. " conflicts with the template's fixed fonts", "FONT",
+      "请删除冲突的自定义字体选项，使用模板内置字体。") end
   end
   local degree = option(options, "degree", "bachelor")
   if degree ~= "bachelor" and degree ~= "master" and degree ~= "doctor" then
-    fail("zufe-thesis.degree must be bachelor, master, or doctor")
+    fail("zufe-thesis.degree must be bachelor, master, or doctor", "DEGREE",
+      "请将 degree 设为 bachelor（本科）、master（硕士）或 doctor（博士）。")
   end
   local report = option(options, "report-style", "0")
   if report ~= "0" and report ~= "1" and report ~= "2" then
-    fail("zufe-thesis.report-style must be 0, 1, or 2")
+    fail("zufe-thesis.report-style must be 0, 1, or 2", "REPORT",
+      "请将 report-style 设为 0（学位论文）、1（专业实践一）或 2（专业实践二）。")
   end
   local review = option(options, "review-form", "append")
   if review ~= "append" and review ~= "separate" and review ~= "none" then
-    fail("zufe-thesis.review-form must be append, separate, or none")
+    fail("zufe-thesis.review-form must be append, separate, or none", "REVIEW",
+      "请将 review-form 设为 append（文末）、separate（单独导出）或 none（不输出）。")
   end
   local anonymous = boolean(options, "anonymous", false)
   local provenance = boolean(options, "provenance", true)
@@ -168,9 +197,11 @@ local function configure(meta)
     for _, option in ipairs(classoptions) do
       for name in stringify(option):gmatch("[^,]+") do
         name = name:match("^%s*(.-)%s*$")
-        if name:match("^fontset%s*=") then fail("classoption fontset conflicts with the template's fixed fonts") end
+        if name:match("^fontset%s*=") then fail("classoption fontset conflicts with the template's fixed fonts", "FONT",
+          "请删除冲突的自定义字体选项，使用模板内置字体。") end
         if name == "bachelor" or name == "master" or name == "doctor" or name == "anony" or name == "noprovenance" then
-          fail("set degree, anonymous and provenance through zufe-thesis, not classoption")
+          fail("set degree, anonymous and provenance through zufe-thesis, not classoption", "META",
+            "请移除对应 classoption，改用 zufe-thesis 下的学位和匿名选项。")
         end
       end
     end
@@ -207,15 +238,18 @@ local function section_kind(div)
   for _, name in ipairs(div.classes) do
     if sections[name] then
       if kind and kind ~= name then
-        fail("split ." .. kind .. " and ." .. name .. " into separate blocks")
+        fail("split ." .. kind .. " and ." .. name .. " into separate blocks", "BLOCK",
+          "每个块只能承担一种用途。请将这两个类拆到不同的 ::: 块中。")
       end
       kind = name
     elseif name:lower():match("^acknowledge?ments?$") then
-      fail("use .acknowledgements instead of ." .. name .. " so anonymous output can omit it")
+      fail("use .acknowledgements instead of ." .. name .. " so anonymous output can omit it", "BLOCK",
+        "请将致谢块的开头写为 ::: {.acknowledgements}，避免匿名稿暴露姓名。")
     end
   end
   if kind ~= "acknowledgements" and div.identifier:lower():match("^acknowledge?ments?$") then
-    fail("use .acknowledgements instead of #" .. div.identifier .. " so anonymous output can omit it")
+    fail("use .acknowledgements instead of #" .. div.identifier .. " so anonymous output can omit it", "BLOCK",
+      "请将致谢块的开头写为 ::: {.acknowledgements}，避免匿名稿暴露姓名。")
   end
   return kind
 end
@@ -227,7 +261,8 @@ local function check_fence(para)
   if not start or start.t ~= "Str" or not start.text:match("^:::") then return end
   local name = stringify(para):match("^:::+%s*{[.#]([%w%-]+)")
   if name and (sections[name] or name:lower():match("^acknowledge?ments?$")) then
-    fail("invalid ." .. name .. " block: check the opening :::, attributes and closing :::")
+    fail("invalid ." .. name .. " block: check the opening :::, attributes and closing :::", "BLOCK",
+      "请检查块开头的属性、引号和结尾的 :::，去掉空白的 title 属性。")
   end
 end
 
@@ -247,10 +282,12 @@ local function preflight(doc)
     if #div.content == 0 then return {} end
     div.content:walk({Para = check_fence, Div = function(child)
       local nested = section_kind(child)
-      if nested then fail("close ." .. kind .. " before starting ." .. nested) end
+      if nested then fail("close ." .. kind .. " before starting ." .. nested, "BLOCK",
+        "请先用单独一行 ::: 结束外层块，再开始下一块。") end
     end})
     if kind ~= "thesis-appendix" and seen[kind] then
-      fail("only one ." .. kind .. " block is allowed")
+      fail("only one ." .. kind .. " block is allowed", "BLOCK",
+        "请搜索该类名，将同类内容合并到一个块中，并检查是否重复 include。")
     end
     seen[kind] = true
     if hide and kind == "acknowledgements" then return {} end
@@ -267,7 +304,8 @@ local function arrange(doc)
     if #div.content == 0 then return {} end
     local blocks = pandoc.MetaBlocks(div.content)
     if kind == "thesis-appendix" then
-      if #meta.zufe.appendices >= 26 then fail("at most 26 appendices are supported (A-Z)") end
+      if #meta.zufe.appendices >= 26 then fail("at most 26 appendices are supported (A-Z)", "APPENDIX",
+        "请合并相关附录，附录按 A 至 Z 编号，最多 26 份。") end
       -- 旧示例把“附录 A”写进 title；编号现在由 class 按输出顺序生成。
       local title = div.attributes.title or ""
       title = title:gsub("^附录%s*[A-Z]%s+", "")
@@ -302,7 +340,8 @@ local function check_reference(strong)
   local marker = content[1].text
   local kind = marker:match("^%?@(%a+)%-.+")
   if kind == "fig" or kind == "tbl" or kind == "eq" or kind == "sec" then
-    fail("unresolved reference " .. marker:sub(2) .. ". Check the label and its visibility in this format.")
+    fail("unresolved reference " .. marker:sub(2) .. ". Check the label and its visibility in this format.", "REFERENCE",
+      "请搜索此引用，补齐对应的 {#标识} 或改正拼写，并检查该对象在当前格式下是否可见。")
   end
 end
 
