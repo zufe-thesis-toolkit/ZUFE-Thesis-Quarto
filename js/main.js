@@ -1,6 +1,85 @@
 (function () {
   "use strict";
 
+  // The parser can start the primary request before this script loads.
+  // Switch all width candidates together. Removing <source> restores the
+  // original relative src and srcset, including after a screen rotation.
+  const primary = "https://gh-proxy.org/";
+  const backup = "https://ghfast.top/";
+  const imageTimeout = 6000;
+
+  function watchScreenshot(img) {
+    const source = img.parentElement.querySelector("source");
+    if (!window.matchMedia(source.media).matches) return;
+    let timer, resizeTimer;
+
+    function stopTimer() {
+      clearTimeout(timer);
+      timer = null;
+    }
+
+    function startTimer() {
+      if (timer) return;
+      timer = setTimeout(function () {
+        stopTimer();
+        if (!img.complete || !img.naturalWidth) tryNextSource();
+      }, imageTimeout);
+    }
+
+    // A new srcset candidate selected on rotation can fail without an error
+    // event. Check the settled selection and ignore superseded requests.
+    function onResize() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        if (img.complete && img.naturalWidth) return;
+        startTimer();
+        const candidates = source.srcset;
+        img.decode().catch(function () {
+          if (source.isConnected && source.srcset === candidates && img.complete && !img.naturalWidth) {
+            tryNextSource();
+          }
+        });
+      }, 150);
+    }
+
+    function tryNextSource() {
+      stopTimer();
+      if (source.srcset.startsWith(primary)) {
+        source.srcset = source.srcset.replaceAll(primary, backup);
+        startTimer();
+      } else {
+        clearTimeout(resizeTimer);
+        window.removeEventListener("resize", onResize);
+        img.removeEventListener("error", tryNextSource);
+        img.removeEventListener("load", stopTimer);
+        source.remove();
+      }
+    }
+
+    img.addEventListener("load", stopTimer);
+    img.addEventListener("error", tryNextSource);
+    if (img.srcset) window.addEventListener("resize", onResize);
+    if (!img.complete) {
+      startTimer();
+    } else if (!img.naturalWidth) {
+      tryNextSource();
+    }
+  }
+
+  // A lazy image can be idle for minutes while the reader is above it.
+  const nearViewport = "IntersectionObserver" in window && new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      nearViewport.unobserve(entry.target);
+      watchScreenshot(entry.target);
+    });
+  }, { rootMargin: "400px 0px" });
+
+  document.querySelectorAll("picture[data-screenshot] img").forEach(function (img) {
+    if (nearViewport && img.loading === "lazy") nearViewport.observe(img);
+    else watchScreenshot(img);
+  });
+
   /* =========================================================
      1. Mobile Top Navigation Drawer
      ========================================================= */

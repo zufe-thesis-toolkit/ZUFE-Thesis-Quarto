@@ -11,6 +11,7 @@
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://gh-proxy.org" />
   <link rel="stylesheet" href="./css/tokens.css?v=20261209o" />
   <link rel="stylesheet" href="./css/base.css?v=20261212g" />
   <link rel="stylesheet" href="./css/home.css?v=20261209o" />
@@ -117,17 +118,25 @@
 
           <div class="hero-visual" id="hero-tilt-stage">
             <div class="perspective-shot" id="hero-perspective-shot">
-              <img
-                src="./assets/vscode-preview-1400.webp"
-                srcset="./assets/vscode-preview-800.webp 800w,
-                        ./assets/vscode-preview-1400.webp 1400w,
-                        ./assets/vscode-preview.webp 2800w"
-                sizes="(max-width: 960px) calc(100vw - 70px), 548px"
-                fetchpriority="high"
-                alt="左侧 VS Code 编辑 QMD 源文件，右侧实时输出浙江财经大学论文 PDF"
-                width="1400"
-                height="860"
-              />
+              <picture data-screenshot>
+                <source media="(scripting: enabled)"
+                  srcset="https://gh-proxy.org/https://raw.githubusercontent.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/4fe21080b90918f0b70c258349f4f3f7cfe0c6bb/assets/vscode-preview-800.webp 800w,
+                          https://gh-proxy.org/https://raw.githubusercontent.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/4fe21080b90918f0b70c258349f4f3f7cfe0c6bb/assets/vscode-preview-1400.webp 1400w,
+                          https://gh-proxy.org/https://raw.githubusercontent.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/4fe21080b90918f0b70c258349f4f3f7cfe0c6bb/assets/vscode-preview.webp 2800w"
+                  sizes="(max-width: 960px) calc(100vw - 70px), 548px" />
+                <img
+                  referrerpolicy="no-referrer"
+                  src="./assets/vscode-preview-1400.webp"
+                  srcset="./assets/vscode-preview-800.webp 800w,
+                          ./assets/vscode-preview-1400.webp 1400w,
+                          ./assets/vscode-preview.webp 2800w"
+                  sizes="(max-width: 960px) calc(100vw - 70px), 548px"
+                  fetchpriority="high"
+                  alt="左侧 VS Code 编辑 QMD 源文件，右侧实时输出浙江财经大学论文 PDF"
+                  width="1400"
+                  height="860"
+                />
+              </picture>
               <div class="perspective-glare" aria-hidden="true"></div>
             </div>
           </div>
@@ -260,7 +269,10 @@
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
-                <img loading="lazy" src="./assets/pdf-method.webp" alt="论文第二章实际 PDF 渲染 A4 页面截图" width="1819" height="2573" />
+                <picture data-screenshot>
+                  <source media="(scripting: enabled)" srcset="https://gh-proxy.org/https://raw.githubusercontent.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/4fe21080b90918f0b70c258349f4f3f7cfe0c6bb/assets/pdf-method.webp" />
+                  <img referrerpolicy="no-referrer" loading="lazy" src="./assets/pdf-method.webp" alt="论文第二章实际 PDF 渲染 A4 页面截图" width="1819" height="2573" />
+                </picture>
                 <div class="pdf-hl-box" data-pdf-zone="h1" style="left:38.54%;top:16.09%;width:22.87%;height:2.64%;" title="一级章标题"></div>
                 <div class="pdf-hl-box" data-pdf-zone="h2-1" style="left:11.27%;top:21.69%;width:22.54%;height:2.37%;" title="二级节标题 2.1"></div>
                 <div class="pdf-hl-box" data-pdf-zone="fig-ref" style="left:15.61%;top:25.42%;width:5.55%;height:2.10%;" title="正文引用：图 2.1"></div>
@@ -334,7 +346,10 @@
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
-                <img loading="lazy" src="./assets/pdf-references.webp" alt="参考文献页 GB/T 7714-2015 实际 PDF 渲染截图" width="1819" height="1220" />
+                <picture data-screenshot>
+                  <source media="(scripting: enabled)" srcset="https://gh-proxy.org/https://raw.githubusercontent.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/4fe21080b90918f0b70c258349f4f3f7cfe0c6bb/assets/pdf-references.webp" />
+                  <img referrerpolicy="no-referrer" loading="lazy" src="./assets/pdf-references.webp" alt="参考文献页 GB/T 7714-2015 实际 PDF 渲染截图" width="1819" height="1220" />
+                </picture>
                 <div class="pdf-hl-box" data-pdf-zone="ref-1" style="left:15.94%;top:46.56%;width:53.99%;height:4.51%;" title="参考文献 [1]"></div>
                 <div class="pdf-hl-box" data-pdf-zone="ref-2" style="left:15.94%;top:52.13%;width:60.14%;height:4.51%;" title="参考文献 [2]"></div>
               </div>
@@ -462,7 +477,7 @@ docker compose -f .docker/compose.yaml run --rm render \
     </div>
   </footer>
 
-  <script src="./js/main.js?v=20261212g"></script>
+  <script src="./js/main.js?v=20261212h"></script>
   <script src="./js/home.js?v=20261209o"></script>
 </body>
 </html>
