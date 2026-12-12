@@ -234,6 +234,15 @@
   align-items: stretch;
 }
 
+.code-body.cover-metadata {
+  justify-content: flex-start;
+}
+
+/* Keep highlighted YAML keys aligned with the front matter delimiters. */
+.cover-metadata .qmd-hotspot {
+  padding-inline: 2px;
+}
+
 /* Beginner Software Download Cards */
 .download-cards {
   display: grid;
