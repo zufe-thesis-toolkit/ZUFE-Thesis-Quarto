@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="./css/tokens.css?v=20261209o" />
   <link rel="stylesheet" href="./css/base.css?v=20261209o" />
-  <link rel="stylesheet" href="./css/docs.css?v=20261213a" />
+  <link rel="stylesheet" href="./css/docs.css?v=20261213b" />
 </head>
 <body>
   <header class="site-header">
@@ -173,7 +173,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
               <div class="code-line"><span class="code-line-content"><span class="tok-key">zufe-thesis</span>:</span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-degree" data-tip-code="degree" data-tip-desc="学位级别：bachelor（本科）、master（硕士）或 doctor（博士占位模板），自动切换封面、扉页与评阅表规格。"><span class="tok-key">degree</span>: <span class="tok-tag">bachelor</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-degree" data-tip-code="report-style" data-tip-desc="本科类型：0 为本科毕业论文（设计），1 / 2 分别为专业实践一、专业实践二。"><span class="tok-key">report-style</span>: <span class="tok-tag">0</span></span></span></div>
-              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-emblem" data-tip-code="anonymous（盲审开关）" data-tip-desc="设为 true 时自动隐去右上角校徽校名、个人与导师信息，省略致谢并自动将评阅表分离为独立文件。"><span class="tok-key">anonymous</span>: <span class="tok-tag">false</span></span></span></div>
+              <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-emblem" data-tip-code="anonymous（盲审开关）" data-tip-desc="设为 true 时隐藏校徽校名、个人与导师信息，省略致谢。评阅表单独生成，若设为 review-form: none 则不生成。"><span class="tok-key">anonymous</span>: <span class="tok-tag">false</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-review" data-tip-code="review-form" data-tip-desc="评阅表模式：append（默认附在文末）、separate（生成独立 *-review 文件）或 none（省略）。"><span class="tok-key">review-form</span>: <span class="tok-tag">append</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="abs-title-en" data-tip-code="title-en" data-tip-desc="英文主标题，自动排印在英文摘要页顶部与硕博英文扉页。"><span class="tok-key">title-en</span>: <span class="tok-str">"A Collaborative Thesis Writing Method Based on Quarto"</span></span></span></div>
               <div class="code-line"><span class="code-line-content">  <span class="qmd-hotspot" data-sync="cov-sub" data-tip-code="subtitle" data-tip-desc="中文副标题，封面自动添加破折号排印；省略或留空时自动隐藏副标题行。"><span class="tok-key">subtitle</span>: <span class="tok-str">"从结构化源文件到可复现的 PDF"</span></span></span></div>
@@ -248,7 +248,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
 
         <ul>
           <li><strong>长标题换行：</strong><code>title: |</code> 配合行尾 <code>\</code> 断行，另用 <code>abstract-title</code> 指定无换行的摘要页标题。</li>
-          <li><strong>盲审模式（<code>anonymous: true</code>）：</strong>自动脱敏校名与身份字段、省略致谢封底、不写 PDF Author 属性，并将评阅表转为 <code>separate</code> 独立文件。</li>
+          <li><strong>盲审模式（<code>anonymous: true</code>）：</strong>自动脱敏校名与身份字段、省略致谢封底、不写 PDF Author 属性。<code>review-form</code> 为 <code>append</code> 或 <code>separate</code> 时单独生成评阅表，设为 <code>none</code> 时不生成。</li>
         </ul>
       </article>
 
@@ -482,9 +482,9 @@ print(sum(values) / len(values))
             <tbody>
               <tr data-param-row><td><code>title</code></td><td>必填文本</td><td>中文封面主标题；长标题可配合换行语法与 <code>abstract-title</code></td></tr>
               <tr data-param-row><td><code>author</code></td><td>文本</td><td>单一论文作者姓名；同时用于封面和评阅表</td></tr>
-              <tr data-param-row><td><code>authors</code></td><td>作者对象列表</td><td>多人署名场景；单作者建议直接使用 <code>author</code></td></tr>
+              <tr data-param-row><td><code>authors</code></td><td>作者对象列表</td><td>仅允许一位作者，建议直接使用 <code>author</code></td></tr>
               <tr data-param-row><td><code>date</code></td><td>如 <code>"2026-06-01"</code></td><td>完成日期；自动生成封面和扉页所需的中英文年月</td></tr>
-              <tr data-param-row><td><code>output-file</code></td><td>文件名，不含扩展名</td><td>自定义输出文件名；独立评阅表自动追加 <code>-review</code></td></tr>
+              <tr data-param-row><td><code>output-file</code></td><td>文件名，可含扩展名</td><td>可写 <code>thesis</code>，也可按格式写 <code>thesis.pdf</code> 或 <code>thesis.docx</code>。独立评阅表在扩展名前追加 <code>-review</code></td></tr>
               <tr data-param-row><td><code>bibliography</code></td><td><code>.bib</code> 文件路径</td><td>指定参考文献库，默认入口通常为 <code>references.bib</code></td></tr>
               <tr data-param-row><td><code>nocite</code></td><td>如 <code>'@*'</code></td><td>列出未在正文引用的文献；<code>'@*'</code> 表示列出全部文献</td></tr>
               <tr data-param-row><td><code>format</code></td><td><code>zufe-thesis-pdf</code> / <code>zufe-thesis-docx</code></td><td>选择 PDF 或 Word 输出格式</td></tr>
@@ -518,8 +518,8 @@ print(sum(values) / len(values))
               <tr><th>字段</th><th>默认 / 可选值</th><th>用途</th></tr>
             </thead>
             <tbody>
-              <tr data-param-row><td><code>anonymous</code></td><td><code>false</code>（默认） / <code>true</code></td><td>开启盲审脱敏，隐藏校名、个人与导师信息，并调整评阅表输出</td></tr>
-              <tr data-param-row><td><code>review-form</code></td><td><code>append</code>（默认） / <code>separate</code> / <code>none</code></td><td><code>append</code> 附在正文末尾；<code>separate</code> 生成独立 <code>*-review</code> 文件；<code>none</code> 不生成评阅表</td></tr>
+              <tr data-param-row><td><code>anonymous</code></td><td><code>false</code>（默认） / <code>true</code></td><td>开启盲审脱敏，隐藏校名、个人与导师信息。除 <code>review-form: none</code> 外，评阅表均单独生成</td></tr>
+              <tr data-param-row><td><code>review-form</code></td><td><code>append</code>（默认） / <code>separate</code> / <code>none</code></td><td><code>append</code> 附在正文末尾（盲审时单独生成）；<code>separate</code> 生成独立 <code>*-review</code> 文件；<code>none</code> 不生成评阅表</td></tr>
             </tbody>
           </table>
         </div>

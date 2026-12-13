@@ -266,6 +266,11 @@
   gap: 12px;
 }
 
+.download-card .btn {
+  width: min(100%, 15rem);
+  padding-inline: 10px;
+}
+
 .download-card h3 {
   margin: 0 0 6px;
   font-size: 1.02rem;
