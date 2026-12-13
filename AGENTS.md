@@ -26,6 +26,12 @@
 
 首页预览在新标签页静默打开浏览器原生 PDF 阅读器。点击后才为 PDF 单独查询 GitHub 最新正式 Release，按 `zufe-thesis-example-<tag>.pdf` 选取附件，用 GitHub 返回的 SHA-256 校验加速站文件。预览不使用页头缓存或代理提供的校验值，不将 PDF 存进 `gh-pages`。验证时区分真实 Release 与模拟换版。
 
+## 视频演示
+
+- “观看演示”与 PDF 入口同在效果图下，共享倾斜动画，不标时长。点击后在新标签页打开 `watch/`，用浏览器原生控件播放完整版。首页不预取视频。
+- 成片单独发布到组织的 `zufe-thesis-toolkit/.github` Release。换片时同步 `watch/index.html` 的固定标签与附件地址、`watch/worker.js` 的附件 ID 和 `watch/full.vtt` 字幕，MP4 不进官网分支。
+- 默认依次尝试 GHFast、GH-Proxy、GitHub 直连。GH-Proxy 通过附件 API 读取，限于 `watch/` 的 Service Worker 传递 Range 并指定二进制响应。不能使用 Service Worker 时跳过该线路。验证时分别打开 `watch/?route=ghfast` 和 `watch/?route=gh-proxy` 锁定单条线路，再用 `watch/` 检查故障切换和续播。
+
 ## 快速开始与参考文档
 
 - 两页一起检查。电脑端保留 225 px 目录，页头和文档容器与首页页头共用 `css/tokens.css` 中的 `--container-docs`（1340 px）。宽度不超过 860 px 时切换为抽屉目录和单栏内容。

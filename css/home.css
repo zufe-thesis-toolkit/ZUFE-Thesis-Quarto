@@ -168,18 +168,34 @@
   padding: 10px 8px 0 12px;
 }
 
-.sample-link {
+.sample-links {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.sample-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--color-border-strong);
+}
+
+.sample-link {
+  display: flex;
+  align-items: center;
   gap: 3px;
-  width: fit-content;
   min-height: 44px;
-  margin: 12px auto 0;
+  white-space: nowrap;
   color: var(--color-brand-primary-active);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.sample-link.watch {
+  gap: 6px;
 }
 
 .sample-link:hover {
@@ -196,7 +212,7 @@
   }
 }
 
-/* The screenshot and its link share one plane. Only the image casts a shadow. */
+/* The screenshot and its links share one plane. Only the image casts a shadow. */
 .perspective-shot {
   will-change: transform;
   transform: rotateY(var(--tilt-y, -12.5deg)) rotateX(var(--tilt-x, 2.5deg)) scale(var(--tilt-scale, 1));
@@ -556,6 +572,15 @@
 
   .hero-support-grid {
     grid-template-columns: 1fr;
+  }
+
+  .sample-links {
+    gap: clamp(8px, 3vw, 12px);
+    margin-inline: -10px;
+  }
+
+  .sample-link {
+    font-size: 13px;
   }
 
   .feature-row {
