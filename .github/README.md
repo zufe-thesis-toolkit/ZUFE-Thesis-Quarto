@@ -18,7 +18,8 @@
   <a href="https://quarto.glacia.fun/">官网</a> ·
   <a href="https://quarto.glacia.fun/guide.html">图文教程</a> ·
   <a href="https://quarto.glacia.fun/docs.html">参考文档</a> ·
-  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest">下载模板 &amp; 范文</a>
+  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">下载模板</a> ·
+  <a href="https://quarto.glacia.fun/preview/" target="_blank" rel="noopener noreferrer">预览 PDF</a>
 </p>
 
 <p align="center">
