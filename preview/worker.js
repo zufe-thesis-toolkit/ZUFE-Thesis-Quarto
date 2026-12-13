@@ -1,18 +1,32 @@
 "use strict";
 
-importScripts("./sample.js?v=2.2.0");
+importScripts("./sample.js?v=20261214a");
 
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 
-self.addEventListener("fetch", event => {
-  if (event.request.mode !== "navigate" || event.request.url.split("#")[0] !== self.registration.scope + "?pdf") return;
+async function preview() {
+  let sample;
+  try {
+    sample = await latestSample();
+    const bytes = await fetchSample(sample);
+    return new Response(bytes, {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'inline; filename="' + sample.filename + '"',
+        "Cache-Control": "no-store"
+      }
+    });
+  } catch {
+    return Response.redirect(self.registration.scope + (sample ? "?error=pdf" : "?error=release"));
+  }
+}
 
-  // The Release and its mirrors force downloads. Serve only this verified
-  // document inline, without copying it to Pages or a service worker cache.
-  event.respondWith(fetchSample().then(bytes => new Response(bytes, {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": 'inline; filename="' + filename + '"'
-    }
-  })).catch(() => Response.redirect(self.registration.scope + "?error")));
+self.addEventListener("fetch", event => {
+  // Keep existing shared ?pdf links working. The new route bypasses older
+  // workers that still serve a pinned PDF during their first update.
+  const url = event.request.url.split("#")[0];
+  const scope = self.registration.scope;
+  if (event.request.mode === "navigate" && (url === scope + "?latest" || url === scope + "?pdf")) {
+    event.respondWith(preview());
+  }
 });

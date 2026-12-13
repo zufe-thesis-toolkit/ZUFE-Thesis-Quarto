@@ -22,6 +22,10 @@
 - 菜单依次为“国内加速（推荐）” GH-Proxy、“国内备用” GHFast、“官方直连” GitHub。前两项用闪电，官方用 GitHub 标志，三行字号和图标对齐。
 - 代理只用于菜单中的加速下载。HTML 后备链接、`quarto use template` 的展示文本和复制内容都保留 GitHub 官方 `releases/latest/download/zufe-thesis.zip` 地址。
 
+## 样稿预览
+
+首页预览在新标签页静默打开浏览器原生 PDF 阅读器。点击后才查询 GitHub 最新正式 Release，按 `zufe-thesis-example-<tag>.pdf` 选取附件，用 GitHub 返回的 SHA-256 校验加速站文件。预览与页头的静态版本号独立，不将 PDF 存进 `gh-pages`。验证时区分真实 Release 与模拟换版。
+
 ## 快速开始与参考文档
 
 - 两页一起检查。电脑端保留 225 px 目录，页头和文档容器与首页页头共用 `css/tokens.css` 中的 `--container-docs`（1340 px）。宽度不超过 860 px 时切换为抽屉目录和单栏内容。

@@ -18,37 +18,48 @@
     <p>
       <span id="retry" hidden><a href="./">重新预览</a> · </span>
       <span id="backup" hidden><a>加速下载 PDF</a> · </span>
-      <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/download/v2.2.0/zufe-thesis-example-v2.2.0.pdf">从 GitHub 下载 PDF</a>
+      <a id="official" href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest">查看 GitHub 最新发布页</a>
     </p>
   </main>
-  <script src="./sample.js?v=2.2.0"></script>
+  <script src="./sample.js?v=20261214a"></script>
   <script>
     (async function () {
       const status = document.getElementById("status");
       const fallback = document.getElementById("fallback");
       const retry = document.getElementById("retry");
       const backup = document.getElementById("backup");
-      function showError() {
-        status.textContent = "暂时无法预览，请重试或下载 PDF 查看。";
+      const official = document.getElementById("official");
+
+      function showFallback(message, sample) {
+        status.textContent = message;
         retry.hidden = false;
         fallback.hidden = false;
+        if (!sample) return;
+        backup.querySelector("a").href = "https://ghfast.top/" + sample.url;
+        backup.hidden = false;
+        official.href = sample.url;
+        official.textContent = "从 GitHub 下载 PDF";
       }
 
-      if (typeof fetchSample !== "function") return showError();
-      backup.querySelector("a").href = "https://ghfast.top/" + release;
-      backup.hidden = false;
-
-      if (location.search === "?error") return showError();
-      if (navigator.pdfViewerEnabled === false) {
-        status.textContent = "当前浏览器未启用 PDF 预览，可下载后查看。";
-        fallback.hidden = false;
-        return;
+      const unavailable = "暂时无法获取最新论文样例，请重试或查看最新发布页。";
+      const download = "暂时无法预览，请重试或下载 PDF 查看。";
+      if (typeof latestSample !== "function" || location.search === "?error=release") {
+        return showFallback(unavailable);
+      }
+      if (location.search === "?error=pdf" || navigator.pdfViewerEnabled === false) {
+        try {
+          const sample = await latestSample();
+          return showFallback(navigator.pdfViewerEnabled === false
+            ? "当前浏览器未启用 PDF 预览，可下载后查看。" : download, sample);
+        } catch {
+          return showFallback(unavailable);
+        }
       }
 
       // Serving the PDF at a stable address keeps refresh and sharing working.
       // Bound activation time in case a privacy setting blocks the worker.
       const worker = navigator.serviceWorker;
-      const directVisit = location.search === "?pdf";
+      const directVisit = location.search === "?latest" || location.search === "?pdf";
       if (worker && !(directVisit && worker.controller)) {
         const ready = worker.register("./worker.js").then(() => worker.ready).catch(() => null);
         const timeout = new Promise(resolve => setTimeout(resolve, 4000, null));
@@ -56,17 +67,19 @@
           // A shared URL may already have the viewer fragment. A fragment-only
           // navigation would skip the worker, so request the document again.
           if (directVisit) location.reload();
-          else location.replace("./?pdf#view=Fit");
+          else location.replace("./?latest#view=Fit");
           return;
         }
       }
 
       // A temporary PDF URL still opens the native viewer without a worker.
+      let sample;
       try {
-        const pdf = new File([await fetchSample()], filename, { type: "application/pdf" });
+        sample = await latestSample();
+        const pdf = new File([await fetchSample(sample)], sample.filename, { type: "application/pdf" });
         location.replace(URL.createObjectURL(pdf) + "#view=Fit");
       } catch {
-        showError();
+        showFallback(sample ? download : unavailable, sample);
       }
     })();
   </script>
