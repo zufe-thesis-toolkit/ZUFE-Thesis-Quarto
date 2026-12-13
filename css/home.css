@@ -165,7 +165,26 @@
 /* Interactive 3D Side-Perspective Real VS Code + PDF Stage */
 .hero-visual {
   perspective: 1400px;
-  padding: 10px 8px 12px 12px;
+  padding: 10px 8px 0 12px;
+}
+
+.sample-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: fit-content;
+  min-height: 44px;
+  margin: 12px auto 0;
+  color: var(--color-brand-primary-active);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sample-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 @keyframes heroAmbientFloat {
@@ -177,32 +196,43 @@
   }
 }
 
+/* The screenshot and its link share one plane. Only the image casts a shadow. */
 .perspective-shot {
+  will-change: transform;
+  transform: rotateY(var(--tilt-y, -12.5deg)) rotateX(var(--tilt-x, 2.5deg)) scale(var(--tilt-scale, 1));
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: heroAmbientFloat 6.5s ease-in-out infinite;
+}
+
+.perspective-shot picture {
+  display: block;
   position: relative;
   border-radius: 14px;
   background: #ffffff;
   border: 1px solid var(--color-border-subtle);
   overflow: hidden;
-  transform-style: preserve-3d;
-  will-change: transform, box-shadow;
-  transform: rotateY(var(--tilt-y, -12.5deg)) rotateX(var(--tilt-x, 2.5deg)) scale(var(--tilt-scale, 1));
   box-shadow:
     var(--shadow-x, 22px) var(--shadow-y, 28px) 58px rgba(20, 54, 108, 0.15),
     0 4px 14px rgba(20, 54, 108, 0.07);
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  animation: heroAmbientFloat 6.5s ease-in-out infinite;
+  transition: box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .perspective-shot.is-interacting {
   animation: none;
-  transition: transform 90ms linear, box-shadow 140ms ease-out;
+  transition: transform 90ms linear;
+}
+
+.perspective-shot.is-interacting picture {
+  transition: box-shadow 140ms ease-out;
 }
 
 .perspective-shot.is-resetting {
   animation: none;
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-duration: 520ms;
+}
+
+.perspective-shot.is-resetting picture {
+  transition-duration: 520ms;
 }
 
 .perspective-shot img {
@@ -211,7 +241,8 @@
   display: block;
 }
 
-.perspective-glare {
+.perspective-shot picture::after {
+  content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>本科毕业论文样例 PDF · ZUFE Thesis Quarto</title>
+  <link rel="icon" href="../assets/favicon.ico" sizes="any" />
+  <style>
+    body { margin: 15vh auto; padding: 0 24px; max-width: 32rem; font: 1rem/1.75 system-ui, sans-serif; color: #1a2230; }
+    a { color: #1655ab; text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main id="fallback">
+    <!-- Hide before first paint, while keeping the download available without JS. -->
+    <script>document.getElementById("fallback").hidden = true;</script>
+    <p id="status" role="status">本科毕业论文样例</p>
+    <p>
+      <span id="retry" hidden><a href="./">重新预览</a> · </span>
+      <span id="backup" hidden><a>加速下载 PDF</a> · </span>
+      <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/download/v2.2.0/zufe-thesis-example-v2.2.0.pdf">从 GitHub 下载 PDF</a>
+    </p>
+  </main>
+  <script src="./sample.js?v=2.2.0"></script>
+  <script>
+    (async function () {
+      const status = document.getElementById("status");
+      const fallback = document.getElementById("fallback");
+      const retry = document.getElementById("retry");
+      const backup = document.getElementById("backup");
+      function showError() {
+        status.textContent = "暂时无法预览，请重试或下载 PDF 查看。";
+        retry.hidden = false;
+        fallback.hidden = false;
+      }
+
+      if (typeof fetchSample !== "function") return showError();
+      backup.querySelector("a").href = "https://ghfast.top/" + release;
+      backup.hidden = false;
+
+      if (location.search === "?error") return showError();
+      if (navigator.pdfViewerEnabled === false) {
+        status.textContent = "当前浏览器未启用 PDF 预览，可下载后查看。";
+        fallback.hidden = false;
+        return;
+      }
+
+      // Serving the PDF at a stable address keeps refresh and sharing working.
+      // Bound activation time in case a privacy setting blocks the worker.
+      const worker = navigator.serviceWorker;
+      const directVisit = location.search === "?pdf";
+      if (worker && !(directVisit && worker.controller)) {
+        const ready = worker.register("./worker.js").then(() => worker.ready).catch(() => null);
+        const timeout = new Promise(resolve => setTimeout(resolve, 4000, null));
+        if (await Promise.race([ready, timeout])) {
+          // A shared URL may already have the viewer fragment. A fragment-only
+          // navigation would skip the worker, so request the document again.
+          if (directVisit) location.reload();
+          else location.replace("./?pdf#view=Fit");
+          return;
+        }
+      }
+
+      // A temporary PDF URL still opens the native viewer without a worker.
+      try {
+        const pdf = new File([await fetchSample()], filename, { type: "application/pdf" });
+        location.replace(URL.createObjectURL(pdf) + "#view=Fit");
+      } catch {
+        showError();
+      }
+    })();
+  </script>
+</body>
+</html>

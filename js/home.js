@@ -7,10 +7,12 @@
   const heroStage = document.getElementById("hero-tilt-stage");
   const heroShot = document.getElementById("hero-perspective-shot");
 
-  if (heroStage && heroShot && window.matchMedia("(min-width: 961px)").matches) {
+  if (heroStage && heroShot) {
+    const canTilt = window.matchMedia("(min-width: 961px) and (prefers-reduced-motion: no-preference)");
     let resetTimer = null;
 
     heroStage.addEventListener("mouseenter", function () {
+      if (!canTilt.matches) return;
       clearTimeout(resetTimer);
       heroShot.classList.remove("is-resetting");
       heroShot.classList.add("is-interacting");
@@ -18,6 +20,7 @@
     });
 
     heroStage.addEventListener("mousemove", function (e) {
+      if (!canTilt.matches) return;
       const rect = heroStage.getBoundingClientRect();
       const nx = (e.clientX - rect.left) / rect.width;
       const ny = (e.clientY - rect.top) / rect.height;
@@ -36,7 +39,8 @@
       heroShot.style.setProperty("--glare-y", (ny * 100).toFixed(1) + "%");
     });
 
-    heroStage.addEventListener("mouseleave", function () {
+    function resetTilt() {
+      if (!heroShot.classList.contains("is-interacting")) return;
       heroShot.classList.remove("is-interacting");
       heroShot.classList.add("is-resetting");
       heroShot.style.setProperty("--tilt-y", "-12.5deg");
@@ -49,7 +53,10 @@
       resetTimer = setTimeout(function () {
         heroShot.classList.remove("is-resetting");
       }, 540);
-    });
+    }
+
+    heroStage.addEventListener("mouseleave", resetTilt);
+    canTilt.addEventListener("change", resetTilt);
   }
 
   /* =========================================================

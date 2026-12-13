@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://gh-proxy.org" />
   <link rel="stylesheet" href="./css/tokens.css?v=20261209o" />
   <link rel="stylesheet" href="./css/base.css?v=20261212g" />
-  <link rel="stylesheet" href="./css/home.css?v=20261209o" />
+  <link rel="stylesheet" href="./css/home.css?v=20261214b" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -138,7 +138,13 @@
                   height="860"
                 />
               </picture>
-              <div class="perspective-glare" aria-hidden="true"></div>
+              <a class="sample-link" href="./preview/" target="_blank" rel="noopener noreferrer"
+                 aria-label="预览本科论文 PDF（在新标签页打开）">
+                预览本科论文 PDF
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 17 17 7M7 7h10v10"></path>
+                </svg>
+              </a>
             </div>
           </div>
         </div>
@@ -483,6 +489,6 @@ docker compose -f .docker/compose.yaml run --rm render \
   </footer>
 
   <script src="./js/main.js?v=20261212j"></script>
-  <script src="./js/home.js?v=20261209o"></script>
+  <script src="./js/home.js?v=20261214b"></script>
 </body>
 </html>
