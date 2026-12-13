@@ -123,6 +123,88 @@
   window.addEventListener("hashchange", prioritizeSection);
   loadPageImages();
 
+  // Share only the display tag. The PDF viewer obtains its checksum directly
+  // from GitHub, independently of this cache and the fallback mirror.
+  const versionBadge = document.querySelector(".brand-version");
+  if (versionBadge) {
+    const key = "zufe-thesis-quarto.latest-release";
+    const ttl = 60 * 60 * 1000;
+    const endpoint = "https://api.github.com/repos/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest";
+    const tagPattern = /^v\d+\.\d+\.\d+$/;
+    let current;
+    let timer;
+    let refreshing = false;
+
+    function readCache() {
+      try {
+        const item = JSON.parse(localStorage.getItem(key));
+        if (item && typeof item.tag === "string" && tagPattern.test(item.tag) &&
+            Number.isSafeInteger(item.time) && item.time <= Date.now()) {
+          return item;
+        }
+      } catch {
+        // Storage may be disabled or contain invalid JSON.
+      }
+    }
+
+    async function fetchTag(url, timeout) {
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), timeout);
+      try {
+        const response = await fetch(url, {
+          signal: controller.signal, referrerPolicy: "no-referrer", priority: "low"
+        });
+        if (!response.ok) return;
+        const release = await response.json();
+        const tag = release.tag_name;
+        if (typeof tag === "string" && tagPattern.test(tag) && !release.draft && !release.prerelease) {
+          return tag;
+        }
+      } catch {
+        // Keep the last successful tag on timeout, network or response errors.
+      } finally {
+        clearTimeout(deadline);
+      }
+    }
+
+    async function updateVersion() {
+      clearTimeout(timer);
+      const cached = readCache();
+      if (cached && (!current || cached.time > current.time)) current = cached;
+      if (current) versionBadge.textContent = current.tag;
+      if (document.hidden || refreshing) return;
+      const remaining = current && current.time + ttl - Date.now();
+      if (remaining > 0) {
+        timer = setTimeout(updateVersion, remaining);
+        return;
+      }
+
+      refreshing = true;
+      const previous = current;
+      const tag = await fetchTag(endpoint, 3000) || await fetchTag(primary + endpoint, 6000);
+      refreshing = false;
+      // A different tab may have completed its refresh while we were waiting.
+      if (current !== previous) return updateVersion();
+      if (tag) {
+        versionBadge.textContent = tag;
+        current = { tag, time: Date.now() };
+        try {
+          localStorage.setItem(key, JSON.stringify(current));
+        } catch {
+          // The in-memory value still works for this page.
+        }
+      }
+      timer = setTimeout(updateVersion, tag ? ttl : 5 * 60 * 1000);
+    }
+
+    updateVersion();
+    document.addEventListener("visibilitychange", updateVersion);
+    window.addEventListener("online", updateVersion);
+    window.addEventListener("storage", event => {
+      if (event.key === key) updateVersion();
+    });
+  }
+
   /* =========================================================
      1. Mobile Top Navigation Drawer
      ========================================================= */

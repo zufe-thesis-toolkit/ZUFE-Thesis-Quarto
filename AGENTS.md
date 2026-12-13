@@ -6,7 +6,7 @@
 
 - 主要读者是第一次使用 Quarto 的学生。首页让人看懂效果、找到下载入口，快速开始带人走到首次导出，参考文档方便按问题查语法。示例要能直接复制，尽量让源码、讲解和真实 PDF 效果互相对应。
 - 优先考虑中国大陆普通网络下的首屏、跳转后看图和模板下载。沿用静态 HTML、CSS 和 JavaScript。评估提速时，分开测 HTML 首字节、图片请求和图片可见时间。优先选无需额外注册、备案或客户端配置且有回退的方案。
-- `index.html`、`guide.html`、`docs.html` 共用 `css/base.css` 和 `js/main.js`。共用资源有变动时，核对三页的引用和缓存版本。页头的 `.brand-version` 目前是静态文本，更新时对照正式 Release 并同步三页。
+- `index.html`、`guide.html`、`docs.html` 共用 `css/base.css` 和 `js/main.js`。共用资源有变动时，核对三页的引用和缓存版本。页头的 `.brand-version` 由共用脚本异步查询最新正式 Release，GitHub 直连失败时改走 GH-Proxy。三页共用一小时的浏览器本地缓存。查询失败保留上次成功的版本，无缓存或关闭脚本时显示“正式版”。
 
 ## 截图与加速线路
 
@@ -24,7 +24,7 @@
 
 ## 样稿预览
 
-首页预览在新标签页静默打开浏览器原生 PDF 阅读器。点击后才查询 GitHub 最新正式 Release，按 `zufe-thesis-example-<tag>.pdf` 选取附件，用 GitHub 返回的 SHA-256 校验加速站文件。预览与页头的静态版本号独立，不将 PDF 存进 `gh-pages`。验证时区分真实 Release 与模拟换版。
+首页预览在新标签页静默打开浏览器原生 PDF 阅读器。点击后才为 PDF 单独查询 GitHub 最新正式 Release，按 `zufe-thesis-example-<tag>.pdf` 选取附件，用 GitHub 返回的 SHA-256 校验加速站文件。预览不使用页头缓存或代理提供的校验值，不将 PDF 存进 `gh-pages`。验证时区分真实 Release 与模拟换版。
 
 ## 快速开始与参考文档
 
