@@ -28,8 +28,9 @@
 
 ## 视频演示
 
-- “观看演示”与 PDF 入口同在效果图下，共享倾斜动画，不标时长。点击后在新标签页打开 `watch/`，用浏览器原生控件播放完整版。首页不预取视频。
-- 成片单独发布到组织的 `zufe-thesis-toolkit/.github` Release。换片时同步 `watch/index.html` 的固定标签与附件地址、`watch/worker.js` 的附件 ID 和 `watch/full.vtt` 字幕，MP4 不进官网分支。
+- “观看演示视频”与 PDF 入口同在效果图下，共享倾斜动画，不标时长。点击后在新标签页打开 `watch/`，用浏览器原生控件播放完整版。首页不查询视频版本或预取视频。
+- 换片时在组织的 `zufe-thesis-toolkit/.github` 仓库用新标签发布正式 Release，设为 Latest，附上 `ZUFE-Thesis-Quarto.mp4`。如需中文字幕，同一版附上 `ZUFE-Thesis-Quarto.vtt`。无需改官网，MP4 不进官网分支。站内 `watch/full.vtt` 仅供摘要匹配的原始成片使用。
+- 每次打开播放器时解析最新正式 Release，若当版无同名视频，再从近期正式发布中找。播放和切换线路使用同一版的下载地址与附件 ID。接口不可用或关闭脚本时使用 `releases/latest/download/` 后备链接。验证换版时检查新旧标签页、字幕和附件 ID，区分模拟数据与实际发布。
 - 默认依次尝试 GHFast、GH-Proxy、GitHub 直连。GH-Proxy 通过附件 API 读取，限于 `watch/` 的 Service Worker 传递 Range 并指定二进制响应。不能使用 Service Worker 时跳过该线路。验证时分别打开 `watch/?route=ghfast` 和 `watch/?route=gh-proxy` 锁定单条线路，再用 `watch/` 检查故障切换和续播。
 
 ## 快速开始与参考文档

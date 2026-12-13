@@ -2,18 +2,18 @@
 
 // Only this video needs GitHub's binary asset request header. Forward each
 // byte range as a stream so playback and seeking never wait for the full MP4.
-const asset = "https://gh-proxy.org/https://api.github.com/repositories/1456110949/releases/assets/875919383";
-const localVideo = self.registration.scope + "full.mp4";
+const assets = "https://gh-proxy.org/https://api.github.com/repositories/1456110949/releases/assets/";
+const localVideo = self.registration.scope + "full.mp4?asset=";
 
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 
-async function streamVideo(request) {
+async function streamVideo(request, id) {
   const headers = new Headers({ Accept: "application/octet-stream" });
   const range = request.headers.get("Range");
   if (range) headers.set("Range", range);
 
-  const response = await fetch(asset, {
+  const response = await fetch(assets + id, {
     headers,
     credentials: "omit",
     referrerPolicy: "no-referrer",
@@ -29,7 +29,12 @@ async function streamVideo(request) {
 }
 
 self.addEventListener("fetch", event => {
-  if (event.request.method === "GET" && event.request.url === localVideo) {
-    event.respondWith(streamVideo(event.request));
+  const request = event.request;
+  if (request.method !== "GET" || !request.url.startsWith(localVideo)) return;
+  // A different tab may be watching a newer release. Each request carries
+  // its own asset ID, never a client-supplied upstream URL.
+  const id = request.url.slice(localVideo.length);
+  if (/^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))) {
+    event.respondWith(streamVideo(request, id));
   }
 });
