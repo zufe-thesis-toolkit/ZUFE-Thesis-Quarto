@@ -1,72 +1,115 @@
-# 开发与验收
+# 贡献指南
 
-## 一、项目结构
+参与项目请遵守[社区行为准则](CODE_OF_CONDUCT.md)。
 
-扩展入口为 `_extensions/zufe-thesis/_extension.yml`：`shared/` 放共用规则，`pdf/` 放 LaTeX 模板与资源，`docx/` 放 Word 转换器与样式。用户指南放在 `docs/`，检查脚本与样例放在 `scripts/`、`tests/`。
+## 一、反馈问题
 
-PDF 评阅表由 `pdf/zufe-quarto-assets/review/` 中的 LaTeX 源码排版，页面、字体和自动填写共用 `forms.tex`；本科及专业实践、硕博布局分别在 `undergraduate.tex`、`graduate.tex`。`tests/fixtures/review-forms/` 保存旧版验收 PDF，仅用于对照，不随安装包分发。Word 继续使用原生可编辑表格。
+先搜索[已有 Issue](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/issues)。[新建 Issue](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/issues/new) 时请提供以下信息。
 
-## 二、验证改动
+- 系统、Quarto 与扩展版本、运行环境（本机或 Docker）、导出格式及 Word 版本（如适用）。
+- 最小 QMD 示例、相关 YAML、执行命令和首条报错。
+- 预期与实际结果。排版问题可附局部截图，注明稿件类型与页码。
 
-### 2.1 自动检查
+> [!CAUTION]
+> 用虚构信息替换姓名、学号和导师资料。请勿上传完整论文或评阅意见。
 
-在 [Docker 开发容器](../docs/docker.md)的项目根目录运行：
+## 二、提交修改
+
+### 2.1 准备环境
+
+用 VS Code 打开完整仓库，进入 [Docker 开发容器](../docs/docker.md#一vs-code-预览)。发行包不含测试脚本。
+
+| 路径 | 用途 |
+| --- | --- |
+| [`_extensions/zufe-thesis/`](../_extensions/zufe-thesis/) | `_extension.yml` 注册格式，`shared/` 存放共用规则，`pdf/` 与 `docx/` 分别负责排版和转换 |
+| [`docs/`](../docs/) · [`article/`](../article/) | 使用指南与示例章节 |
+| [`scripts/`](../scripts/) · [`tests/`](../tests/) | 打包、检查与验收样例 |
+
+> [!TIP]
+> 试用默认分支的开发版，可将 [Quarto 安装命令](README.md#12-使用本机-quarto-生成-pdf)中的 ZIP 地址替换为 `zufe-thesis-toolkit/ZUFE-Thesis-Quarto`。
+
+### 2.2 提交 Pull Request
+
+1. 从 `main` 新建分支，每次聚焦一个问题。
+2. 按[第三节](#三验证改动)验证改动。仅改文档时，核对标题编号、链接、命令和示例。
+3. 在 PR 中说明原因、关联问题、验证结果和未测范围。版式改动请附前后对照。
+
+## 三、验证改动
+
+### 3.1 自动检查
+
+在容器内的仓库根目录按需运行。
 
 ```sh
-bash scripts/check.sh --contracts  # 不编译 PDF 的快速检查
+bash scripts/check.sh --contracts  # 快速检查，跳过 PDF 编译
 bash scripts/check.sh              # 完整验收
-python3 tests/test-docx.py          # 单独检查 Word 导出
+python3 tests/test-docx.py          # 单独检查 Word
 ```
 
-[学生写作压力测试](../tests/README.md)列出单项命令、长文种子与预期结果。报告位于 `.work/checks/run.*/artifacts/`。提交时注明验证范围；CI 配置见 [verify.yml](workflows/verify.yml)。
+`check.sh` 报告位于 `.work/checks/run.*/artifacts/`。单项命令、长文种子与预期结果见[测试说明](../tests/README.md)。
 
-### 2.2 排版与样式
+### 3.2 排版与样式
 
-五类论文的版式以 [sqsssq/ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89) 为基准。调整标题、图表题、页序或前后间距时，用相同内容渲染上游 LaTeX 和 Quarto，并核对 Word 打印页。各类封面的类别标题按纸面居中。硕博封面六行字段的标签左边线和下划线两端须对齐，论文题目和副题的每一行均按填写栏中线居中。扩展另行提供的五类评阅表按各自原稿验收。
+| 改动 | 验收方法 |
+| --- | --- |
+| 标题、图表题、页序、间距 | 五类稿件以 [ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89) 为基准。用相同内容渲染上游 LaTeX 和 Quarto，核对 Word 打印页 |
+| 封面 | 类别标题按纸面居中。硕博封面六行标签左侧对齐，下划线两端对齐，主副标题逐行按填写栏中线居中 |
+| 评阅表 | 五类表格分别对照[原稿](../tests/fixtures/review-forms/)，确认 Word 表格可编辑。原稿不随包分发 |
+| Word 样式 | 运行 `python3 scripts/build-docx-reference.py`，提交生成的 `_extensions/zufe-thesis/docx/reference.docx` |
 
-修改 Word 样式后运行 `python3 scripts/build-docx-reference.py`，并提交生成的 `_extensions/zufe-thesis/docx/reference.docx`。
+> [!IMPORTANT]
+> XML 检查无法验证实际分页。用 Word 打开样稿，分页后更新整个目录。对照 PDF 检查字体、间距、公式和图表分页，按学位和平台记录目视结果。
 
-用 Word 打开样稿，等待分页后更新整个目录，再对照 PDF 检查字体、间距、公式和图表分页。边界样例为 `tests/fixtures/docx-math.qmd`、`docx-pagination.qmd`；后者的 `figure.png` 取自扩展的 `pdf/zufe-quarto-assets/InitFile/schoolLogo.png`。XML 检查不能替代目视验收，学位与平台需分别记录。
+<details>
+<summary>评阅表源码与 Word 测试样例</summary>
 
-### 2.3 架构与环境变更
+- [PDF 评阅表](../_extensions/zufe-thesis/pdf/zufe-quarto-assets/review/)共用 `forms.tex` 处理页面、字体和预填。`undergraduate.tex`、`graduate.tex` 分别定义本科与硕博布局。
+- 用[公式样例](../tests/fixtures/docx-math.qmd)和[分页样例](../tests/fixtures/docx-pagination.qmd)检查 Word 导出。分页样例中的 `figure.png` 取自[校徽原图](../_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/schoolLogo.png)。
 
-涉及目录、渲染链、依赖或 Docker 的大型改动，先提交留档，再完成以下复测：
+</details>
 
-1. 停止本项目的 Compose／Dev Container。使用临时 builder 和新镜像名，通过 `docker buildx build --pull --no-cache --load` 重建 `.docker/Dockerfile.local`，从固定摘要重新拉取基础镜像，不复用旧构建缓存。
-2. 用新镜像断网运行完整 `bash scripts/check.sh`。从新 ZIP 解压后执行 `.docker/build.cmd`，再验证 `quarto use template`、`quarto add` 及 Compose 的 PDF／DOCX 导出。
-3. 对照改动前后的 PDF／Word 排版，检查字体、分页、目录和对象间距；目录变更还需核对文档链接、CI 路径、ZIP 内容及排除规则。记录所测平台和差异。
-4. 完成后删除本次临时容器、镜像和 builder，保留报告。清理仅限本项目，不需要清空全机 Docker 数据。
+## 四、维护与发布
 
-发布前手动运行 CI 的完整模式（`full: true`）；普通 PR 检查不覆盖完整 PDF 验收。
+<details>
+<summary>架构复测、发行附件与基础镜像</summary>
 
-## 三、打包与环境维护
+### 4.1 架构与环境复测
 
-### 3.1 发行包
+目录、渲染链、依赖或 Docker 有重大调整时，先提交留档，再复测。
+
+1. 停止本项目的 Compose 服务和开发容器。用临时 builder 和新镜像名，按固定摘要无缓存重建 `.docker/Dockerfile.local`（`docker buildx build --pull --no-cache --load`）。
+2. 新镜像断网运行 `bash scripts/check.sh`。解压新 ZIP，执行 `./.docker/build.cmd`，验证 `quarto use template`、`quarto add` 和 Compose 的 PDF、Word 导出。
+3. 对照字体、分页、目录与间距，记录平台和差异。改动目录时另查文档链接、CI 路径、ZIP 内容与排除规则。
+4. 保留报告，仅清理本次创建的临时容器、镜像和 builder。
+
+### 4.2 发行包与附件
+
+发布前手动运行[完整 CI](workflows/verify.yml)（`full: true`）。普通 PR 检查未覆盖完整 PDF 验收。打包时请指定尚不存在的目录。
 
 ```sh
 python3 scripts/verify.py --package-only --work-dir .work/release
 ```
 
-目标目录须尚不存在；输出 `zufe-thesis.zip`。仅打包不代表验收通过，发布前须验证该 ZIP 的安装与渲染。
+附件须来自同一提交。`<版本>` 含前缀 `v`，如 [v2.2.0](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/tag/v2.2.0)。
 
-每次 Release 附带以下文件，均来自待发布的同一提交；文件名中的 `<版本>` 如 `v1.1.0`：
-
-| 附件 | 内容与要求 |
+| 附件 | 验收要求 |
 | --- | --- |
-| `zufe-thesis.zip` | 通过安装与渲染验收的写作模板和扩展 |
-| `zufe-thesis-example-<版本>.pdf` | 从该 ZIP 安装后渲染并目视检查的示例 PDF |
-| `zufe-thesis-example-<版本>.docx` | 同一示例的 Word，完成分页、目录更新与目视检查 |
-| `validation-<版本>.zip` | 从 `.work/checks/run.*/artifacts/` 整理完整验收摘要、环境版本及必要日志，补充 PDF／Word 目视结果和未测范围 |
-| `SHA256SUMS.txt` | 上述四个最终附件的 SHA-256 校验值，不包含自身 |
+| `zufe-thesis.zip` | 验证安装与渲染，不可用 GitHub 源码包代替 |
+| `zufe-thesis-example-<版本>.pdf` | 从安装包渲染并目视检查 |
+| `zufe-thesis-example-<版本>.docx` | 同一示例，完成分页、目录更新与目视检查 |
+| `zufe-thesis-examples-<版本>.zip` | 五类范文各含 PDF 和 Word，更新 Word 目录与页码 |
+| `validation-<版本>.zip` | 验收摘要、环境版本、必要日志、PDF 与 Word 目视结果及未测范围 |
+| `SHA256SUMS.txt` | 其余全部最终附件的 SHA-256 校验值 |
 
-附件定稿后再生成校验清单；上传后下载复核。GitHub 自动生成的源码压缩包不能替代 `zufe-thesis.zip`。验收 CI 上传检查报告，Release 附件由维护者整理上传。
+CI 上传检查报告。维护者整理附件，定稿后生成校验清单，上传后下载复核。
 
-**私有字体及其缓存不得提交或打包；含字体的本地镜像和构建缓存不得发布。**
+> [!CAUTION]
+> 私有字体及缓存不得提交或打包。含字体的本地镜像和构建缓存不得发布。
 
-### 3.2 Docker 依赖
+### 4.3 基础镜像
 
-依赖变化时同步 `scripts/verify.py.lock`，发布新基础镜像并更新 `.docker/Dockerfile.local` 的摘要。`docker-base-*` 标签触发基础镜像发布；字体获取变化还需检查首次构建与[离线渲染](../docs/docker.md#三离线渲染)。普通论文和文档修改无需重建基础镜像。
+依赖变化时同步 `scripts/verify.py.lock`。推送 `docker-base-*` 标签触发[镜像发布](workflows/base-image.yml)。确认 `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base` 的 amd64 和 arm64 版本均可匿名拉取后，在 `.docker/Dockerfile.local` 固定多架构摘要。
 
-仅调整宿主机启动脚本中的本地镜像标签时，同步两个平台的脚本、相关测试预期与使用文档即可，无需重发公共基础镜像或修改固定摘要。
+字体来源变化时复测首次构建和[离线渲染](../docs/docker.md#三离线渲染)。仅改本地镜像标签时，同步两平台启动脚本、测试和文档即可。论文、文档或本地标签改动无需重发基础镜像或更改摘要。
 
-基础镜像发布到 `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base`。确认镜像公开且两个架构均可匿名拉取后，再将 `.docker/Dockerfile.local` 固定到通过检查的多架构摘要。
+</details>
