@@ -3,6 +3,8 @@
 </p>
 
 <div align="center">
+  <img src="../_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/schoolLogo.png" width="128" alt="浙江财经大学校徽" />
+  <br />
   <img src="https://quarto.org/assets/images/quarto.png" height="32" alt="Quarto logo" />
 </div>
 
