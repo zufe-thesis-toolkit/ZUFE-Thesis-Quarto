@@ -1,6 +1,6 @@
 # Docker 使用
 
-首次构建需联网。镜像包含 Quarto、TeX、宏包和排版字体。修改论文后可直接[重新导出](#22-日常导出)，无需重建镜像。初次安装可参照[图文教程](https://quarto.glacia.fun/guide.html)。
+首次构建需联网。镜像包含 Quarto、TeX、宏包和排版字体。修改论文后可直接[重新导出](#22-日常导出)，无需重建镜像。初次安装可参照[小白教程](https://quarto.glacia.fun/guide.html)。
 
 > [!CAUTION]
 > 请勿发布或分享含字体的本地镜像、归档和构建缓存。自动安装不能替代[字体授权](dependency.md#二字体与许可)。
