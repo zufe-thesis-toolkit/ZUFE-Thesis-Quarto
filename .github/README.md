@@ -15,10 +15,10 @@
 <p align="center">用 Quarto Markdown 撰写浙江财经大学论文，导出 PDF 和可编辑的 Word 文档。</p>
 
 <p align="center">
-  <a href="https://quarto.glacia.fun/">项目主页</a> ·
+  <a href="https://quarto.glacia.fun/">官网</a> ·
   <a href="https://quarto.glacia.fun/guide.html">图文教程</a> ·
   <a href="https://quarto.glacia.fun/docs.html">参考文档</a> ·
-  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest">下载模板与范文</a>
+  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest">下载模板 &amp; 范文</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 
 ### 1.1 使用 Docker 生成第一份 PDF
 
-1. 启动 [Docker Desktop](https://quarto.glacia.fun/guide.html#guide-step-1)，下载并解压 [zufe-thesis.zip](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)（[国内下载线路](https://quarto.glacia.fun/guide.html#guide-step-2)）。
+1. 启动 [Docker Desktop](https://quarto.glacia.fun/guide.html#guide-step-1)，下载并解压 [zufe-thesis.zip](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)（[国内加速下载](https://gh-proxy.org/https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)）。
 2. 在包含 `index.qmd` 的目录打开系统终端，运行以下命令。首次构建需要联网。
 
    ```sh
@@ -134,6 +134,8 @@ quarto render index.qmd --to zufe-thesis-docx
 [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [反馈问题](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/issues) · [自动检查](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/actions)
 
 本项目新增代码采用 [AGPL-3.0](../LICENSE)。论文版式基于 [ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89)，上游模板保留 [MIT 许可](../_extensions/zufe-thesis/pdf/LICENSE)。
+
+---
 
 <div align="center">
   <p>Made with ❤️ by SeraphinaGlacia / Xinlei Zhou</p>
