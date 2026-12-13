@@ -15,8 +15,8 @@
 <p align="center">用 Quarto Markdown 撰写浙江财经大学论文，导出 PDF 和可编辑的 Word 文档。</p>
 
 <p align="center">
-  <a href="https://quarto.glacia.fun/">官网</a> ·
-  <a href="https://quarto.glacia.fun/guide.html">图文教程</a> ·
+  <a href="https://quarto.glacia.fun/">官方网站</a> ·
+  <a href="https://quarto.glacia.fun/guide.html">小白教程</a> ·
   <a href="https://quarto.glacia.fun/docs.html">参考文档</a> ·
   <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">下载模板</a> ·
   <a href="https://quarto.glacia.fun/preview/" target="_blank" rel="noopener noreferrer">预览 PDF</a>
