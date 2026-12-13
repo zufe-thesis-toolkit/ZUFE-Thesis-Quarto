@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/zufe-thesis-toolkit/.github/main/profile/assets/banner.svg" width="100%" alt="ZUFE Thesis Toolkit — 面向浙江财经大学的开源学术写作工具生态" />
-</p>
-
 <div align="center">
   <img src="../_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/schoolLogo.png" width="128" alt="浙江财经大学校徽" />
   <br />
@@ -23,6 +19,10 @@
   <a href="https://quarto.glacia.fun/guide.html">图文教程</a> ·
   <a href="https://quarto.glacia.fun/docs.html">参考文档</a> ·
   <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest">下载模板与范文</a>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/zufe-thesis-toolkit/.github/main/profile/assets/banner.svg" width="100%" alt="ZUFE Thesis Toolkit — 面向浙江财经大学的开源学术写作工具生态" />
 </p>
 
 ## 一、快速开始
