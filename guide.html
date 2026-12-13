@@ -94,7 +94,7 @@
       <ul class="sidebar-nav">
         <li><a href="#guide-step-1" class="sidebar-link is-active"><span class="step-num">1</span>下载安装两款软件</a></li>
         <li><a href="#guide-step-2" class="sidebar-link"><span class="step-num">2</span>下载并解压论文模板</a></li>
-        <li><a href="#guide-step-3" class="sidebar-link"><span class="step-num">3</span>一键启动并预览 PDF</a></li>
+        <li><a href="#guide-step-3" class="sidebar-link"><span class="step-num">3</span>预览 PDF（可选）</a></li>
         <li><a href="#guide-step-4" class="sidebar-link"><span class="step-num">4</span>修改你的封面信息</a></li>
         <li><a href="#guide-step-5" class="sidebar-link"><span class="step-num">5</span>写标题、图表与公式</a></li>
         <li><a href="#guide-bib" class="sidebar-link"><span class="step-num">6</span>管理参考文献</a></li>
@@ -129,6 +129,7 @@
             </div>
             <div>
               <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">
+                <img src="./assets/download/docker.svg" width="23" height="17" alt="" />
                 前往下载 Docker Desktop ↗
               </a>
             </div>
@@ -136,13 +137,14 @@
 
           <div class="download-card">
             <div>
-              <h3>2. 安装 VS Code 及插件</h3>
+              <h3>2. 安装 VS Code（插件可选）</h3>
               <p>
-                下载并安装 Visual Studio Code。打开软件后，点击界面<strong>最左侧竖排的「四个小方块（扩展）」图标</strong>（快捷键 <kbd>Ctrl+Shift+X</kbd>）：在左上角搜索框输入 <code>Dev Containers</code>，点击第一个微软官方插件的蓝色 <strong>Install（安装）</strong> 按钮。
+                下载并安装 Visual Studio Code。如果想在容器里实时预览 PDF，再安装微软的 <code>Dev Containers</code> 插件。打开 VS Code，点击界面<strong>最左侧竖排的「四个小方块（扩展）」图标</strong>（快捷键 <kbd>Ctrl+Shift+X</kbd>）：在左上角搜索框输入 <code>Dev Containers</code>，点击微软发布的插件旁的 <strong>Install（安装）</strong> 按钮。
               </p>
             </div>
             <div>
               <a href="https://code.visualstudio.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">
+                <img src="./assets/download/vscode.svg" width="17" height="17" alt="" />
                 前往下载 VS Code ↗
               </a>
             </div>
@@ -170,7 +172,11 @@
       <!-- STEP 3: Reopen in Container & Preview -->
       <article class="doc-section" id="guide-step-3">
         <span class="doc-step-pill">STEP 3 · 启动自动排版与实时预览</span>
-        <h2>一键进入容器，生成你的第一份论文 PDF</h2>
+        <h2>在容器中实时预览 PDF（可选）</h2>
+        <aside class="note-bar" role="note">
+          <strong>不进入容器也能导出论文。</strong>你可以直接在本地文件夹里写作，跳到<a href="#guide-step-4">第 4 步修改封面</a>。导出时，确保 Docker Desktop 正在运行，按<a href="#guide-export">第 7 步</a>执行「在系统终端中导出」的命令。Docker 会自动在容器里完成排版。
+        </aside>
+        <p>如果想边写边预览，请安装第 1 步提到的 <code>Dev Containers</code> 插件，再按以下步骤操作。</p>
         <ol>
           <li>
             在 VS Code 打开文件夹后，右下角会自动弹出一个提示框，直接点击蓝色的 <code>Reopen in Container</code> 按钮。<br />
@@ -418,8 +424,14 @@
         <span class="doc-step-pill">STEP 7 · 结果导出</span>
         <h2>导出 PDF / Word</h2>
 
+        <p>保存文件，确保 Docker Desktop 正在运行。在 VS Code 中点击 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，确认当前目录是包含 <code>index.qmd</code> 的论文文件夹。</p>
+        <p>找到下方需要的格式（PDF 或 Word），根据 VS Code 左下角的提示<strong>只选一条命令</strong>，复制到终端并按回车。</p>
+        <ul>
+          <li>左下角显示 <code>Dev Container</code>，选「在容器终端中导出」（以 <code>quarto</code> 开头）。</li>
+          <li>直接打开了本地文件夹，选「在系统终端中导出」（以 <code>docker compose</code> 开头）。</li>
+        </ul>
+
         <h3>1. 导出为 PDF</h3>
-        <p>点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">在容器终端中导出 PDF</span>
@@ -436,8 +448,9 @@
           <pre class="code-body"><code>docker compose -f .docker/compose.yaml run --rm render</code></pre>
         </div>
 
+        <p>导出完成后，打开 <code>_output/index.pdf</code> 查看论文。</p>
+
         <h3>2. 导出为 Word</h3>
-        <p>如果导师习惯用 Word 看稿，点击 VS Code 顶部菜单栏的 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，在下方弹出的窗口粘贴下面这行命令并按回车：</p>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">在容器终端中导出 Word</span>
@@ -455,7 +468,7 @@
         </div>
         <br />
         <div class="note-bar">
-          导出完成后，在 <code>_output</code> 文件夹里找到 <code>index.docx</code>。用 Microsoft Word 打开后，先等几秒钟让页面分好页，然后<strong>右键点击目录区域 → 选择「更新域」→ 选「更新整个目录」</strong>，目录页码就全部对齐了。</a>
+          导出完成后，在 <code>_output</code> 文件夹里找到 <code>index.docx</code>。用 Microsoft Word 打开后，先等几秒钟让页面分好页，然后<strong>右键点击目录区域 → 选择「更新域」→ 选「更新整个目录」</strong>，目录页码就全部对齐了。
         </div>
       </article>
     </main>
