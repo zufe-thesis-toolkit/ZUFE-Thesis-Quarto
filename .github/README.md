@@ -123,7 +123,7 @@ quarto render index.qmd --to zufe-thesis-docx
 
 ## 三、教程与参考
 
-| 主题 | 小白教程 | 仓库文档 |
+| 主题 | 图文教程 | 仓库文档 |
 | --- | --- | --- |
 | 安装与预览 | [从安装到首次导出](https://quarto.glacia.fun/guide.html) | [Docker 使用](../docs/docker.md) · [本机依赖](../docs/dependency.md) |
 | 封面与参数 | [封面与摘要对照](https://quarto.glacia.fun/docs.html#sec-yaml) | [参数参考](../docs/options.md) |
