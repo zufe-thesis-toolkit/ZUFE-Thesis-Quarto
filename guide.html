@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="./css/tokens.css?v=20261209o" />
   <link rel="stylesheet" href="./css/base.css?v=20261212g" />
-  <link rel="stylesheet" href="./css/docs.css?v=20261212c" />
+  <link rel="stylesheet" href="./css/docs.css?v=20261213a" />
 </head>
 <body>
   <header class="site-header">
@@ -466,10 +466,7 @@
           </div>
           <pre class="code-body"><code>docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx</code></pre>
         </div>
-        <br />
-        <div class="note-bar">
-          导出完成后，在 <code>_output</code> 文件夹里找到 <code>index.docx</code>。用 Microsoft Word 打开后，先等几秒钟让页面分好页，然后<strong>右键点击目录区域 → 选择「更新域」→ 选「更新整个目录」</strong>，目录页码就全部对齐了。
-        </div>
+        <p>导出完成后，用 Microsoft Word 打开 <code>_output/index.docx</code>。等页面排好后，<strong>右键点击目录区域 → 选择「更新域」→ 选择「更新整个目录」</strong>，即可更新目录页码。</p>
       </article>
     </main>
   </div>

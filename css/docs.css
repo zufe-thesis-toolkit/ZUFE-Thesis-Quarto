@@ -209,6 +209,10 @@
   font-size: 0.94rem;
 }
 
+#guide-export .code-panel + p {
+  margin-top: 16px;
+}
+
 .doc-section ul,
 .doc-section ol {
   margin: 0 0 14px;
