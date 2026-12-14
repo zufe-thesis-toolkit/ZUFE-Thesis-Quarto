@@ -2,10 +2,11 @@
 
 The local Dockerfile installs nine original Chinese/Times faces in `/fonts`: 60,061,768 bytes
 from the fixed [sources](sources.json), checked by size, SHA-256 and `fc-scan`.
-Unchanged builds reuse the font layer. Each download has at most three attempts.
-LiSu uses GitHub Raw first. After a network error or incomplete transfer, the remaining
-attempts use GHFast for the same pinned URL. Both routes require the same size, SHA-256
-and PostScript name. A checksum mismatch stops installation.
+Unchanged builds reuse the font layer. LiSu alternates between GitHub Raw and GHFast
+for up to two rounds after network errors or incomplete transfers. The four attempts
+share a 240-second budget. Other downloads use their original URL up to three times.
+Both routes require the same size, SHA-256 and PostScript name. A checksum mismatch
+stops installation.
 The local image and its exported build caches contain fonts and must not be published.
 Automatic installation is only for personal study of environment setup. For regular writing,
 we strongly recommend the native workflow with manually installed fonts licensed for that environment.

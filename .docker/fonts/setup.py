@@ -17,8 +17,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from time import monotonic
 from urllib.parse import urlparse
 from urllib.request import urlopen
+
+SOCKET_TIMEOUT = 60
+MIRRORED_DOWNLOAD_BUDGET = 240
 
 TIMES_FONTS = {
     "times.ttf": ("TimesNewRomanPSMT", "4e98adeff8ccc8ef4e3ece8d4547e288ff85fdc9c7ca711a4599c234874bbe86"),
@@ -43,18 +47,26 @@ def download(source: dict, destination: Path) -> None:
     """Try the original URL first. Only transport failures can switch routes."""
     microsoft = source.get("official_microsoft_source", False)
     primary = source["url"]
-    retry = source.get("fallback_url", primary)
-    for attempt, url in enumerate((primary, retry, retry), start=1):
+    fallback = source.get("fallback_url")
+    routes = (primary, fallback) * 2 if fallback else (primary,) * 3
+    deadline = monotonic() + MIRRORED_DOWNLOAD_BUDGET if fallback else None
+    for attempt, url in enumerate(routes, start=1):
         check_url(url, microsoft)
         host = urlparse(url).hostname
-        print(f"Downloading {source['filename']} from {host} ({source['bytes']} bytes), attempt {attempt}/3",
-              file=sys.stderr, flush=True)
+        label = f"{source['filename']} from {host}, attempt {attempt}/{len(routes)}"
+        print(f"Downloading {label} ({source['bytes']} bytes)", file=sys.stderr, flush=True)
         digest, size = hashlib.sha256(), 0
         try:
-            with urlopen(url, timeout=60) as response:
+            timeout = SOCKET_TIMEOUT if deadline is None else min(SOCKET_TIMEOUT, deadline - monotonic())
+            if timeout <= 0:
+                raise TimeoutError("No time left for another request")
+            with urlopen(url, timeout=timeout) as response:
                 check_url(response.url, microsoft)
                 with destination.open("wb") as output:
-                    while chunk := response.read(1024 * 1024):
+                    # Check progress between socket reads even if the server trickles data.
+                    while chunk := response.read1(1024 * 1024):
+                        if deadline is not None and monotonic() >= deadline:
+                            raise TimeoutError("Download timed out")
                         size += len(chunk)
                         if size > source["bytes"]:
                             raise ValueError(f"Download size mismatch: {source['filename']}")
@@ -63,14 +75,12 @@ def download(source: dict, destination: Path) -> None:
             if size != source["bytes"]:
                 raise OSError("Incomplete response")
         except (OSError, HTTPException) as error:
-            if attempt == 3:
-                raise OSError(
-                    f"{source['filename']} from {host}, attempt {attempt}/3 "
-                    f"({size}/{source['bytes']} bytes): {error}"
-                ) from error
-            if url != retry:
-                print(f"{host} failed for {source['filename']} ({error}). Trying the fallback.",
-                      file=sys.stderr, flush=True)
+            detail = f"{label} ({size}/{source['bytes']} bytes): {error}"
+            if deadline is not None and monotonic() >= deadline:
+                raise TimeoutError(f"{detail} ({MIRRORED_DOWNLOAD_BUDGET}s budget exhausted)") from error
+            if attempt == len(routes):
+                raise OSError(detail) from error
+            print(f"Retrying after failed download: {detail}", file=sys.stderr, flush=True)
             continue
         if digest.hexdigest() != source["sha256"]:
             raise ValueError(f"Download SHA-256 mismatch: {source['filename']}")

@@ -43,7 +43,7 @@ upquote unicode-math
 | 西文正文 | Times New Roman 常规、粗体、斜体、粗斜体 | 历史 corefonts `times32.exe` |
 | 西文无衬线、代码、小型大写等 | Latin Modern | TeX Live 的 `lm` 包 |
 
-Docker 安装隶书时先从 GitHub 直连下载。遇到网络错误或下载中断，剩余两次尝试改走 GHFast 加速。两条线路使用同一版本和校验值，校验失败会停止安装。其他字体仍使用原下载地址。
+Docker 安装隶书时优先直连 GitHub。遇到网络错误或下载中断，按 **GitHub → GHFast → GitHub → GHFast** 的顺序尝试，四次共用 4 分钟。其他字体仍从原地址下载，最多尝试三次。两条线路使用同一版本和校验值，校验失败会停止安装。
 
 > [!CAUTION]
 > 指定字体不随源码、扩展 ZIP 或公共基础镜像分发。请勿发布或分享含字体的本地镜像、归档和构建缓存。Docker 配置仅供个人学习使用，仍需确认 Linux 或容器环境的字体授权。

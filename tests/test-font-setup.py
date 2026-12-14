@@ -64,7 +64,7 @@ class FontInstallerTests(unittest.TestCase):
         self.assertEqual([key for key, row in sources.items() if "fallback_url" in row], ["lisu"])
         self.assertEqual(sources["lisu"]["fallback_url"], "https://ghfast.top/" + sources["lisu"]["url"])
 
-    def test_direct_success_skips_mirror_and_interruption_restarts_on_mirror(self):
+    def test_mirrored_download_alternates_routes_and_restarts_from_zero(self):
         direct = "https://raw.githubusercontent.com/example/font.ttf"
         mirror = "https://ghfast.top/" + direct
         item = source("simli.ttf", self.payload, fallback_url=mirror)
@@ -73,13 +73,54 @@ class FontInstallerTests(unittest.TestCase):
         for responses, order in (
             ([Response(self.payload, direct)], [direct]),
             ([TimeoutError(), Response(self.payload, mirror)], [direct, mirror]),
-            ([Response(self.payload[:3], direct), OSError(), Response(self.payload, mirror)],
-             [direct, mirror, mirror]),
+            ([Response(self.payload[:3], direct), OSError(), Response(self.payload, direct)],
+             [direct, mirror, direct]),
+            ([TimeoutError(), OSError(), TimeoutError(), Response(self.payload, mirror)],
+             [direct, mirror, direct, mirror]),
         ):
             with self.subTest(order=order), patch.object(setup, "urlopen", side_effect=responses) as network:
                 setup.download(item, target)
                 self.assertEqual([call.args[0] for call in network.call_args_list], order)
                 self.assertEqual(target.read_bytes(), self.payload)
+
+        with patch.object(setup, "urlopen", side_effect=TimeoutError("offline")) as network:
+            with self.assertRaisesRegex(OSError, "simli.ttf from ghfast.top, attempt 4/4"):
+                setup.download(item, target)
+            self.assertEqual([call.args[0] for call in network.call_args_list], [direct, mirror] * 2)
+
+    def test_mirrored_download_shares_one_time_budget(self):
+        item = source("simli.ttf", self.payload, fallback_url="https://ghfast.top/font")
+        now = 0
+
+        def stalled(url, timeout):
+            nonlocal now
+            now += 220 if now == 0 else timeout
+            raise TimeoutError("stalled")
+
+        with patch.object(setup, "monotonic", side_effect=lambda: now), patch.object(
+            setup, "urlopen", side_effect=stalled
+        ) as network:
+            with self.assertRaisesRegex(OSError, "simli.ttf.*240"):
+                setup.download(item, self.directory / "font")
+            self.assertEqual([call.kwargs["timeout"] for call in network.call_args_list], [60, 20])
+
+    def test_slow_response_cannot_reset_the_mirror_budget(self):
+        now = 0
+
+        class Trickle(Response):
+            def read1(self, size):
+                nonlocal now
+                now += 40
+                return super().read1(1)
+
+        item = source("simli.ttf", self.payload, fallback_url="https://ghfast.top/font")
+        with patch.object(setup, "monotonic", side_effect=lambda: now), patch.object(
+            setup, "urlopen", return_value=Trickle(self.payload)
+        ) as network:
+            with self.assertRaisesRegex(TimeoutError, "240s budget exhausted"):
+                setup.download(item, self.directory / "font")
+            self.assertEqual(now, 240)
+            network.assert_called_once()
 
     def test_mirror_does_not_bypass_hash_or_https(self):
         mirror = "https://ghfast.top/https://raw.githubusercontent.com/example/font.ttf"
