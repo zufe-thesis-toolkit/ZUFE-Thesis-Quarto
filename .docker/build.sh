@@ -11,11 +11,20 @@ case "${1:-}" in
     *) echo 'Usage: .docker/build.cmd [--render]' >&2; exit 2 ;;
 esac
 cd "$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
-platform=${DOCKER_DEFAULT_PLATFORM:-$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')}
+command -v docker >/dev/null || { echo 'Docker CLI not found. Install Docker and check PATH.' >&2; exit 1; }
+server=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}') || {
+    echo 'Cannot reach Docker. Start Docker Desktop or Docker Engine and check the active context.' >&2
+    exit 1
+}
+platform=${DOCKER_DEFAULT_PLATFORM:-$server}
 case "$platform" in
     linux/amd64|linux/arm64) ;;
     *) echo "Unsupported Docker platform: $platform" >&2; exit 1 ;;
 esac
+if [ "${1:-}" = --render ] && ! docker compose version >/dev/null 2>&1; then
+    echo 'Docker Compose is required for --render. Install the Compose plugin and run docker compose version.' >&2
+    exit 1
+fi
 base=$(sed -n 's/^ARG BASE_IMAGE=//p' .docker/Dockerfile.local)
 case "$base" in
     *@sha256:*) ;;

@@ -10,7 +10,7 @@
 > [!NOTE]
 > 实时预览可选。只需导出文件时，启动 Docker，解压模板，直接使用[命令行](#二命令行)。
 
-1. 启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。Linux 也可使用 Docker Engine 和 `curl`。
+1. 启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。Linux 也可使用 Docker Engine 和 `curl`。使用 `--render` 或日常 Compose 命令时还需 [Compose 插件](https://docs.docker.com/compose/install/linux/)。
 2. 解压 [`zufe-thesis.zip`](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip) 或克隆仓库。在 VS Code 打开含 `index.qmd`、`.devcontainer/` 和 `.docker/` 的目录。
 3. 执行 `Dev Containers: Reopen in Container`，等待镜像构建和 `quarto.quarto` 扩展安装完成。
 4. 打开 `index.qmd`，点击 **Preview**。侧边显示 PDF，文件保存在 `_output/index.pdf`。
@@ -19,11 +19,13 @@
 
 ### 2.1 首次构建
 
-在系统终端进入解压后的项目根目录。以下命令自动选择镜像源、构建本地镜像并生成 `_output/index.pdf`。
+在系统终端进入解压后的项目根目录。以下命令先检查 Docker 引擎和 Compose，再自动选择镜像源、构建本地镜像并生成 `_output/index.pdf`。
 
 ```sh
 ./.docker/build.cmd --render
 ```
+
+启动失败时，用 `docker version` 确认能看到 Server 信息，再用 `docker compose version` 检查插件。只构建镜像可运行 `./.docker/build.cmd`，无需 Compose。
 
 ### 2.2 日常导出
 

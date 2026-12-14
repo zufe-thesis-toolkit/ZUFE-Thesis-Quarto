@@ -8,13 +8,31 @@ if not "%~1"=="" if not "%~1"=="--render" if not "%~1"=="--editor" goto usage
 if not "%~2"=="" goto usage
 pushd "%~dp0.." || exit /b 1
 set "status=1"
+where docker >nul 2>&1
+if errorlevel 1 (
+  echo Docker CLI not found. Install Docker and check PATH. >&2
+  goto done
+)
+set "server="
+for /f "delims=" %%P in ('docker version --format "{{.Server.Os}}/{{.Server.Arch}}"') do set "server=%%P"
+if not defined server (
+  echo Cannot reach Docker. Start Docker Desktop or Docker Engine and check the active context. >&2
+  goto done
+)
 set "platform=%DOCKER_DEFAULT_PLATFORM%"
-if not defined platform for /f "delims=" %%P in ('docker version --format "{{.Server.Os}}/{{.Server.Arch}}"') do set "platform=%%P"
+if not defined platform set "platform=%server%"
 if "%platform%"=="linux/amd64" goto platform_ready
 if "%platform%"=="linux/arm64" goto platform_ready
 echo Unsupported Docker platform: %platform% >&2
 goto done
 :platform_ready
+if defined render (
+  call docker compose version >nul 2>&1
+  if errorlevel 1 (
+    echo Docker Compose is required for --render. Install the Compose plugin and run docker compose version. >&2
+    goto done
+  )
+)
 set "base_image="
 for /f "usebackq tokens=1,* delims==" %%A in (".docker\Dockerfile.local") do if "%%A"=="ARG BASE_IMAGE" set "base_image=%%B"
 if not defined base_image goto unpinned

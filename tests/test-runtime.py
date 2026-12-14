@@ -148,7 +148,11 @@ if tool == 'curl':
         sys.exit(-status)
     print(status, end='')
 elif args[0] == 'version':
+    if config.get('engine_down'):
+        sys.exit(1)
     print('linux/arm64')
+elif args == ['compose', 'version']:
+    sys.exit(config.get('compose_exit', 0))
 elif args[:2] == ['image', 'inspect']:
     if args[-1] not in cached:
         sys.exit(1)
@@ -244,6 +248,25 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(removed, [["image", "rm", f"{registry}/{self.base}"]]
                          if registry and not keep_reference else [])
 
+    def test_engine_is_required_even_with_platform_override(self):
+        for env in ({}, {"DOCKER_DEFAULT_PLATFORM": "linux/amd64"}):
+            with self.subTest(env=env):
+                result = self.run_bootstrap({"engine_down": True}, environment=env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Cannot reach Docker", result.stderr)
+                self.assertEqual([call["args"][0] for call in self.calls], ["version"])
+
+    def test_missing_compose_only_blocks_render_before_any_download(self):
+        config = {"compose_exit": 1, "cached": {self.local_base: "linux/arm64"}}
+        result = self.run_bootstrap(config, arguments=("--render",))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Compose is required", result.stderr)
+        self.assertEqual([call["args"][0] for call in self.calls], ["version", "compose"])
+        for args in ((), ("--editor",)):
+            result = self.run_bootstrap(config, arguments=args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.commands("compose"), [])
+
     def test_cached_digest_skips_probes_and_pulls(self):
         registry = self.REGISTRIES[1]
         result = self.run_bootstrap({"cached": {f"{registry}/{self.base}": "linux/arm64"}})
@@ -338,7 +361,7 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(len(self.commands("curl")), 1)
         self.assertEqual(len(self.commands("pull")), 1)
         self.assert_selected("ghcr.io")
-        self.assertEqual(self.commands("compose"), [])
+        self.assertEqual(self.commands("compose"), [["compose", "version"]])
 
     def test_forced_registry_and_custom_image_are_used_for_render(self):
         result = self.run_bootstrap({"probes": {"ghcr.nju.edu.cn": 200}}, arguments=("--render",),
@@ -350,8 +373,9 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(remote_inspects, [f"ghcr.nju.edu.cn/{self.base}"])
         self.assertEqual([args[-1] for args in self.commands("curl")], ["https://ghcr.nju.edu.cn/v2/"])
         self.assert_selected("ghcr.nju.edu.cn", "zufe-custom:preview")
-        self.assertEqual(self.commands("compose"), [["compose", "-f", ".docker/compose.yaml", "run", "--rm", "render"]])
-        self.assertEqual([call["image"] for call in self.calls if call["args"][0] == "compose"], ["zufe-custom:preview"])
+        self.assertEqual(self.commands("compose"), [["compose", "version"],
+                                                  ["compose", "-f", ".docker/compose.yaml", "run", "--rm", "render"]])
+        self.assertEqual(self.calls[-1]["image"], "zufe-custom:preview")
 
     def test_editor_keeps_its_configured_image_when_cli_override_is_set(self):
         result = self.run_bootstrap({"probes": {"ghcr.io": 200}}, arguments=("--editor",),
