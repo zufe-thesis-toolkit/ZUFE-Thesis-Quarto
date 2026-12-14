@@ -32,6 +32,16 @@ case "$base" in
 esac
 digest=${base##*@}
 local_base=zufe-quarto-base:local@$digest
+if [ "${1:-}" = --editor ]; then
+    cached=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ZUFE_QUARTO_IMAGE" 2>/dev/null) || cached=
+    if [ "$cached" = "$platform" ] && docker run --rm --pull never --network none --platform "$platform" \
+            --mount "type=bind,source=$PWD/.docker,target=/inputs,readonly" -w /inputs \
+            --entrypoint sha256sum "$ZUFE_QUARTO_IMAGE" --check --status "/opt/zufe/inputs-$digest.sha256"; then
+        echo "Using verified editor image: $ZUFE_QUARTO_IMAGE"
+        exit 0
+    fi
+    echo 'Editor image missing or build inputs changed. Checking the base image.'
+fi
 registries=${ZUFE_BASE_REGISTRY:-$(cat .docker/registries.txt)}
 if [ -n "${ZUFE_BASE_REGISTRY:-}" ]; then
     case "$registries" in *[[:space:]]*) echo 'Specify a single registry.' >&2; exit 1 ;; esac

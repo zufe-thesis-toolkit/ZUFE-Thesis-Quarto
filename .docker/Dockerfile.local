@@ -13,15 +13,25 @@ RUN --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/zufe-font-setup.
 COPY .docker/fonts/README.md /opt/zufe/fonts/README.md
 COPY .docker/fonts/licenses/corefonts.txt /opt/zufe/fonts/licenses/corefonts.txt
 COPY .docker/Dockerfile.local /opt/zufe/
-RUN python3 - <<'PYBUILD'
+ARG BASE_REF
+RUN --mount=type=bind,source=.docker,target=/tmp/inputs,readonly python3 - <<'PYBUILD'
 import hashlib
 import json
+import os
 import pathlib
 import subprocess
 
 Path = pathlib.Path
 root = Path('/opt/zufe')
 paths = [root / name for name in ('Dockerfile.local', 'debian-packages.txt', 'tool-downloads.json')]
+# Include the mounted font installer and pin the manifest to the actual base digest.
+base = os.environ['BASE_REF'].partition('@')[2]
+if base.startswith('sha256:'):
+    manifest = root / f'inputs-{base}.sha256'
+    inputs = ('Dockerfile.local', 'fonts.conf', 'fonts/setup.py', 'fonts/sources.json',
+              'fonts/README.md', 'fonts/licenses/corefonts.txt')
+    manifest.write_bytes(subprocess.check_output(['sha256sum', *inputs], cwd='/tmp/inputs'))
+    paths.append(manifest)
 paths.append(Path('/etc/fonts/conf.d/99-zufe-fonts.conf'))
 paths.extend(path for folder in (root / 'fonts', Path('/fonts'))
              for path in folder.rglob('*') if path.is_file() and '__pycache__' not in path.parts)

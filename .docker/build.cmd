@@ -41,6 +41,16 @@ set "digest=%base_image:*@=%"
 set "local_base=zufe-quarto-base:local@%digest%"
 set "image=%ZUFE_QUARTO_IMAGE%"
 if not defined image set "image=zufe-quarto:local"
+if not "%~1"=="--editor" goto select_base
+set "editor_platform="
+for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%image%" 2^>nul') do set "editor_platform=%%P"
+if not "%editor_platform%"=="%platform%" goto select_base
+call docker run --rm --pull never --network none --platform "%platform%" --mount "type=bind,source=%CD%\.docker,target=/inputs,readonly" -w /inputs --entrypoint sha256sum "%image%" --check --status "/opt/zufe/inputs-%digest%.sha256"
+if errorlevel 1 goto select_base
+echo Using verified editor image: %image%
+set "status=0"
+goto done
+:select_base
 set "selected="
 set "registry_error="
 if defined ZUFE_BASE_REGISTRY (

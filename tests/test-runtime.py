@@ -42,6 +42,17 @@ class RuntimeMetadataTests(unittest.TestCase):
         self.assertTrue(self.receipt["versions"]["uv"].startswith(
             "uv " + self.receipt["tools"]["uv"]["version"]))
 
+    def test_editor_manifest_matches_pinned_base_and_build_inputs(self):
+        folder = ROOT / ".docker"
+        base = next(line.split("@")[1] for line in (folder / "Dockerfile.local").read_text().splitlines()
+                    if line.startswith("ARG BASE_IMAGE="))
+        manifest = RUNTIME / f"inputs-{base}.sha256"
+        self.assertIn(str(manifest), self.receipt["files_sha256"])
+        entries = {line.split("  ", 1)[1] for line in manifest.read_text().splitlines()}
+        self.assertEqual(entries, {"Dockerfile.local", "fonts.conf", "fonts/setup.py", "fonts/sources.json",
+                                   "fonts/README.md", "fonts/licenses/corefonts.txt"})
+        subprocess.run(["sha256sum", "--check", "--status", str(manifest)], cwd=folder, check=True)
+
     def test_runtime_sources_match_receipt(self):
         recorded = self.receipt["files_sha256"]
         required = {
@@ -153,6 +164,8 @@ elif args[0] == 'version':
     print('linux/arm64')
 elif args == ['compose', 'version']:
     sys.exit(config.get('compose_exit', 0))
+elif args[0] == 'run':
+    sys.exit(config.get('verify_exit', 0))
 elif args[:2] == ['image', 'inspect']:
     if args[-1] not in cached:
         sys.exit(1)
@@ -392,6 +405,27 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(self.commands("compose"), [["compose", "version"],
                                                   ["compose", "-f", ".docker/compose.yaml", "run", "--rm", "render"]])
         self.assertEqual(self.calls[-1]["image"], "zufe-custom:preview")
+
+    def test_verified_editor_needs_no_base_or_network(self):
+        image = "zufe-quarto:local"
+        result = self.run_bootstrap({"cached": {image: "linux/arm64"}}, arguments=("--editor",))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([c["args"][0] for c in self.calls], ["version", "image", "run"])
+        verify = self.commands("run")[0]
+        self.assertEqual(verify[verify.index("--network") + 1], "none")
+        self.assertEqual(verify[verify.index("--pull") + 1], "never")
+        self.assertTrue(verify[verify.index("--mount") + 1].endswith("target=/inputs,readonly"))
+        self.assertIn(image, verify)
+        self.assertEqual(verify[-1], f"/opt/zufe/inputs-{self.base.split('@')[1]}.sha256")
+
+    def test_editor_rebuilds_after_changed_inputs_or_wrong_architecture(self):
+        for arch in ("linux/arm64", "linux/amd64"):
+            with self.subTest(arch=arch):
+                result = self.run_bootstrap({"cached": {"zufe-quarto:local": arch, self.local_base: "linux/arm64"},
+                                             "verify_exit": 1}, arguments=("--editor",))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(self.commands("run")), int(arch == "linux/arm64"))
+                self.assert_selected(None)
 
     def test_editor_keeps_its_configured_image_when_cli_override_is_set(self):
         result = self.run_bootstrap({"probes": {"ghcr.io": 200}}, arguments=("--editor",),

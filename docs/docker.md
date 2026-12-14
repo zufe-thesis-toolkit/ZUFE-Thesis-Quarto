@@ -15,6 +15,8 @@
 3. 执行 `Dev Containers: Reopen in Container`，等待镜像构建和 `quarto.quarto` 扩展安装完成。
 4. 打开 `index.qmd`，点击 **Preview**。侧边显示 PDF，文件保存在 `_output/index.pdf`。
 
+重新打开时，启动脚本先离线核对完整镜像的架构、基础镜像摘要和构建文件。匹配后直接复用，即使基础镜像已清理也能启动。旧镜像缺少校验清单或构建配置已变化时，需要重新构建。首次安装 VS Code 扩展仍需联网。
+
 ## 二、命令行
 
 ### 2.1 首次构建
@@ -49,7 +51,7 @@ docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd -
 本地镜像建好后，在项目根目录运行以下命令即可断网生成 PDF。
 
 ```sh
-docker run --rm --init --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local
+docker run --rm --init --pull never --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local
 ```
 
 ## 四、镜像与选源
