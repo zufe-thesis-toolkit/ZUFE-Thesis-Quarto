@@ -44,10 +44,16 @@ docker compose -f .docker/compose.yaml run --rm render
 docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx
 ```
 
-渲染其他文件时，在 `render` 服务名后追加命令，如 `quarto render other.qmd --to zufe-thesis-pdf`。可用 `ZUFE_PROJECT_DIR` 指定写作目录，`ZUFE_QUARTO_IMAGE` 指定命令行使用的镜像。
+渲染其他文件时，在 `render` 服务名后追加命令，如 `quarto render other.qmd --to zufe-thesis-pdf`。可用 `ZUFE_QUARTO_IMAGE` 指定命令行使用的镜像。
 
 > [!TIP]
 > 已进入开发容器时，可直接运行 `quarto render index.qmd` 或 `quarto render index.qmd --to zufe-thesis-docx`。打开 `_output/index.docx` 时，桌面 Word 仍需[本机字体](docx.md#二环境要求)。
+
+### 2.3 挂载其他写作目录
+
+在当前项目写作时，无需设置 `ZUFE_PROJECT_DIR`。如需挂载其他项目，请用绝对路径指定包含 `index.qmd` 的目录。例如在 Linux 终端运行 `export ZUFE_PROJECT_DIR="/home/lin/毕业论文 初稿"`，再执行导出命令。
+
+相对路径以 `.docker/compose.yaml` 所在目录为准。`.` 指向 `.docker/`，默认值 `..` 才指向项目根目录。可运行 `docker compose -f .docker/compose.yaml config`，在 `volumes` 中确认挂载到 `/work` 的 `source`。此命令只显示配置，不会导出文件。
 
 ## 三、离线渲染
 
