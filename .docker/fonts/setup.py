@@ -8,7 +8,9 @@ names before any font is installed.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import hashlib
 from http.client import HTTPException
 import json
@@ -43,6 +45,27 @@ def check_url(url: str, microsoft: bool) -> None:
         raise ValueError("Downloads require HTTPS and Microsoft fonts require a Microsoft host")
 
 
+class TransferError(Exception):
+    """A network failure or a truncated response that can be retried."""
+
+
+def response_chunks(url: str, microsoft: bool, deadline: float | None) -> Iterator[bytes]:
+    """Keep connection and read errors separate from local file errors."""
+    try:
+        timeout = SOCKET_TIMEOUT if deadline is None else min(SOCKET_TIMEOUT, deadline - monotonic())
+        if timeout <= 0:
+            raise TimeoutError("No time left for another request")
+        with urlopen(url, timeout=timeout) as response:
+            check_url(response.url, microsoft)
+            # Check progress between socket reads even if the server trickles data.
+            while chunk := response.read1(1024 * 1024):
+                if deadline is not None and monotonic() >= deadline:
+                    raise TimeoutError("Download timed out")
+                yield chunk
+    except (OSError, HTTPException) as error:
+        raise TransferError(str(error)) from error
+
+
 def download(source: dict, destination: Path) -> None:
     """Try the original URL first. Only transport failures can switch routes."""
     microsoft = source.get("official_microsoft_source", False)
@@ -57,24 +80,19 @@ def download(source: dict, destination: Path) -> None:
         print(f"Downloading {label} ({source['bytes']} bytes)", file=sys.stderr, flush=True)
         digest, size = hashlib.sha256(), 0
         try:
-            timeout = SOCKET_TIMEOUT if deadline is None else min(SOCKET_TIMEOUT, deadline - monotonic())
-            if timeout <= 0:
-                raise TimeoutError("No time left for another request")
-            with urlopen(url, timeout=timeout) as response:
-                check_url(response.url, microsoft)
-                with destination.open("wb") as output:
-                    # Check progress between socket reads even if the server trickles data.
-                    while chunk := response.read1(1024 * 1024):
-                        if deadline is not None and monotonic() >= deadline:
-                            raise TimeoutError("Download timed out")
-                        size += len(chunk)
-                        if size > source["bytes"]:
-                            raise ValueError(f"Download size mismatch: {source['filename']}")
-                        digest.update(chunk)
-                        output.write(chunk)
+            with destination.open("wb") as output, closing(response_chunks(url, microsoft, deadline)) as chunks:
+                for chunk in chunks:
+                    size += len(chunk)
+                    if size > source["bytes"]:
+                        raise ValueError(f"Download size mismatch: {source['filename']}")
+                    output.write(chunk)
+                    digest.update(chunk)
             if size != source["bytes"]:
-                raise OSError("Incomplete response")
-        except (OSError, HTTPException) as error:
+                raise TransferError("Incomplete response")
+        except OSError as error:
+            message = f"Cannot write {source['filename']}: {error.strerror or error}"
+            raise OSError(error.errno, message, str(destination)) from error
+        except TransferError as error:
             detail = f"{label} ({size}/{source['bytes']} bytes): {error}"
             if deadline is not None and monotonic() >= deadline:
                 raise TimeoutError(f"{detail} ({MIRRORED_DOWNLOAD_BUDGET}s budget exhausted)") from error
