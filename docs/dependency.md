@@ -60,6 +60,8 @@ times.ttf   timesbd.ttf  timesi.ttf  timesbi.ttf
 
 模板优先读取这些文件，缺项时按原字体名查找系统字体，仍找不到则报错。Latin Modern 由 TeX 提供。
 
+切换字体后，入口文件旁可能仍有旧副本。若看到 `[ZUFE-FONTS]`，请按[项目字体排查说明](docker.md#五切换到-docker-后仍在用旧字体)核对原件和副本。
+
 > [!IMPORTANT]
 > 更新扩展会清除自行放入的字体，请先备份。
 

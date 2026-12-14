@@ -85,3 +85,16 @@ docker run --rm --init --pull never --network none --mount "type=bind,source=$PW
 如果 Docker 使用了单独的代理，终端探测可能失败。可在构建前设置 `ZUFE_BASE_REGISTRY`，值为 `ghcr.io`、`ghcr.nju.edu.cn` 或 `m.daocloud.io/ghcr.io` 之一。指定后只用该站，即使探测失败也会让 Docker 尝试拉取一次。取消该变量即可恢复自动选源。
 
 安装字体使用[独立的下载地址](dependency.md#二字体与许可)。此时请按报错中的文件名和来源排查。开发验收见[贡献指南](../.github/CONTRIBUTING.md#三验证改动)。
+
+## 五、切换到 Docker 后仍在用旧字体
+
+Docker 会挂载整个论文目录。生成 PDF 时，模板优先使用项目字体，缺项才查找容器内的字体。重建镜像不会清除项目里的旧文件。
+
+看到 `[ZUFE-FONTS]` 时，请区分两处目录。
+
+| 位置 | 用途 |
+| --- | --- |
+| `_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/` | 自行放入的字体原件。`_extensions/` 下可能多一层作者目录 |
+| 入口文件旁的 `zufe-quarto-assets/fonts/` | Quarto 生成的副本。移走原件后，旧副本仍可能生效 |
+
+提示只列出渲染前仅存在于生成目录、或与原件内容不同的文件。若希望完全使用镜像字体，先在全新解压的模板中验证，再备份并移出两处目录中自行添加的字体及其副本。若要保留自备字体，请保留原件，备份并移出有疑问的副本后重新导出。

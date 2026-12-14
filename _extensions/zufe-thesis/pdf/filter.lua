@@ -3,6 +3,7 @@ local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
 local review = dofile(pandoc.path.join({directory, "../shared/review.lua"}))
 local review_pdf = dofile(pandoc.path.join({directory, "review.lua"}))
+local check_fonts = dofile(pandoc.path.join({directory, "fonts.lua"}))
 
 -- Quarto writes raw references, but Pandoc escapes non-ASCII identifiers for
 -- headings, tables and equations. Ask the same writer for the target spelling.
@@ -195,7 +196,11 @@ return {{Meta = thesis.configure, Pandoc = thesis.warn_deep_headings, Note = pro
     end
   end}, {Pandoc = thesis.arrange},
   {Table = style_table, CodeBlock = style_code, Meta = function(meta)
-    if FORMAT == "latex" then return review_pdf(meta, directory, review, thesis.execution_format) end
+    if FORMAT == "latex" then
+      local notice = check_fonts(directory, pandoc.path.directory(quarto.doc.input_file))
+      if notice then io.stderr:write(notice .. "\n") end
+      return review_pdf(meta, directory, review, thesis.execution_format)
+    end
   end},
   {Pandoc = balance_displays},
   {Para = wrap_prose, Plain = wrap_prose, Code = function(code)
