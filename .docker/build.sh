@@ -33,6 +33,9 @@ esac
 digest=${base##*@}
 local_base=zufe-quarto-base:local@$digest
 registries=${ZUFE_BASE_REGISTRY:-$(cat .docker/registries.txt)}
+if [ -n "${ZUFE_BASE_REGISTRY:-}" ]; then
+    case "$registries" in *[[:space:]]*) echo 'Specify a single registry.' >&2; exit 1 ;; esac
+fi
 selected=
 # The identical digest can be reused regardless of which registry supplied it.
 for registry in $registries; do
@@ -52,24 +55,29 @@ if [ -z "$selected" ]; then
     if [ "$cached" = "$platform" ]; then selected=$local_base; fi
 fi
 if [ -z "$selected" ]; then
-    command -v curl >/dev/null || { echo 'Install curl to probe image registries' >&2; exit 1; }
+    if [ -z "${ZUFE_BASE_REGISTRY:-}" ] && ! command -v curl >/dev/null; then
+        echo 'Install curl for automatic selection or set ZUFE_BASE_REGISTRY.' >&2
+        exit 1
+    fi
     for registry in $registries; do
-        echo "Probing $registry (6 seconds maximum)"
-        if status=$(curl --disable --silent --show-error --connect-timeout 6 --max-time 6 \
-                --output /dev/null --write-out '%{http_code}' "https://${registry%%/*}/v2/"); then
-            case "$status" in
-                200|401)
-                    # Only the small probe is timed. A full pull may take minutes.
-                    if docker pull --platform "$platform" "$registry/$base"; then
-                        selected=$registry/$base
-                        break
-                    fi ;;
-            esac
+        echo "Checking registry endpoint: $registry (6 seconds maximum)"
+        probe_exit=0
+        status=$(curl --disable --silent --show-error --connect-timeout 6 --max-time 6 \
+            --output /dev/null --write-out '%{http_code}' "https://${registry%%/*}/v2/") || probe_exit=$?
+        if [ "$probe_exit" != 0 ] || { [ "$status" != 200 ] && [ "$status" != 401 ]; }; then
+            echo "Registry probe failed: $registry (curl $probe_exit, HTTP $status)." >&2
+            [ -n "${ZUFE_BASE_REGISTRY:-}" ] || continue
+            echo 'Trying the explicitly selected registry through Docker.' >&2
         fi
-        echo "Registry unavailable: $registry; trying the next entry" >&2
+        echo "Pulling pinned base $registry/$base for $platform. Image layers may take several minutes."
+        if docker pull --platform "$platform" "$registry/$base"; then
+            selected=$registry/$base
+            break
+        fi
+        echo "Docker could not pull the pinned image from $registry." >&2
     done
 fi
-[ -n "$selected" ] || { echo 'No base-image registry is available' >&2; exit 1; }
+[ -n "$selected" ] || { echo 'No base image available. Check the Docker proxy or set ZUFE_BASE_REGISTRY.' >&2; exit 1; }
 docker tag "$selected" zufe-quarto-base:local
 cached=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$local_base" 2>/dev/null) || cached=
 if [ "$cached" = "$platform" ]; then

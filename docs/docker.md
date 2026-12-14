@@ -62,4 +62,8 @@ docker run --rm --init --network none --mount "type=bind,source=$PWD,target=/wor
 
 启动脚本优先复用平台和摘要匹配的基础镜像，否则依次探测 **GHCR → 南大 → DaoCloud**，无需登录。各来源使用相同摘要。
 
-每站的 **6 秒** 超时仅限连接探测。探测或拉取失败时换源，字体安装等构建错误直接报错。开发验收见[贡献指南](../.github/CONTRIBUTING.md#三验证改动)。
+每站的 **6 秒** 超时仅限终端的连接探测。探测成功后，Docker 才会请求指定版本、下载镜像层，这一步可能需要几分钟。自动模式下探测或拉取失败会换源。
+
+如果 Docker 使用了单独的代理，终端探测可能失败。可在构建前设置 `ZUFE_BASE_REGISTRY`，值为 `ghcr.io`、`ghcr.nju.edu.cn` 或 `m.daocloud.io/ghcr.io` 之一。指定后只用该站，即使探测失败也会让 Docker 尝试拉取一次。取消该变量即可恢复自动选源。
+
+安装字体使用[独立的下载地址](dependency.md#二字体与许可)。此时请按报错中的文件名和来源排查。开发验收见[贡献指南](../.github/CONTRIBUTING.md#三验证改动)。

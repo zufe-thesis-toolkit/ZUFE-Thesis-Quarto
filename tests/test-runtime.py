@@ -355,6 +355,22 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(self.commands("pull"), [])
         self.assertEqual(self.commands("build"), [])
 
+    def test_explicit_registry_allows_one_engine_pull_after_probe_failure(self):
+        registry = self.REGISTRIES[2]
+        image = f"{registry}/{self.base}"
+        for fails in ([], [image]):
+            with self.subTest(fails=fails):
+                result = self.run_bootstrap({"probes": {"m.daocloud.io": -28}, "pull_fail": fails},
+                                            environment={"ZUFE_BASE_REGISTRY": registry})
+                self.assertEqual(result.returncode == 0, not fails)
+                self.assertIn("Registry probe failed", result.stderr)
+                self.assertEqual(self.commands("pull"), [["pull", "--platform", "linux/arm64", image]])
+                if fails:
+                    self.assertIn("could not pull", result.stderr)
+                    self.assertEqual(self.commands("build"), [])
+                else:
+                    self.assert_selected(registry)
+
     def test_font_build_failure_does_not_switch_registry_or_render(self):
         result = self.run_bootstrap({"probes": {"ghcr.io": 200}, "build_exit": 47}, arguments=("--render",))
         self.assertEqual(result.returncode, 47, result.stdout + result.stderr)

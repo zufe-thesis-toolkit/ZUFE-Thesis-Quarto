@@ -52,16 +52,20 @@ if defined registry_error goto done
 if defined selected goto build
 for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture}}" "%local_base%" 2^>nul') do if "%%P"=="%platform%" set "selected=%local_base%"
 if defined selected goto build
-where curl >nul 2>&1
-if errorlevel 1 echo curl is required for registry connection probes. >&2
-if errorlevel 1 goto done
+if not defined ZUFE_BASE_REGISTRY (
+  where curl >nul 2>&1
+  if errorlevel 1 (
+    echo Install curl for automatic selection or set ZUFE_BASE_REGISTRY. >&2
+    goto done
+  )
+)
 if defined ZUFE_BASE_REGISTRY (
   call :pull "%ZUFE_BASE_REGISTRY%"
 ) else (
   for /f "usebackq eol=# delims=" %%R in (".docker\registries.txt") do if not defined selected call :pull "%%R"
 )
 if defined selected goto build
-echo No configured registry could supply the pinned base image. >&2
+echo No base image available. Check the Docker proxy or set ZUFE_BASE_REGISTRY. >&2
 goto done
 :build
 call docker tag "%selected%" zufe-quarto-base:local
@@ -105,6 +109,7 @@ for /f "delims=" %%P in ('docker image inspect --format "{{.Os}}/{{.Architecture
 exit /b 0
 :pull
 set "registry=%~1"
+echo Checking registry endpoint: %registry% ^(6 seconds maximum^)
 for /f "tokens=1 delims=/" %%H in ("%registry%") do set "probe_host=%%H"
 set "probe_file=%TEMP%\zufe-registry-%RANDOM%-%RANDOM%.txt"
 call curl --disable --silent --show-error --connect-timeout 6 --max-time 6 --output NUL --write-out "%%%%{http_code}" "https://%probe_host%/v2/" > "%probe_file%" 2>nul
@@ -117,9 +122,14 @@ if "%probe_status%"=="200" goto download
 if "%probe_status%"=="401" goto download
 :probe_failed
 echo Registry probe failed: %registry% ^(curl %probe_exit%, HTTP %probe_status%^). >&2
-exit /b 0
+if not defined ZUFE_BASE_REGISTRY exit /b 0
+echo Trying the explicitly selected registry through Docker. >&2
 :download
-echo Pulling the pinned base image from %registry%.
+echo Pulling pinned base %registry%/%base_image% for %platform%. Image layers may take several minutes.
 call docker pull --platform "%platform%" "%registry%/%base_image%"
-if "%errorlevel%"=="0" set "selected=%registry%/%base_image%"
+if errorlevel 1 (
+  echo Docker could not pull the pinned image from %registry%. >&2
+) else (
+  set "selected=%registry%/%base_image%"
+)
 exit /b 0
