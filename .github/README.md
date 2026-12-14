@@ -40,6 +40,8 @@
    ./.docker/build.cmd --render
    ```
 
+   若 macOS 或 Linux 提示脚本无执行权限，请按[解压后的权限说明](../docs/docker.md#21-首次构建)处理。
+
 3. 打开 `_output/index.pdf` 查看示例。修改论文后，用[日常导出命令](../docs/docker.md#22-日常导出)重新生成 PDF，无需重建镜像。
 
 > [!TIP]

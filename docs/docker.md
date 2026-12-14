@@ -29,6 +29,11 @@
 
 启动失败时，用 `docker version` 确认能看到 Server 信息，再用 `docker compose version` 检查插件。只构建镜像可运行 `./.docker/build.cmd`，无需 Compose。
 
+若 macOS 或 Linux 解压后运行 `./.docker/build.cmd` 就提示 `Permission denied`，可按以下步骤处理。Windows 仍使用 `.\.docker\build.cmd --render`。
+
+1. 在项目根目录运行 `ls -l .docker/build.cmd`。若当前用户缺少执行权限，运行 `chmod u+x .docker/build.cmd`。
+2. 重试命令或重新打开开发容器。只需在终端导出时，也可运行 `sh .docker/build.sh --render`。若磁盘禁止执行脚本，请将项目移到允许执行的目录。
+
 > [!TIP]
 > 原生 Linux 上，若论文目录归当前用户所有，但创建 `/work/.quarto` 或写入 `_output/` 时提示 `Permission denied`，请在同一终端运行 `export ZUFE_USER="$(id -u):$(id -g)"` 后重试。Compose 将以你的用户和组编号导出文件。
 
