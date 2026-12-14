@@ -6,6 +6,9 @@
 *.sh text eol=lf
 *.cmd text eol=lf
 *.py text eol=lf
+# The POSIX bootstrap reads both files as shell input on mixed Windows/WSL checkouts.
+.docker/registries.txt text eol=lf
+.docker/Dockerfile.local text eol=lf
 
 # Preserve vendored upstream bytes, including their original whitespace.
 _extensions/zufe-thesis/pdf/zufe-quarto.cls -whitespace
