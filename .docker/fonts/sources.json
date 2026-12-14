@@ -58,6 +58,7 @@
   },
   "lisu": {
     "url": "https://raw.githubusercontent.com/wuhongyi/fonts/e8383f638f73a30263ad48511b13f10fb468bdc1/simli.ttf",
+    "fallback_url": "https://ghfast.top/https://raw.githubusercontent.com/wuhongyi/fonts/e8383f638f73a30263ad48511b13f10fb468bdc1/simli.ttf",
     "sha256": "e5a3a1e2e2cb6fee66d1e7f821b5c04f3ad7792f1e5b3cac545c2e52173e908d",
     "filename": "simli.ttf",
     "bytes": 9223160,

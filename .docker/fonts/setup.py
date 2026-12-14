@@ -40,15 +40,18 @@ def check_url(url: str, microsoft: bool) -> None:
 
 
 def download(source: dict, destination: Path) -> None:
-    """Download one pinned file, retrying interrupted transfers up to three times."""
+    """Try the original URL first. Only transport failures can switch routes."""
     microsoft = source.get("official_microsoft_source", False)
-    check_url(source["url"], microsoft)
-    for attempt in range(3):
-        print(f"Downloading {source['filename']} ({source['bytes']} bytes), attempt {attempt + 1}/3",
+    primary = source["url"]
+    retry = source.get("fallback_url", primary)
+    for attempt, url in enumerate((primary, retry, retry), start=1):
+        check_url(url, microsoft)
+        host = urlparse(url).hostname
+        print(f"Downloading {source['filename']} from {host} ({source['bytes']} bytes), attempt {attempt}/3",
               file=sys.stderr, flush=True)
         digest, size = hashlib.sha256(), 0
         try:
-            with urlopen(source["url"], timeout=60) as response:
+            with urlopen(url, timeout=60) as response:
                 check_url(response.url, microsoft)
                 with destination.open("wb") as output:
                     while chunk := response.read(1024 * 1024):
@@ -60,12 +63,14 @@ def download(source: dict, destination: Path) -> None:
             if size != source["bytes"]:
                 raise OSError("Incomplete response")
         except (OSError, HTTPException) as error:
-            if attempt == 2:
-                host = urlparse(source["url"]).hostname
+            if attempt == 3:
                 raise OSError(
-                    f"{source['filename']} from {host}, attempt {attempt + 1}/3 "
+                    f"{source['filename']} from {host}, attempt {attempt}/3 "
                     f"({size}/{source['bytes']} bytes): {error}"
                 ) from error
+            if url != retry:
+                print(f"{host} failed for {source['filename']} ({error}). Trying the fallback.",
+                      file=sys.stderr, flush=True)
             continue
         if digest.hexdigest() != source["sha256"]:
             raise ValueError(f"Download SHA-256 mismatch: {source['filename']}")

@@ -61,6 +61,36 @@ class FontInstallerTests(unittest.TestCase):
         for row in sources.values():
             self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
             setup.check_url(row["url"], row.get("official_microsoft_source", False))
+        self.assertEqual([key for key, row in sources.items() if "fallback_url" in row], ["lisu"])
+        self.assertEqual(sources["lisu"]["fallback_url"], "https://ghfast.top/" + sources["lisu"]["url"])
+
+    def test_direct_success_skips_mirror_and_interruption_restarts_on_mirror(self):
+        direct = "https://raw.githubusercontent.com/example/font.ttf"
+        mirror = "https://ghfast.top/" + direct
+        item = source("simli.ttf", self.payload, fallback_url=mirror)
+        item["url"] = direct
+        target = self.directory / "font"
+        for responses, order in (
+            ([Response(self.payload, direct)], [direct]),
+            ([TimeoutError(), Response(self.payload, mirror)], [direct, mirror]),
+            ([Response(self.payload[:3], direct), OSError(), Response(self.payload, mirror)],
+             [direct, mirror, mirror]),
+        ):
+            with self.subTest(order=order), patch.object(setup, "urlopen", side_effect=responses) as network:
+                setup.download(item, target)
+                self.assertEqual([call.args[0] for call in network.call_args_list], order)
+                self.assertEqual(target.read_bytes(), self.payload)
+
+    def test_mirror_does_not_bypass_hash_or_https(self):
+        mirror = "https://ghfast.top/https://raw.githubusercontent.com/example/font.ttf"
+        item = source("simli.ttf", self.payload, fallback_url=mirror)
+        with patch.object(setup, "urlopen", side_effect=[OSError(), Response(b"x" * len(self.payload), mirror)]):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                setup.download(item, self.directory / "font")
+        with patch.object(setup, "urlopen", side_effect=OSError()) as network:
+            with self.assertRaisesRegex(ValueError, "HTTPS"):
+                setup.download({**item, "fallback_url": "http://invalid/"}, self.directory / "font")
+            self.assertEqual(network.call_count, 1)
 
     def test_https_and_microsoft_origin_are_checked_before_use(self):
         target = self.directory / "download"
