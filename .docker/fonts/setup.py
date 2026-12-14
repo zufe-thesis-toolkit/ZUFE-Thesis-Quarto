@@ -59,9 +59,13 @@ def download(source: dict, destination: Path) -> None:
                         output.write(chunk)
             if size != source["bytes"]:
                 raise OSError("Incomplete response")
-        except (OSError, HTTPException):
+        except (OSError, HTTPException) as error:
             if attempt == 2:
-                raise
+                host = urlparse(source["url"]).hostname
+                raise OSError(
+                    f"{source['filename']} from {host}, attempt {attempt + 1}/3 "
+                    f"({size}/{source['bytes']} bytes): {error}"
+                ) from error
             continue
         if digest.hexdigest() != source["sha256"]:
             raise ValueError(f"Download SHA-256 mismatch: {source['filename']}")

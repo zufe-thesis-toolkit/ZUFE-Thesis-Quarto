@@ -100,6 +100,16 @@ class FontInstallerTests(unittest.TestCase):
                 setup.download(self.source, target)
         self.assertEqual(network.call_count, 3)
 
+    def test_failed_transfer_reports_source_attempt_and_progress(self):
+        for size, reason in ((0, "timed out"), (5, "Incomplete response")):
+            failures = [Response(self.payload[:size]) if size else TimeoutError(reason) for _ in range(3)]
+            with self.subTest(size=size), patch.object(setup, "urlopen", side_effect=failures):
+                with self.assertRaises(OSError) as raised:
+                    setup.download(self.source, self.directory / "download")
+                self.assertIn("test.ttf from fs.microsoft.com, attempt 3/3", str(raised.exception))
+                self.assertIn(f"{size}/{len(self.payload)} bytes", str(raised.exception))
+                self.assertIn(reason, str(raised.exception))
+
     def test_existing_destination_is_rejected_before_network(self):
         self.destination.mkdir()
         marker = self.destination / "keep.ttf"
