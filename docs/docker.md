@@ -29,6 +29,9 @@
 
 启动失败时，用 `docker version` 确认能看到 Server 信息，再用 `docker compose version` 检查插件。只构建镜像可运行 `./.docker/build.cmd`，无需 Compose。
 
+> [!TIP]
+> 原生 Linux 上，若论文目录归当前用户所有，但创建 `/work/.quarto` 或写入 `_output/` 时提示 `Permission denied`，请在同一终端运行 `export ZUFE_USER="$(id -u):$(id -g)"` 后重试。Compose 将以你的用户和组编号导出文件。
+
 ### 2.2 日常导出
 
 在系统终端按目标格式选择一条命令。
@@ -53,6 +56,8 @@ docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd -
 ```sh
 docker run --rm --init --pull never --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local
 ```
+
+原生 Linux 如需指定文件所有者，在上面的 `docker run` 后加 `--user "$(id -u):$(id -g)"`。`ZUFE_USER` 只对 Compose 生效。
 
 ## 四、镜像与选源
 

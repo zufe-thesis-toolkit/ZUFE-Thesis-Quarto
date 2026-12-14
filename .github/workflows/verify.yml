@@ -48,16 +48,19 @@ jobs:
           unzip -q .work/release/zufe-thesis.zip -d .work/release/unpacked
           ./.work/release/unpacked/.docker/build.cmd
 
-      - name: Check Compose with a non-default workspace owner
+      - name: Render Word as a non-default workspace owner
         run: |
           probe_dir=$(mktemp -d)
           trap 'sudo rm -rf -- "$probe_dir"' EXIT
-          sudo chown 12345:23456 "$probe_dir"
+          cp -R _quarto.yml _extensions "$probe_dir/"
+          printf '%s\n' '---' 'title: 文件权限测试' '---' '' '# 正文' '' '测试导出。' > "$probe_dir/index.qmd"
+          sudo chown -R 12345:23456 "$probe_dir"
           sudo chmod 755 "$probe_dir"
           ZUFE_PROJECT_DIR="$probe_dir" ZUFE_USER=12345:23456 \
             docker compose -f .docker/compose.yaml run --rm --no-deps render \
-            sh -c 'mkdir .quarto && touch .quarto/write-check'
-          test "$(stat -c '%u:%g' "$probe_dir/.quarto/write-check")" = 12345:23456
+            quarto render index.qmd --to zufe-thesis-docx
+          test -s "$probe_dir/_output/index.docx"
+          test "$(stat -c '%u:%g' "$probe_dir/_output/index.docx")" = 12345:23456
 
       - name: Run checks without network
         run: |
