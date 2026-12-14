@@ -117,18 +117,19 @@
         <h2>一、安装与容器命令</h2>
 
         <h3>1.1 Docker 工作流</h3>
+        <p>首次在系统终端导出时，运行下面的构建脚本自动选择镜像源。只需要 Word 时，先运行 <code>./.docker/build.cmd</code>，再执行 Word 导出命令。后续修改论文可直接导出。</p>
         <div class="code-panel">
           <div class="code-header">
-            <span class="code-filename">Docker 构建与渲染命令</span>
+            <span class="code-filename">首次构建并导出 PDF</span>
             <button type="button" class="copy-btn" data-copy="./.docker/build.cmd --render">复制</button>
           </div>
-          <pre class="code-body"><code><span class="tok-comment"># 自动探测镜像源（GHCR -> 南大 -> DaoCloud）、安装本地字体并渲染 PDF</span>
+          <pre class="code-body"><code><span class="tok-comment"># 自动选择镜像源并在容器中安装字体</span>
 ./.docker/build.cmd --render
 
 <span class="tok-comment"># 日常渲染 PDF / 导出 Word / 断网离线渲染</span>
 docker compose -f .docker/compose.yaml run --rm render
 docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx
-docker run --rm --init --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local</code></pre>
+docker run --rm --init --pull never --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local</code></pre>
         </div>
 
         <div class="note-bar is-warn">

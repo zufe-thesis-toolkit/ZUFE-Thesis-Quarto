@@ -174,7 +174,7 @@
         <span class="doc-step-pill">STEP 3 · 启动自动排版与实时预览</span>
         <h2>在容器中实时预览 PDF（可选）</h2>
         <aside class="note-bar" role="note">
-          <strong>不进入容器也能导出论文。</strong>你可以直接在本地文件夹里写作，跳到<a href="#guide-step-4">第 4 步修改封面</a>。导出时，确保 Docker Desktop 正在运行，按<a href="#guide-export">第 7 步</a>执行「在系统终端中导出」的命令。Docker 会自动在容器里完成排版。
+          <strong>也可以在本地文件夹里写作。</strong>直接跳到<a href="#guide-step-4">第 4 步修改封面</a>。第一次导出前，按<a href="#guide-export">第 7 步</a>在系统终端构建排版环境。
         </aside>
         <p>如果想边写边预览，请安装第 1 步提到的 <code>Dev Containers</code> 插件，再按以下步骤操作。</p>
         <ol>
@@ -425,13 +425,21 @@
         <h2>导出 PDF / Word</h2>
 
         <p>保存文件，确保 Docker Desktop 正在运行。在 VS Code 中点击 <strong>Terminal（终端）→ New Terminal（新建终端）</strong>，确认当前目录是包含 <code>index.qmd</code> 的论文文件夹。</p>
-        <p>找到下方需要的格式（PDF 或 Word），根据 VS Code 左下角的提示<strong>只选一条命令</strong>，复制到终端并按回车。</p>
+        <h3>1. 确认排版环境</h3>
         <ul>
-          <li>左下角显示 <code>Dev Container</code>，选「在容器终端中导出」（以 <code>quarto</code> 开头）。</li>
-          <li>直接打开了本地文件夹，选「在系统终端中导出」（以 <code>docker compose</code> 开头）。</li>
+          <li>左下角显示 <code>Dev Container</code>，环境已经就绪。直接使用下方以 <code>quarto</code> 开头的容器命令。</li>
+          <li>打开的是本地文件夹，第一次使用时先联网运行下面的构建命令。构建完成后，使用以 <code>docker compose</code> 开头的系统终端命令。</li>
         </ul>
+        <div class="code-panel">
+          <div class="code-header">
+            <span class="code-filename">系统终端 · 首次构建</span>
+            <button type="button" class="copy-btn" data-copy="./.docker/build.cmd">复制</button>
+          </div>
+          <pre class="code-body"><code>./.docker/build.cmd</code></pre>
+        </div>
+        <p>构建脚本会自动选择可用的镜像源。以后修改论文只需重新导出。若已按 README 生成过第一份 PDF，可以跳过构建。</p>
 
-        <h3>1. 导出为 PDF</h3>
+        <h3>2. 导出为 PDF</h3>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">在容器终端中导出 PDF</span>
@@ -450,7 +458,7 @@
 
         <p>导出完成后，打开 <code>_output/index.pdf</code> 查看论文。</p>
 
-        <h3>2. 导出为 Word</h3>
+        <h3>3. 导出为 Word</h3>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">在容器终端中导出 Word</span>
