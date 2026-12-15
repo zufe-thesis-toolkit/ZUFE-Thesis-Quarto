@@ -16,25 +16,11 @@ BODYFIVE follows its heading.
 
 BODYSIX follows its heading.
 
-```{=latex}
-\makeatletter
-\typeout{ZUFE-NATIVE-FIGURE=\fps@figure}
-\typeout{ZUFE-NATIVE-LINEWIDTH=\the\linewidth}
-\typeout{ZUFE-NATIVE-TEXTHEIGHT=\the\textheight}
-\makeatother
-```
-
-# Default raw figure
+# Bottom floating figure
 
 DEFAULTBEFORE precedes the figure.
 
-```{=latex}
-\begin{figure}
-\centering
-\rule{0.45\linewidth}{20mm}
-\caption{DEFAULTCAPTION}\label{fig-raw-default}
-\end{figure}
-```
+![DEFAULTCAPTION](figure.png){#fig-raw-default fig-pos="tbp" width=35mm}
 
 DEFAULTAFTER follows the figure source.
 
@@ -95,10 +81,6 @@ BEFORETABLE 各项观测值见下表。
 
 : TABLECAPTION 观测值 {#tbl-default}
 
-```{=latex}
-\begingroup\setlength{\LTpre}{30bp}
-```
-
 BEFOREOVERRIDE 各项观测值见下表。
 
 | 标记 | 默认数值 | 指定左对齐 |
@@ -107,10 +89,6 @@ BEFOREOVERRIDE 各项观测值见下表。
 | 乙 | 179 | 358 |
 
 : OVERRIDECAPTION 观测值 {#tbl-override}
-
-```{=latex}
-\endgroup
-```
 
 # 本章节内标题
 

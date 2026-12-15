@@ -113,7 +113,8 @@ class RunnerTests(unittest.TestCase):
         # A mounted worktree or a source archive must work without .git metadata.
         keep = {
             ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
-            "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.tex",
+            ".vscode/tasks.json", "preview/live.ts", "preview/viewer.html",
+            "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.typ",
             "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/pdf/LICENSE",
             "_extensions/zufe-thesis/docx/LICENSE",
             "_extensions/zufe-thesis/_extension.yml",
@@ -122,7 +123,7 @@ class RunnerTests(unittest.TestCase):
             "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/school.png",
             ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
+            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/requirements.txt",
             ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
             ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
         }

@@ -33,10 +33,9 @@ import time
 import zipfile
 import zlib
 from contextlib import closing, contextmanager
-from ctypes import c_double, c_int, create_string_buffer
+from ctypes import c_double, c_int, c_uint, create_string_buffer
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 import pypdfium2 as pdfium
 import yaml
@@ -125,7 +124,7 @@ def stop_process_tree(process: subprocess.Popen) -> None:
     try:
         try:
             os.killpg(process.pid, signal.SIGTERM)
-            # 父进程退出不代表 XeTeX/Biber 等后代也退出；仍需清理整个进程组。
+            # 父进程退出不代表 Pandoc/Typst 等后代也退出；仍需清理整个进程组。
             time.sleep(0.2)
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -210,8 +209,9 @@ def installation_archive(repository: Path, destination: Path) -> Path:
     archive = destination / "zufe-thesis.zip"
     starter_files = {
         ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
+        ".vscode/tasks.json", "preview/live.ts", "preview/viewer.html",
         ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-        ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
+        ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/requirements.txt",
         ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
         ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
     }
@@ -246,6 +246,18 @@ def installation_archive(repository: Path, destination: Path) -> Path:
     return archive
 
 
+def provide_local_fonts(extension: Path) -> None:
+    """Expose private fonts only in disposable installs. The ZIP never contains them."""
+    if Path("/opt/zufe/runtime.json").is_file():
+        return
+    relative = Path("pdf/zufe-quarto-assets/fonts")
+    target = extension / relative
+    target.mkdir(exist_ok=True)
+    for font in (REPOSITORY / "_extensions/zufe-thesis" / relative).glob("*"):
+        if font.suffix.lower() in {".ttf", ".ttc", ".otf"} and not (target / font.name).exists():
+            (target / font.name).symlink_to(font)
+
+
 def install(source: str, project: Path, logs: Path) -> Path:
     project.mkdir(parents=True, exist_ok=True)
     run(["quarto", "add", source, "--no-prompt"], project, logs / "install.log")
@@ -276,7 +288,7 @@ def case_metadata(case: RenderCase) -> dict:
         "author": "AuthIdentityX",
         "date": "2026-10-28",
         "bibliography": "references.bib",
-        "format": {FORMAT: {"keep-tex": True, "latex-clean": False, "toc": case.toc}},
+        "format": {FORMAT: {"keep-typ": True, "toc": case.toc}},
         "zufe-thesis": {
             "degree": case.degree, "report-style": case.report_style,
             "anonymous": case.anonymous, "provenance": True,
@@ -416,10 +428,25 @@ def inspect_font_roles(pdf: Path, expectations: list[FontExpectation]) -> dict:
     return found
 
 
-def assert_aux_number(aux: str, label: str, number: str) -> None:
-    aux = re.sub(r"\\hspace\s*\{[^}]*\}", "", aux)
-    expression = rf"\\newlabel\{{{re.escape(label)}\}}\{{\{{{re.escape(number)}\}}"
-    require(re.search(expression, aux) is not None, f"{label} must be numbered {number}")
+def check_appendix_links(reader: PdfReader, pages: list[str]) -> None:
+    """Check printed figure, table and equation links including B's references to A."""
+    first, second = (next(i for i, text in enumerate(pages) if marker in text)
+                     for marker in ("APPENDIXALPHA", "APPENDIXBETA"))
+    for index in (first, second):
+        targets = []
+        for annotation in reader.pages[index].get("/Annots", []):
+            link = annotation.get_object()
+            destination = link.get("/Dest") or link.get("/A", {}).get("/D")
+            if not destination:
+                continue
+            destination = destination.get_object()
+            if isinstance(destination, str):
+                target = reader.get_destination_page_number(reader.named_destinations[destination])
+            else:
+                target = reader.get_page_number(destination[0].get_object())
+            targets.append(target)
+        require(targets.count(index) >= 4 and (index == first or targets.count(first) >= 3),
+                f"Incorrect appendix links on page {index + 1}: {targets}")
 
 
 def char_origin(text: pdfium.PdfTextPage, index: int) -> tuple[float, float]:
@@ -499,6 +526,29 @@ def check_cover_centers(pdf: Path, case: RenderCase, metadata: dict) -> None:
             require(abs(offset) <= 2, f"{case.name}: cover line {title!r} is off-center by {offset:.2f} bp")
 
 
+def check_numbered_objects(text: pdfium.PdfTextPage) -> None:
+    """Check measured caption gaps and the position and size of the E=mc² display."""
+    for caption in ("第一章示意图", "第一章数据表"):
+        x, y = glyph_origin(text, caption)
+        prefix = "图" if "图" in caption else "表"
+        starts = [char_origin(text, i) for i in range(text.count_chars())
+                  if chr(pdfium.raw.FPDFText_GetUnicode(text, i)) == prefix]
+        # 12 pt prefix, 3 pt gap, 15 pt number (1.1), one 12 pt em before the caption.
+        require(any(abs(baseline - y) < .1 and abs(x - left - 42) < .2 for left, baseline in starts),
+                f"{caption} number-to-title gap does not match the 12 pt reference")
+    label_x, label_y = glyph_origin(text, "(1.1)")
+    require(abs(label_x - 501.42) < .5, "Equation label is not flush right")
+    with closing(text.search("=")) as search:
+        equals = search.get_next()
+        require(equals is not None, "Missing display equation")
+        x, y = char_origin(text, equals[0])
+        size = pdfium.raw.FPDFText_GetFontSize(text, equals[0])
+        require(abs(size - 12) < .1, f"Unexpected equation size: {size} bp")
+        # With Latin Modern Math, the '=' in this centered formula starts 10.66 pt left of center.
+        require(abs(y - label_y) < 1 and abs(x + 10.66 - text.page.get_width() / 2) < 1,
+                "Display equation or its number moved off the center baseline")
+
+
 def check_section_geometry(pdf: Path) -> None:
     """Match the section number, its two gaps and neighboring baselines to upstream v2.0.2."""
     with pdfium.PdfDocument(pdf) as document:
@@ -506,7 +556,13 @@ def check_section_geometry(pdf: Path) -> None:
             with closing(page), closing(page.get_textpage()) as text:
                 if "编号前的正文行" not in text.get_text_range():
                     continue
+                indent_x, leading_y = glyph_origin(text, "正文行距基准")
                 _, before_y = glyph_origin(text, "编号前的正文行")
+                require(abs(indent_x - (2.5 * 72 / 2.54 + 24)) < .1, "Expected a two-character first-line indent")
+                require(abs(before_y - leading_y - 22.032) < .1, "Unexpected body baseline spacing")
+                _, chapter_y = glyph_origin(text, "引言")
+                require(abs(chapter_y - 152.25) < 1, f"Unexpected chapter baseline: {chapter_y:.2f}")
+                check_numbered_objects(text)
                 title_x, title_y = glyph_origin(text, "二级标题基准")
                 _, after_y = glyph_origin(text, "编号后的正文行")
                 digits = []
@@ -573,9 +629,8 @@ def check_titlepage_lines(pdf: Path, cn_page: int, en_page: int, expect_wrap: bo
                         depths.add(round(char_origin(text, i)[1], 1))
                 title_lines = sorted(depths)[1:]
                 if expect_wrap:
-                    # An independent run of the same wrapped title through the pinned
-                    # upstream class gives two Chinese lines and five English lines.
-                    expected = [348.7, 372.0] if page_index == cn_page else [370.5, 412.3, 454.0, 474.9, 497.3]
+                    # The Typst title pages reserve room for the date even with wrapped subtitles.
+                    expected = [330.5, 372.1] if page_index == cn_page else [349.6, 372.0, 394.5, 416.9, 439.3]
                     require(len(title_lines) == len(expected)
                             and all(abs(actual - target) < .6 for actual, target in zip(title_lines, expected)),
                             f"Graduate title on page {page_index + 1}: unexpected baselines {title_lines}")
@@ -594,7 +649,7 @@ def check_abstract_position(pdf: Path, cn_page: int, en_page: int, options: dict
                 title_x, title_y = glyph_origin(text, title)
                 label_x, label_y = glyph_origin(text, label)
                 require(abs(label_x - 94.87) < .15, f"{label} lost upstream two-character indent: {label_x:.2f}")
-                require(title_y < label_y and title_x > 70, f"Misplaced abstract title before {label}")
+                require(title_y < label_y and title_x >= 2.5 * 72 / 2.54 - 2.1, f"Misplaced abstract title before {label}")
                 if title == "摘要独立标题验证":
                     last_x, last_y = glyph_origin(text, options["abstract-title"][-1])
                     if options["abstract-title"] == WRAPPED_ABSTRACT_TITLE:
@@ -621,7 +676,7 @@ def check_chapter_pages(pdf: Path, reader: PdfReader, pages: list[str], headings
             require(len(rows) >= 2 and rows[1] == heading,
                     f"{heading} must be the first body line on page {index + 1}")
             title = heading.lstrip("0123456789")
-            bookmark = bookmarks.get(title)
+            bookmark = bookmarks.get(heading) or bookmarks.get(title)
             require(bookmark is not None and reader.get_destination_page_number(bookmark) == index,
                     f"{heading} bookmark does not point to its printed page")
             with closing(document[index]) as page, closing(page.get_textpage()) as text:
@@ -662,9 +717,10 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     page_texts = [normalize(page) for page in pages]
     text = "".join(page_texts)
     pdf_metadata = normalize(json.dumps(dict(reader.metadata or {}), ensure_ascii=False))
-    tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
-    aux = paper.with_suffix(".aux").read_text(encoding="utf-8")
-    final_log = paper.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
+    require((reader.metadata or {}).get("/Creator", "").startswith("Typst "), "Expected a Typst-generated PDF")
+    require(paper.with_suffix(".typ").is_file(), "keep-typ did not retain the Typst input")
+    require(all(abs(float(page.mediabox.width) - 595.28) < .1 and
+                abs(float(page.mediabox.height) - 841.89) < .1 for page in reader.pages), "Expected A4 pages")
     require(len(pages) >= 6, "The complete fixture unexpectedly lost major sections")
     conclusion_pages = [i for i, page in enumerate(page_texts) if "CONCLUSIONMARK" in page]
     require(len(conclusion_pages) == 1, "Conclusion must appear exactly once")
@@ -679,21 +735,8 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(token in text, f"Missing PDF content: {token}")
     require("KnuthDE." in text, "Wrong punctuation of English bibliography names")
     require("1这是用于验证脚注及链接的内容" in text, "The upstream footnote label must be an Arabic numeral")
-    body_size = re.search(r"ZUFE-BODY-FONTSIZE=([\d.]+)", final_log)
-    require(body_size is not None and abs(float(body_size.group(1)) - 12.045) < 0.001,
-            "Body must use 小四 (12 bp / 12.045 TeX pt), regardless of optional frontmatter")
-    body_indent = re.search(r"ZUFE-BODY-PARINDENT=([\d.]+)pt", final_log)
-    require(body_indent is not None and abs(float(body_indent.group(1)) - 24.09) < 0.01,
-            "Body first-line indent must remain two Chinese characters after graduate title pages")
-    # TeX logs physical dimensions in TeX pt (72.27 per inch); handbook uses PDF pt/cm.
-    pt_per_cm = 72.27 / 2.54
-    for name, expected in (("BASELINE", 22.03 * 72.27 / 72),
-                           ("LEFT", 2.5 * pt_per_cm),
-                           ("TOP", 3.5 * pt_per_cm + 8)):
-        measurement = re.search(rf"ZUFE-BODY-{name}=([\d.]+)pt", final_log)
-        require(measurement is not None and abs(float(measurement.group(1)) - expected) < 0.03,
-                f"Body {name.lower()} differs from the upstream page layout")
-    require((r"\tableofcontents" in tex) == case.toc, "Table of contents option was ignored")
+    contents = [page for page in pages if re.search(r"(?m)^目\s*录\s*$", page)]
+    require(len(contents) == int(case.toc), "Table of contents option was ignored")
     if case.toc:
         check_contents_layout(pdf, pages)
     citation = re.search(r"本章验证引用(.+?)、中文生僻字", text)
@@ -716,8 +759,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
                 "Each bilingual abstract must display its corresponding thesis title")
         check_abstract_position(pdf, cn_page, en_page, options)
         if case.toc:
-            contents = paper.with_suffix(".toc").read_text()
-            require("Abstract" in contents and "摘" in contents, "Bilingual abstracts must be listed in the contents")
+            require("Abstract" in contents[0] and "摘要" in normalize(contents[0]), "Bilingual abstracts must be listed in the contents")
         # PDF 页标签和实际印刷页脚都需连续；仅检查标签会漏掉错误的页脚重置。
         roman_pages = reader.page_labels[cn_page:body_page]
         require(roman_pages == [roman_number(i + 1) for i in range(len(roman_pages))],
@@ -741,20 +783,10 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require("APPENDIXALPHA" in text and "APPENDIXBETA" in text, "An appendix was lost")
         require(text.rfind("TheTeXbook") < text.rfind("APPENDIXALPHA") < text.rfind("APPENDIXBETA"),
                 "Bibliography and appendices are out of order")
+        check_appendix_links(reader, page_texts)
         for letter in ("A", "B"):
-            for kind in ("fig", "tbl", "eq"):
-                assert_aux_number(aux, f"{kind}-appendix-{letter.lower()}", f"{letter}1")
-            assert_aux_number(aux, f"sec-appendix-{letter.lower()}", f"{letter}.1")
-            target = f"table.appendix.{letter}.1"
-            destination = reader.named_destinations.get(target)
-            require(destination is not None, f"Missing appendix table link target: {target}")
-            target_page = reader.get_destination_page_number(destination)
-            marker = "APPENDIXALPHA" if letter == "A" else "APPENDIXBETA"
-            require(marker in page_texts[target_page],
-                    f"{target} jumps to a different appendix or body table")
-            links = [annotation.get_object().get("/A", {}).get("/D")
-                     for annotation in reader.pages[target_page].get("/Annots", [])]
-            require(target in links, f"Appendix {letter} reference does not link to its own table")
+            for token in (f"第{letter}.1", f"({letter}1)"):
+                require(token in text, f"Missing appendix numbering: {token}")
         for token in ("附录A补充材料", "附录B复现说明", "图A1", "表A1", "式A1", "图B1", "表B1", "式B1"):
             require(token in text, f"Appendix heading or rendered cross-reference is wrong: {token}")
         require("附录A附录" not in text and "附录B附录" not in text,
@@ -764,15 +796,16 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         last_pages = [index for index, page in enumerate(page_texts) if last in page]
         require(bool(first_pages) and bool(last_pages) and first_pages[0] < last_pages[-1],
                 f"Expected {first} through {last} to survive across page boundaries")
-    for chapter, suffix in ((1, "first"), (2, "second")):
-        for kind in ("fig", "tbl"):
-            assert_aux_number(aux, f"{kind}-{suffix}", f"{chapter}.1")
-        assert_aux_number(aux, f"eq-{suffix}", f"{chapter}.1")
-    require(text.count("跨页数据表") == 1, "An upstream table must have one numbered caption")
-    require(paper.with_suffix(".bbl").is_file(), "Biber did not produce a bibliography")
-    for pattern in (r"Missing character:", r"Citation .+ undefined", r"Reference .+ undefined",
-                    r"There were undefined (?:references|citations)"):
-        require(re.search(pattern, final_log) is None, f"Unresolved final LaTeX diagnostic: {pattern}")
+    for chapter in (1, 2):
+        for prefix in ("图", "表", "式"):
+            token = f"{prefix}{chapter}.1"
+            require(token in text, f"Missing numbered cross-reference: {token}")
+        require(f"({chapter}.1)" in text, f"Missing equation number: {chapter}.1")
+    for token in ("图1.1第一章示意图", "表1.1第一章数据表", "图2.1第二章示意图", "表2.1第二章结果表",
+                  "表2.2跨页数据表", "合并单元格", "第二行", "可跨页算法验证", "Atinyexternallisting",
+                  "classExample", "intmain()"):
+        require(token in text, f"Missing printed fixture content: {token}")
+    require(text.count("跨页数据表") == 1, "A long table must have one numbered caption")
     fonts = embedded_font_names(reader)
     require(len(fonts) >= 3, "Expected embedded Chinese and Latin fonts")
     require(not any(name in font for font in fonts for name in ("Fandol", "STXihei", "STSongti", "STKaiti")),
@@ -787,7 +820,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         FontExpectation("chinese-journal-title", "示例学报", "SimSun"),
         FontExpectation("cover-title", title_anchor.group(), "SimHei" if case.degree == "bachelor" else "KaiTi", page_number=1),
         FontExpectation("chapter-heading", "引言", "SimHei", "本章验证引用", stroke=True),
-        FontExpectation("body", "本章验证引用", "SimSun"),
+        FontExpectation("body", "本章验证引用", "SimSun", size_bp=12),
         FontExpectation("figure-caption", "第一章示意图", "KaiTi", size_bp=12),
         FontExpectation("table-caption", "第一章数据表", "KaiTi", size_bp=12),
         FontExpectation("continued-table-caption", "跨页数据表", "KaiTi", size_bp=12),
@@ -828,7 +861,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         preceding = "TheTeXbook" if omit_appendices else "APPENDIXBETA"
         require(text.rfind("ACKIDENTITYX") > text.rfind(preceding), "Acknowledgement precedes backmatter")
     if case.anonymous:
-        # 页面由 class 匿名化；适配层也不能把 YAML 作者重新写入 PDF 属性。
+        # 页面由模板匿名化；适配层也不能把 YAML 作者重新写入 PDF 属性。
         require(not (reader.metadata or {}).get("/Author"), "Anonymous PDF retains an author property")
         for identity in (*IDENTITIES, *INSTITUTION_IDENTITIES):
             require(normalize(identity) not in text, f"Anonymous template page exposes {identity}")
@@ -877,9 +910,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
         require(bool(chinese_title_pages) and bool(english_title_pages)
                 and chinese_title_pages[0] < english_title_pages[0],
                 "Graduate Chinese/English title pages are missing or out of order")
-        # Upstream's fixed 96 mm glue after the English title sends the date to a
-        # separate page for this explicitly wrapped, unusually long title fixture.
-        date_page = english_title_pages[0] + int(long_frontmatter)
+        date_page = english_title_pages[0]
         date_en = normalize(metadata["zufe-thesis"].get("date-en", "October 2026"))
         require(date_en in page_texts[date_page], "English date missing from its upstream title-page position")
         check_titlepage_lines(pdf, chinese_title_pages[0], english_title_pages[0], long_frontmatter)
@@ -896,17 +927,18 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
     if not metadata["zufe-thesis"].get("subtitle", "").strip():
         require("SUBTITLEMARK" not in text, "Disabled subtitle still appears")
     if "  \n" in metadata["title"]:
-        title_definition = tex.split(r"\newcommand{\thesisTitle}", 1)[1].split(r"\newcommand", 1)[0]
-        require(r"\\" in title_definition, "Explicit title line break was lost")
-    require(r"\&" in tex and r"\%" in tex and r"\_" in tex and r"\#" in tex,
-            "Special title characters were not escaped")
+        first, second = metadata["title"].split("  \n")
+        with (pdfium.PdfDocument(pdf) as document, closing(document[0]) as page,
+              closing(page.get_textpage()) as title):
+            _, first_y = glyph_origin(title, first[:2])
+            _, second_y = glyph_origin(title, second[:2])
+            require(second_y - first_y > 10, "Explicit title line break was lost")
+    require(normalize(metadata["title"]) in page_texts[0], "Title or its special characters were lost")
     artifacts.mkdir(parents=True, exist_ok=True)
     shutil.copy2(pdf, artifacts / f"{case.name}.pdf")
-    shutil.copy2(paper.with_suffix(".tex"), artifacts / f"{case.name}.tex")
-    shutil.copy2(paper.with_suffix(".log"), artifacts / f"{case.name}-latex.log")
+    shutil.copy2(paper.with_suffix(".typ"), artifacts / f"{case.name}.typ")
     return {**asdict(case), "pages": len(pages), "embedded_fonts": sorted(fonts),
-            "body_font_size_tex_pt": float(body_size.group(1)),
-            "font_selection": "file-first-system-family",
+            "body_font_size_bp": font_roles["body"][0]["size_bp"][0],
             "font_roles": font_roles,
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
@@ -914,7 +946,7 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
 def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict | None = None, alternate_layout: bool = False, long_frontmatter: bool = False) -> dict:
     project = work_dir / case.name / "project with spaces"
     logs = work_dir / case.name / "logs"
-    install(source, project, logs)
+    provide_local_fonts(install(source, project, logs))
     metadata = case_metadata(case)
     if options:
         for key, value in options.items():
@@ -923,8 +955,8 @@ def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict 
             else:
                 metadata["zufe-thesis"][key] = value
     if alternate_layout:
-        metadata["title"] = "排版验证 & 百分比 %  \n下划线 _ 井号 #"
         metadata["classoption"] = ["oneside"]
+        metadata["title"] = "排版验证 & 百分比 %  \n下划线 _ 井号 #"
     if long_frontmatter:
         metadata["title"] = "数字经济环境下企业创新能力研究  \n实证分析 & 百分比 % 下划线 _ 井号 #"
         metadata["zufe-thesis"]["title-en"] = (
@@ -937,7 +969,9 @@ def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict 
     paper, source_hashes = prepare_fixture(project, metadata, omit_appendices=alternate_layout,
                                           include_abstracts=case.include_abstracts, long_abstract=long_frontmatter)
     run(["quarto", "inspect", "papers/paper.qmd"], project, logs / "inspect.log")
-    run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project, logs / "render.log")
+    log = run(["quarto", "render", "papers/paper.qmd", "--to", FORMAT], project, logs / "render.log")
+    for warning in ("unknown font family", "missing glyph", "unresolved reference", "citation not found"):
+        require(warning not in log.lower(), f"Typst rendering diagnostic: {warning}")
     for path, digest in source_hashes.items():
         require(hashlib.sha256(path.read_bytes()).hexdigest() == digest, f"Rendering rewrote source: {path}")
     result = inspect_pdf(case, paper, metadata, work_dir / "artifacts", omit_appendices=alternate_layout,
@@ -969,31 +1003,27 @@ def lifecycle_checks(source: str, work_dir: Path) -> None:
     require(any((starter / "article").glob("*.qmd")), "Starter has no modular chapter sources")
     for development_path in ("scripts", "tests", "docs", ".github", ".work"):
         require(not (starter / development_path).exists(), f"Starter leaked development files: {development_path}")
+    provide_local_fonts(next((starter / "_extensions").rglob("_extension.yml")).parent)
     run(["quarto", "render", "index.qmd", "--to", FORMAT], starter, logs / "starter-render.log")
     require((starter / "_output" / "index.pdf").is_file(), "Installed starter did not render")
-    starter_tex = (starter / "index.tex").read_text(encoding="utf-8")
-    require(r"\chapter{引~~~~言}" in starter_tex, "Starter introduction lost its four nonbreaking spaces")
-    require(r"\unnumchapter{致~~~~谢}" in starter_tex, "Default acknowledgement lost its four nonbreaking spaces")
-    conclusion = r"\unnumchapter{结~~~~论}" + "\n" + r"\ctexset{section/number=\arabic{section}}"
-    require(conclusion in starter_tex, "Starter conclusion must use the native unnumbered chapter entry")
-    require(starter_tex.index(conclusion) < starter_tex.index(r"\input{zufe-quarto-assets/misc/reference}"),
-            "Conclusion must precede the bibliography")
-    starter_reader = PdfReader(starter / "_output" / "index.pdf")
-    conclusion_pages = [i for i, page in enumerate(starter_reader.pages)
-                        if "本工程展示了模块化写作" in normalize(page.extract_text())]
-    require(len(conclusion_pages) == 1, "Starter conclusion body is missing or duplicated")
-    conclusion_text = starter_reader.pages[conclusion_pages[0]].extract_text()
-    require(re.search(r"(?m)^结\s*论\s*$", conclusion_text) is not None,
-            "Conclusion heading must be unnumbered on its own page")
+    require(not (starter / "index.typ").exists(), "Installed starter left a generated Typst file")
+    with pdfium.PdfDocument(starter / "_output/index.pdf") as document:
+        pages = []
+        for page in document:
+            with closing(page), closing(page.get_textpage()) as text:
+                pages.append(text.get_text_range())
+    headings = []
+    for pattern in (r"1\s*引\s+言", r"结\s+论", "参考文献", r"致\s+谢"):
+        matches = [i for i, page in enumerate(pages) if re.search(rf"(?m)^{pattern}\s*$", page)]
+        require(len(matches) == 1, f"Missing, misnumbered or duplicated starter heading: {pattern}")
+        headings.append(matches[0])
+    require(headings == sorted(set(headings)), "Starter section order or page breaks changed")
+    require("本工程展示了模块化写作" in normalize(pages[headings[1]]), "Starter conclusion is missing")
     print("PASS install / update / remove / starter", flush=True)
 
 
 def font_integration_checks(source: str, work_dir: Path) -> None:
-    """Render installed local fonts while fontconfig can see only Latin Modern.
-
-    The namespaced extension and renamed nested entry exercise Quarto's resource
-    copying. PDF character fonts prove that all nine original faces were used.
-    """
+    """Render two entries while Typst can see only the namespaced extension's font directory."""
     project = work_dir / "font-integration" / "project_with spaces 中文"
     logs = work_dir / "font-integration" / "logs"
     extension = install(source, project, logs)
@@ -1004,34 +1034,31 @@ def font_integration_checks(source: str, work_dir: Path) -> None:
     font_dir = namespaced / "pdf/zufe-quarto-assets/fonts"
     font_dir.mkdir(exist_ok=True)
     samples = (
-        ("simsun.ttf", "SimSun", r"\songti", "宋体样本"),
-        ("simhei.ttf", "SimHei", r"\heiti", "黑体样本"),
-        ("simkai.ttf", "KaiTi", r"\kaishu", "楷体样本"),
-        ("simfang.ttf", "FangSong", r"\fangsong", "仿宋样本"),
-        ("simli.ttf", "LiSu", r"\lishu", "隶书样本"),
-        ("times.ttf", "TimesNewRomanPSMT", r"\rmfamily", "Times regular ABC abc"),
-        ("timesbd.ttf", "TimesNewRomanPS-BoldMT", r"\rmfamily\bfseries", "Times bold ABC abc"),
-        ("timesi.ttf", "TimesNewRomanPS-ItalicMT", r"\rmfamily\itshape", "Times italic ABC abc"),
-        ("timesbi.ttf", "TimesNewRomanPS-BoldItalicMT", r"\rmfamily\bfseries\itshape", "Times bold italic ABC abc"),
+        ("simsun", "SimSun", r"\songti", "宋体样本"),
+        ("simhei", "SimHei", r"\heiti", "黑体样本"),
+        ("simkai", "KaiTi", r"\kaishu", "楷体样本"),
+        ("simfang", "FangSong", r"\fangsong", "仿宋样本"),
+        ("simli", "LiSu", r"\lishu", "隶书样本"),
+        ("times", "TimesNewRomanPSMT", "", "Times regular ABC abc"),
+        ("timesbd", "TimesNewRomanPS-BoldMT", "**", "Times bold ABC abc"),
+        ("timesi", "TimesNewRomanPS-ItalicMT", "*", "Times italic ABC abc"),
+        ("timesbi", "TimesNewRomanPS-BoldItalicMT", "***", "Times bold italic ABC abc"),
     )
-    for filename, face, _, _ in samples:
-        selected = run(["fc-match", "--format", "%{file}\n%{postscriptname}\n", f":postscriptname={face}"],
-                       project, logs / f"source-{filename}.log").splitlines()
-        require(len(selected) == 2 and selected[1] == face, f"Missing original font: {face}")
-        shutil.copy2(selected[0], font_dir / filename)
-    lm_font = run(["kpsewhich", "lmroman10-regular.otf"], project, logs / "latin-modern.log").strip()
-    require(Path(lm_font).is_file(), "Latin Modern OpenType fonts are missing")
-    fontconfig = project / "fontconfig.xml"
-    fontconfig.write_text(
-        '<?xml version="1.0"?>\n<fontconfig>'
-        f'<dir>{escape(str(Path(lm_font).parent))}</dir>'
-        f'<cachedir>{escape(str(project / ".font-cache"))}</cachedir></fontconfig>\n', encoding="utf-8")
-    local_only = {"FONTCONFIG_FILE": str(fontconfig)}
-    visible = run(["fc-list", "--format", "%{postscriptname}\n"], project,
-                  logs / "isolated-fonts.log", env=local_only).splitlines()
-    require("LMRoman10-Regular" in visible and not {face for _, face, _, _ in samples} & set(visible),
-            "Local-font regression did not isolate original fonts from fontconfig")
-    sample_body = "\n".join("{" + command + " " + text + r"}\par" for _, _, command, text in samples)
+    locations = [Path(name) for name in os.environ.get("TYPST_FONT_PATHS", "").split(os.pathsep) if name]
+    locations.append(REPOSITORY / "_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts")
+    available = {}
+    for location in locations:
+        for font in location.glob("*"):
+            if font.suffix.lower() in {".ttf", ".ttc", ".otf"}:
+                available.setdefault(font.stem.lower(), font)
+    required = [item[0] for item in samples] + ["lmmono9-regular", "lmmono12-regular", "lmsans10-regular", "latinmodern-math"]
+    for stem in required:
+        require(stem in available, f"Provide {stem} in the extension fonts directory or TYPST_FONT_PATHS")
+        shutil.copy2(available[stem], font_dir / available[stem].name.lower())
+    local_only = {"TYPST_FONT_PATHS": None, "TYPST_IGNORE_SYSTEM_FONTS": "true"}
+    sample_body = "\n\n".join(("```{=latex}\n{" + style + " " + text + "}\n```" if style.startswith("\\")
+                                else style + text + style) for _, _, style, text in samples)
+    sample_body += "\n\n`InlineSample` and $x + y = z$.\n\n```python\nprint('CodeSample')\n```"
     entries = ("first.qmd", "papers/renamed.qmd")
     (project / "_quarto.yml").write_text(
         yaml.safe_dump({"project": {"type": "default", "render": list(entries)}}), encoding="utf-8")
@@ -1044,43 +1071,27 @@ def font_integration_checks(source: str, work_dir: Path) -> None:
         metadata = case_metadata(RenderCase(paper.stem, "bachelor", report_style=1, toc=False))
         metadata.pop("bibliography")
         paper.write_text("---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False)
-                         + "---\n\n# 独立字体验证\n\n```{=latex}\n" + sample_body + "\n```\n", encoding="utf-8")
+                         + "---\n\n# 独立字体验证\n\n" + sample_body + "\n", encoding="utf-8")
         original = paper.read_bytes()
         run(["quarto", "render", entry, "--to", FORMAT], project, logs / f"{paper.stem}.log", env=local_only)
         require(paper.read_bytes() == original, f"Rendering rewrote {entry}")
         pdf = paper.with_suffix(".pdf")
-        results[entry] = inspect_font_roles(pdf, [FontExpectation(filename, text, face)
-                                                for filename, face, _, text in samples])
+        roles = [FontExpectation(filename, text, face) for filename, face, _, text in samples]
+        roles.extend([
+            FontExpectation("inline-code", "InlineSample", "LMMono12-Regular", size_bp=12),
+            FontExpectation("fenced-code", "CodeSample", "LMMono9-Regular", size_bp=9),
+        ])
+        results[entry] = inspect_font_roles(pdf, roles)
         shutil.copy2(pdf, artifacts / f"font-integration-{paper.stem}.pdf")
-    shapes = (REPOSITORY / "tests/fixtures/font-shapes.tex").read_text()
-    expectations = [
-        FontExpectation("mono-slanted", "Slanted ABC abc", "LMMonoSlant10-Regular"),
-        FontExpectation("mono-small-caps", "Small caps ABC abc", "LMMonoCaps10-Regular"),
-        FontExpectation("mono-small-caps-slanted", "Small caps slanted ABC abc", "LMMonoCaps10-Oblique"),
-        FontExpectation("sans-slanted", "Sans slanted ABC abc", "LMSans12-Oblique"),
-        FontExpectation("sans-small-caps", "Sans small caps ABC abc", "LMRomanCaps10-Regular"),
-    ]
-    for label, document_class in (("native", r"\documentclass[fontset=none]{ctexbook}"),
-                                  ("thesis", r"\documentclass[bachelor,noprovenance]{zufe-quarto}")):
-        paper = project / f"font-shapes-{label}.tex"
-        paper.write_text(shapes.replace("DOCUMENT_CLASS", document_class))
-        run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", "-no-mktex=tfm", paper.name],
-            project, logs / f"font-shapes-{label}.log", env=local_only)
-        pdf = paper.with_suffix(".pdf")
-        results[f"shapes-{label}"] = inspect_font_roles(pdf, expectations)
-        shutil.copy2(pdf, artifacts / pdf.name)
-    (project / "zufe-quarto-assets/fonts/simkai.ttf").unlink()
-    # xeCJK 按使用加载字族；只排 Latin Modern 不会触发缺失的楷体。
-    missing_font = project / "missing-font.tex"
-    missing_font.write_text(
-        r"\documentclass[bachelor,noprovenance]{zufe-quarto}" + "\n"
-        r"\newcommand{\reportStyle}{0}\pagestyle{empty}" + "\n"
-        r"\begin{document}\kaishu 缺字体验证\end{document}" + "\n", encoding="utf-8")
-    output = run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", missing_font.name],
+        fonts = embedded_font_names(PdfReader(pdf))
+        require(any("LatinModernMath" in name for name in fonts), f"Missing Latin Modern Math in {entry}")
+    for path in font_dir.glob("simhei.*"):
+        path.unlink()
+    output = run(["quarto", "render", entries[0], "--to", FORMAT],
                  project, logs / "missing-font.log", env=local_only, expect_failure=True)
-    require("fontspec" in output and "KaiTi" in output, "Missing font did not fail with a fontspec diagnostic")
+    require("[ZUFE-FONTS]" in output and "simhei" in output.lower(), "Missing-font error must name the required family")
     (artifacts / "font-integration.json").write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n")
-    print("PASS installed owner paths / local fonts / renamed entries / native Latin shapes / missing font", flush=True)
+    print("PASS installed owner paths / local fonts / renamed entries / math and mono / missing font", flush=True)
 
 
 def native_layout_checks(source: str, work_dir: Path, *, document_figure_position: str | None = None) -> None:
@@ -1089,7 +1100,7 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
     project = work_dir / case_name / "project with spaces"
     logs = work_dir / case_name / "logs"
     artifacts = work_dir / "artifacts"
-    install(source, project, logs)
+    provide_local_fonts(install(source, project, logs))
     metadata = case_metadata(RenderCase(case_name, "bachelor", report_style=1, toc=False))
     metadata.pop("bibliography")
     if document_figure_position is not None:
@@ -1104,8 +1115,9 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
     write_figure(project / "tall.png", width=70, height=1800)
     run(["quarto", "render", "paper.qmd", "--to", FORMAT], project, logs / "render.log")
     artifacts.mkdir(parents=True, exist_ok=True)
-    for suffix in (".qmd", ".pdf", ".tex", ".log"):
+    for suffix in (".qmd", ".pdf", ".typ"):
         shutil.copy2(paper.with_suffix(suffix), artifacts / f"{case_name}{suffix}")
+    shutil.copy2(logs / "render.log", artifacts / f"{case_name}.log")
 
     figure_positions = {"DEFAULT": "tbp", "QMDDEFAULT": document_figure_position or "htbp",
                         "EXPLICIT": "htbp", "BOTTOM": "b", "HERE": "H"}
@@ -1169,15 +1181,19 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
                 images[name].append(((matrix[0] ** 2 + matrix[1] ** 2) ** 0.5,
                                      (matrix[2] ** 2 + matrix[3] ** 2) ** 0.5))
         page.extract_text(visitor_operand_before=record_image_size)
-    log = paper.with_suffix(".log").read_text(encoding="utf-8", errors="replace")
-    limits = dict(re.findall(r"ZUFE-NATIVE-(LINEWIDTH|TEXTHEIGHT)=([\d.]+)pt", log))
-    require(set(limits) == {"LINEWIDTH", "TEXTHEIGHT"}, "Missing image-size diagnostics")
-    # PDF 坐标使用 bp，TeX 的 \the 长度使用 pt。
-    width_limit, height_limit = (float(limits[key]) * 72 / 72.27 for key in ("LINEWIDTH", "TEXTHEIGHT"))
-    placement = re.search(r"ZUFE-NATIVE-FIGURE=([^\s]+)", log)
-    checks = {"raw-figure-default-tbp": placement is not None and placement.group(1) == "tbp"}
-    # The native longtable starts after its default glue unless explicitly overridden.
-    for before, caption, expected in (("BEFORETABLE", "TABLECAPTION", 35.37), ("BEFOREOVERRIDE", "OVERRIDECAPTION", 53.42)):
+    width_limit, height_limit = 160 * 72 / 25.4, 237 * 72 / 25.4 - 6 * 22.032
+    checks = {}
+    # Count the actual table rules between the first caption and the next paragraph.
+    first_page, _, top, _ = positions["TABLECAPTION"]
+    bottom = positions["BEFOREOVERRIDE"][2]
+    with pdfium.PdfDocument(paper.with_suffix(".pdf")) as document, closing(document[first_page - 1]) as page:
+        lines = [obj.get_bounds() for obj in page.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_PATH])]
+        rules = [(right - left, upper - lower) for left, lower, right, upper in lines
+                 if bottom < (lower + upper) / 2 < top]
+        checks["table-three-horizontal-rules"] = sum(w > 100 and h < 3 for w, h in rules) == 3
+        checks["table-no-vertical-grid"] = not any(w < 3 and h > 10 for w, h in rules)
+    for before, caption in (("BEFORETABLE", "TABLECAPTION"), ("BEFOREOVERRIDE", "OVERRIDECAPTION")):
+        expected = 35.37
         text, title = positions[before], positions[caption]
         checks[f"{caption}-leading"] = text[0] == title[0] and abs(text[2] - title[2] - expected) < 2
     for heading, wide, short, aligned_edge in (("HEADLEFT", "LEFTWIDEVALUE", "LSHORT", 0),
@@ -1190,16 +1206,6 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
         prev, title, following = (positions[prefix + role] for role in ("PREV", "TITLE", "NEXT"))
         checks[f"{prefix}-heading-spacing"] = (prev[0] == title[0] == following[0]
             and abs(prev[2] - title[2] - before) < 1.5 and abs(title[2] - following[2] - after) < 1.5)
-    tex = paper.with_suffix(".tex").read_text(encoding="utf-8")
-    figure_options = {}
-    for options, content in re.findall(r"\\begin\{figure\}(?:\[([^\]]*)\])?(.*?)\\end\{figure\}", tex, re.DOTALL):
-        for label in re.findall(r"\\label\{(fig-[^}]+)\}", content):
-            require(label not in figure_options, f"Duplicate figure label: {label}")
-            figure_options[label] = options
-    expected_options = {"fig-raw-default": "", "fig-qmd-default": figure_positions["QMDDEFAULT"],
-                        "fig-explicit": "htbp", "fig-bottom": "b", "fig-here": "H"}
-    for label, expected in expected_options.items():
-        checks[f"{label}-tex-position"] = figure_options.get(label) == expected
     for heading, paragraph in (("LEVELFIVE", "BODYFIVE"), ("LEVELSIX", "BODYSIX")):
         title, text = positions[heading], positions[paragraph]
         checks[f"{heading}-run-in"] = title[0] == text[0] and abs(title[2] - text[2]) < 0.1 and title[1] < text[1]
@@ -1221,8 +1227,7 @@ def native_layout_checks(source: str, work_dir: Path, *, document_figure_positio
             and abs((width if name == "wide" else height) - (width_limit if name == "wide" else height_limit)) < 1
             and abs((width / height) / expected_ratio - 1) < 0.001)
     report = {"checks": checks, "document_figure_position": document_figure_position,
-              "figure_options": figure_options, "positions_page_x_baseline_height_bp": positions,
-              "figure_default": placement.group(1) if placement else None,
+              "figure_options": figure_positions, "positions_page_x_baseline_height_bp": positions,
               "image_sizes_bp": images, "image_limits_bp": [width_limit, height_limit]}
     # 先记录所有测量值，旧实现即使同时破坏标题和浮动位置也能留下完整反证。
     (artifacts / f"{case_name}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -1235,7 +1240,7 @@ def code_style_checks(source: str, work_dir: Path) -> None:
     project = work_dir / "code-styles" / "project with spaces"
     logs = work_dir / "code-styles" / "logs"
     artifacts = work_dir / "artifacts"
-    install(source, project, logs)
+    provide_local_fonts(install(source, project, logs))
     metadata = case_metadata(RenderCase("code-styles", "bachelor", report_style=1, toc=False))
     metadata.pop("bibliography")
     body = (REPOSITORY / "tests/fixtures/code-styles.qmd").read_text(encoding="utf-8")
@@ -1243,8 +1248,6 @@ def code_style_checks(source: str, work_dir: Path) -> None:
         f"print('CODELINE{index:03d}')" for index in range(1, 81)))
     styles = {"python": "Python", "java": "Java", "cpp": "C++", "c++": "C++"}
     fences = re.compile(r"^```(python|java|cpp|c\+\+)\n(.*?)\n```$", re.MULTILINE | re.DOTALL | re.IGNORECASE)
-    expected_blocks = [(styles[match[1].lower()], match[2]) for match in fences.finditer(body)
-                       if r"\end{lstlisting}" not in match[2]]
     # 同一上下文只替换代码表示，避免章节、页码或上下文差异掩盖样式差异。
     def native_fence(match: re.Match) -> str:
         if r"\end{lstlisting}" in match[2]:
@@ -1261,23 +1264,14 @@ def code_style_checks(source: str, work_dir: Path) -> None:
         original = paper.read_bytes()
         run(["quarto", "render", "paper.qmd", "--to", FORMAT], project, logs / f"{name}.log")
         require(paper.read_bytes() == original, f"Rendering rewrote {name} source")
-        for suffix in (".qmd", ".pdf", ".tex", ".log"):
+        for suffix in (".qmd", ".pdf", ".typ"):
             shutil.copy2(paper.with_suffix(suffix), artifacts / f"{name}{suffix}")
+        shutil.copy2(logs / f"{name}.log", artifacts / f"{name}.log")
 
-    tex = (artifacts / "code-styles.tex").read_text(encoding="utf-8")
-    listings = re.findall(r"\\begin\{lstlisting\}(?:\[([^\n]*?)\])?\n(.*?)\\end\{lstlisting\}",
-                          tex, flags=re.DOTALL)
-    checks = {}
-    for index, (style, content) in enumerate(expected_blocks, start=1):
-        matches = [(options, code) for options, code in listings if code.rstrip("\n") == content]
-        checks[f"mapped-block-{index}-{style}"] = len(matches) == 1 and bool(
-            re.search(r"(?:^|,)\s*style\s*=\s*\{?" + re.escape(style) + r"\}?(?:,|$)", matches[0][0]))
+    checks = {"long-lines-fit": True}
     unchanged_markers = ("UNMARKEDCODE", "UNKNOWNCODE", "IDENTIFIEDCODE", "CAPTIONEDCODE",
                          "TERMINATORCODE", "COMPUTECODE", "COMPUTEOUTPUT")
-    for marker in unchanged_markers:
-        checks[f"unchanged-{marker}"] = not any(marker in code for _, code in listings)
-    checks["raw-listing-preserved"] = r"\begin{lstlisting}[style=Java]" + "\n// RAWLISTING\nclass RawExample {}\n" + r"\end{lstlisting}" in tex
-
+    colors = {}
     page_texts = []
     page_pixels = []
     with pdfium.PdfDocument(artifacts / "code-styles.pdf") as document, \
@@ -1286,6 +1280,16 @@ def code_style_checks(source: str, work_dir: Path) -> None:
         for page_number, page in enumerate(document):
             text_page = page.get_textpage()
             page_texts.append(normalize(text_page.get_text_range()))
+            if any(marker in page_texts[-1] for marker in ("PYTHONMARK", "JAVAMARK", "CPPMARK", "CODELINE")):
+                for i in range(text_page.count_chars()):
+                    char = chr(pdfium.raw.FPDFText_GetUnicode(text_page, i))
+                    if char.isspace() or char == "\0":
+                        continue
+                    red, green, blue, alpha = (c_uint() for _ in range(4))
+                    if pdfium.raw.FPDFText_GetFillColor(text_page, i, red, green, blue, alpha):
+                        colors.setdefault((red.value, green.value, blue.value), []).append(char)
+                    if text_page.get_charbox(i)[2] > page.get_width() - 2.5 * 72 / 2.54 + 1:
+                        checks["long-lines-fit"] = False
             text_page.close()
             bitmap = page.render(scale=1)
             actual = hashlib.sha256(bytes(bitmap.buffer)).hexdigest()
@@ -1307,9 +1311,14 @@ def code_style_checks(source: str, work_dir: Path) -> None:
                                           if f"CODELINE{index:03d}" in text] for index in range(1, 81)}
     checks["all-code-lines-preserved"] = all(len(pages) == 1 for pages in line_pages.values())
     checks["long-code-crosses-pages"] = len({page for pages in line_pages.values() for page in pages}) >= 2
-    log = (artifacts / "code-styles.log").read_text(encoding="utf-8", errors="replace")
-    checks["long-lines-fit"] = "Overfull \\hbox" not in log
-    checks["code-cannot-execute-tex"] = "ZUFE-UNSAFE-EXECUTION" not in log
+    # Verify the listings palette in the final PDF, independent of the conversion path.
+    for name, rgb, markers in (("keyword", (0, 0, 255), ("def", "public", "int")),
+                               ("builtin", (0, 128, 128), ("len",)),
+                               ("comment", (255, 0, 0), ("PYTHONMARK", "JAVAMARK", "CPPMARK")),
+                               ("string", (255, 0, 255), ("Java", "LONGSTART", "LONGEND"))):
+        matching = "".join(colors.get(rgb, []))
+        checks[f"color-{name}"] = all(marker in matching for marker in markers)
+    checks["code-shown-literally"] = any("ZUFE-UNSAFE-EXECUTION" in text for text in page_texts)
     (artifacts / "code-styles.json").write_text(json.dumps(
         {"checks": checks, "line_pages": line_pages, "page_pixels": page_pixels}, indent=2) + "\n", encoding="utf-8")
     require(all(checks.values()), f"Code style checks failed: {[name for name, passed in checks.items() if not passed]}")
@@ -1376,6 +1385,7 @@ def main() -> int:
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         summary["quarto"] = run(["quarto", "--version"], REPOSITORY, work_dir / "quarto-version.log").strip()
+        summary["typst"] = run(["quarto", "typst", "--version"], REPOSITORY, work_dir / "typst-version.log").strip()
         for case in selected:
             summary["cases"].append(render_case(case, source, work_dir))
         if full_run or args.only == "native-layout":

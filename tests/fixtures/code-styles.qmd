@@ -5,7 +5,7 @@ def mapped_python(value):
     # PYTHONMARK: braces {} percent % hash # ampersand & dollar $
     literal = r"\path\to\file_{x}%#&$~^"
     message = "LONGSTART 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 0123456789 LONGEND"
-    return value + 1
+    return value + len(message)
 ```
 
 ```java

@@ -1,6 +1,6 @@
-"""Compare native LaTeX review sheets with the accepted school-form baselines.
+"""Compare native Typst review sheets with the accepted school-form baselines.
 
-Requires the template's native or Docker runtime, Python 3 and Poppler. Each test
+Requires the template's native or Docker runtime, Python 3, pypdf and Poppler. Each test
 uses a disposable project with a renamed output inside a nested source directory.
 """
 
@@ -19,6 +19,8 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree as ET
+
+from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = ROOT / "_extensions/zufe-thesis"
@@ -110,8 +112,8 @@ class ReviewFormTests(unittest.TestCase):
         # 断网容器使用镜像内的字体，本机则保留用户放在扩展中的字体。
         ignore = shutil.ignore_patterns("fonts") if Path("/opt/zufe/runtime.json").is_file() else None
         shutil.copytree(EXTENSION, cls.project / "_extensions/zufe-thesis-toolkit/zufe-thesis", ignore=ignore)
-        # 所有渲染必须仅依赖可分发的 TeX 源码，不能从开发基准目录借用 PDF 底板。
-        installed_forms = cls.project / "_extensions/zufe-thesis-toolkit/zufe-thesis/pdf/zufe-quarto-assets/review"
+        # 所有渲染必须仅依赖可分发的 Typst 源码，不能从开发基准目录借用 PDF 底板。
+        installed_forms = cls.project / "_extensions/zufe-thesis-toolkit/zufe-thesis/pdf/zufe-typst"
         if list(installed_forms.rglob("*.pdf")):
             raise AssertionError("The installed extension must not contain prebuilt review-form PDFs")
         (cls.project / "_quarto.yml").write_text(
@@ -330,9 +332,7 @@ class ReviewFormTests(unittest.TestCase):
                 self.assertFalse(downgrade_messages(self.render(kind, "separate")))
                 self.assertEqual(raster_hashes(self.output), body)
                 self.assert_sheet(kind, pages(self.sidecar))
-                info = subprocess.check_output(["pdfinfo", self.sidecar], text=True)
-                self.assertNotRegex(info, r"(?mi)^Author:[ \t]*\S")
-                self.assertNotIn(FIELDS["author"], info)
+                self.assertNotIn(FIELDS["author"], self.private_metadata(self.sidecar))
                 form = raster_hashes(self.sidecar)
                 reviewed = self.sidecar.read_bytes() + b"\n% Reader annotations\n"
                 self.assertFalse(downgrade_messages(self.render(kind, "append")))
@@ -343,6 +343,13 @@ class ReviewFormTests(unittest.TestCase):
                 self.assertEqual(self.sidecar.read_bytes(), reviewed)
                 self.sidecar.unlink()
 
+    def private_metadata(self, pdf: Path) -> str:
+        reader = PdfReader(pdf)
+        info = reader.metadata or {}
+        self.assertFalse(info.get("/Author"))
+        self.assertFalse(reader.attachments)
+        return str(info) + reader.root_object["/Metadata"].get_data().decode("utf-8")
+
     def test_anonymous_default_separates_all_five_sheets(self):
         for kind in CELLS:
             with self.subTest(kind=kind):
@@ -350,14 +357,10 @@ class ReviewFormTests(unittest.TestCase):
                 self.assertEqual(len(downgrade_messages(log)), 1, log)
                 self.assert_sheet(kind, pages(self.sidecar))
                 main = "".join(page_text(page) for page in pages(self.output))
-                info = subprocess.check_output(["pdfinfo", self.output], text=True)
-                xmp = subprocess.check_output(["pdfinfo", "-meta", self.output], text=True)
+                metadata = self.private_metadata(self.output)
                 for identity in ("浙江财经大学", "评阅单", "校内评审", "ThanksAudit", SUPERVISOR,
                                  *(v for k, v in FIELDS.items() if k != "title")):
-                    self.assertNotIn(identity, main + info + xmp)
-                self.assertNotRegex(info, r"(?mi)^Author:[ \t]*\S")
-                self.assertRegex(subprocess.check_output(["pdfdetach", "-list", self.output], text=True),
-                                 r"^0 embedded files")
+                    self.assertNotIn(identity, main + metadata)
 
     def test_anonymous_modes_and_repeat_renders(self):
         for mode in (None, "append", "separate"):
@@ -367,14 +370,10 @@ class ReviewFormTests(unittest.TestCase):
                 self.assertEqual(len(downgrade_messages(log)), int(mode != "separate"), log)
                 self.assert_sheet("practice-1", pages(self.sidecar))
                 main = "".join(page_text(page) for page in pages(self.output))
-                info = subprocess.check_output(["pdfinfo", self.output], text=True)
-                xmp = subprocess.check_output(["pdfinfo", "-meta", self.output], text=True)
+                metadata = self.private_metadata(self.output)
                 for identity in ("浙江财经大学", "评阅单", "ThanksAudit", "EnglishOnlyAudit",
                                  SUPERVISOR, *(v for k, v in FIELDS.items() if k != "title")):
-                    self.assertNotIn(identity, main + info + xmp)
-                self.assertNotRegex(info, r"(?mi)^Author:[ \t]*\S")
-                self.assertRegex(subprocess.check_output(["pdfdetach", "-list", self.output], text=True),
-                                 r"^0 embedded files")
+                    self.assertNotIn(identity, main + metadata)
         self.assertFalse(downgrade_messages(self.render("practice-1", "none", anonymous=True)))
         self.assertFalse(self.sidecar.exists())
         self.assertFalse(list(self.entry.parent.glob("*-review.pdf")))
