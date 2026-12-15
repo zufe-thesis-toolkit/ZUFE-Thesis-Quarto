@@ -6,7 +6,6 @@
 #import "pages/review.typ": review-form
 #import "styles/components.typ": code-listing
 #import "styles/citations.typ": citations
-#import "styles/fonts.typ": fonts
 #import "styles/prose.typ": typeset-prose
 #import "structure.typ": arrange, check-placement, flat
 
@@ -55,11 +54,6 @@
     show link: set text(kerning: false)
     // 参考文献编号后额外留 0.5 mm。
     show regex("\\[[0-9]+\\]"): it => [#it#h(.5mm)]
-    // 文献类型标记中的斜线使用等宽字体。
-    show regex("\\[[A-Z]+/[A-Z]+\\]"): it => {
-      let parts = it.text.split("/")
-      [#parts.first()#text(font: fonts.mono, "/")#parts.last()]
-    }
     move(dy: -1.559pt, pad(left: 27pt, bibliography(references)))
   }
 }

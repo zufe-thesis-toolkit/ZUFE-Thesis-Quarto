@@ -122,7 +122,17 @@
       result.push(child)
       group = ()
     }
-    else { group.push(child) }
+    else {
+      group.push(child)
+      // Pandoc 在标题、独立公式后可能只输出一个换行。把后文单独排段，
+      // 否则它会和块元素一起跳过正文的中西文间距处理。
+      if ((child.func() == heading and heading-depth(child) < 5)
+        or (child.func() == math.equation and child.fields().at("block", default: false))) {
+        result.push(finish(group, first))
+        first = false
+        group = ()
+      }
+    }
   }
   result.push(finish(group, first))
   result.join()
