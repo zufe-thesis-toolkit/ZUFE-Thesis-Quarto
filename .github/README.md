@@ -28,79 +28,18 @@
 
 ## 一、快速开始
 
-PDF 使用 Quarto 内置的 Typst。[论文版式](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)随扩展安装，备好环境即可离线写作。
+1. 安装并启动 [Docker Desktop](https://quarto.glacia.fun/guide.html#guide-step-1)，在 [VS Code](https://code.visualstudio.com/) 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。
+2. 下载并解压 [zufe-thesis.zip](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)（[国内加速](https://gh-proxy.org/https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)）。用 VS Code 打开含 `index.qmd` 的文件夹，按 F1，执行 **Dev Containers: Reopen in Container**。首次启动需联网。
+3. 打开 `index.qmd` 或 `article/` 中的任一章节，点击右上角的 **Preview**，右侧自动打开 PDF。保存后预览自动刷新。
 
-### 1.1 使用 Docker 生成第一份 PDF
-
-1. 启动 [Docker Desktop](https://quarto.glacia.fun/guide.html#guide-step-1)。已有完整模板可跳到第 2 步。使用正式版请下载并解压 [zufe-thesis.zip](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)（[国内加速下载](https://gh-proxy.org/https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)）。
-2. 在包含 `index.qmd` 的目录打开系统终端，运行以下命令。首次构建需要联网。
-
-   ```sh
-   ./.docker/build.cmd --render
-   ```
-
-   若 macOS 或 Linux 提示脚本无执行权限，请按[解压后的权限说明](../docs/docker.md#21-首次构建)处理。
-
-3. 打开 `_output/index.pdf` 查看示例。修改论文后，用[日常导出命令](../docs/docker.md#22-日常导出)重新生成 PDF，无需重建镜像。
-
-> [!TIP]
-> **预览排版**　在 VS Code 中打开 `index.qmd`，点击右上角的 **Preview**。想让分章内容保存后自动刷新，在[开发容器](../docs/docker.md#一vs-code-预览)中选择「终端 → 运行任务 → ZUFE: 实时预览」。[两种预览的用法](../docs/writing.md#13-预览)。
+[系统终端使用 Docker](../docs/docker.md#二命令行) · [本机安装 Quarto](../docs/dependency.md) · [预览与排错](../docs/writing.md)
 
 > [!CAUTION]
-> 请勿发布或分享含字体的本地镜像、归档和构建缓存。自动安装字体不能替代[字体授权](../docs/dependency.md#二字体与许可)。
-
-### 1.2 使用本机 Quarto 生成 PDF
-
-按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+ 和字体，无需安装 TeX。
-
-#### 1.2.1 新建论文
-
-在空目录安装模板。
-
-```sh
-quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
-```
-
-进入含 `index.qmd` 的目录，运行以下命令生成 `_output/index.pdf`。
-
-```sh
-quarto render index.qmd --to zufe-thesis-pdf
-```
-
-#### 1.2.2 已有 Quarto 项目
-
-在项目根目录安装扩展。
-
-```sh
-quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
-```
-
-设置 `format: zufe-thesis-pdf`，运行 `quarto render index.qmd`。`quarto add` 仅安装扩展。需要分章实时预览时，把模板的 [`preview/`](../preview/) 复制到项目根目录。
-
-### 1.3 导出 Word 文档
-
-根据当前环境选择一条[导出命令](https://quarto.glacia.fun/guide.html#guide-export)，在项目根目录运行。
-
-#### 1.3.1 系统终端（使用 Docker）
-
-```sh
-docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx
-```
-
-#### 1.3.2 本机 Quarto 或开发容器终端
-
-```sh
-quarto render index.qmd --to zufe-thesis-docx
-```
-
-> [!NOTE]
-> 用 Word 打开模板生成的 `_output/index.docx`，等待分页完成，右键单击目录，选择「更新域 → 更新整个目录」。桌面 Word 需要[本机字体](../docs/docx.md#二环境要求)。
+> 使用前请确认[字体授权](../docs/dependency.md#二字体与许可)。请勿分享含字体的本地镜像和构建缓存。
 
 ## 二、撰写论文
 
-### 2.1 填写封面信息
-
-在 [`index.qmd`](../index.qmd) 顶部按[封面示例](https://quarto.glacia.fun/guide.html#guide-step-4)填写题目、作者和日期。学位、学院、专业和导师等信息写在 `zufe-thesis:` 下。学号须加引号，如 `student-id: "00123"`。
+在 [`index.qmd`](../index.qmd) 顶部按[封面示例](https://quarto.glacia.fun/guide.html#guide-step-4)填写题目、作者和日期。学位、专业、导师等写在 `zufe-thesis:` 下。学号加引号，如 `student-id: "00123"`。
 
 | 稿件 | `degree` | `report-style` |
 | --- | --- | --- |
@@ -109,20 +48,25 @@ quarto render index.qmd --to zufe-thesis-docx
 | 硕士论文 | `master` | 无需设置 |
 | 博士占位模板（沿用硕士主体版式） | `doctor` | 无需设置 |
 
-### 2.2 编写正文与引用文献
+- 在 [`article/`](../article/) 中[分章写作](https://quarto.glacia.fun/docs.html#sec-structure)，用 `#`、`##`、`###` 标记章、节、小节。
+- 给[图表和公式](https://quarto.glacia.fun/docs.html#sec-writing)加标识。如图片写 `{#fig-workflow}`，正文用 `@fig-workflow` 引用。
+- 文献放入 [`references.bib`](../references.bib)，正文用 `[@knuth1984]` [引用](https://quarto.glacia.fun/guide.html#guide-bib)。
 
-- 在 [`article/`](../article/) 中[分章写作](https://quarto.glacia.fun/docs.html#sec-structure)，在 `index.qmd` 中用 `include` 排列正文。摘要、结论、附录和致谢由模板自动定位。
-- 用 `#`、`##`、`###` 标记章、节、小节。两字章名直接写 `# 引言`，正文和目录自动调整字间距。为[图表和公式](https://quarto.glacia.fun/docs.html#sec-writing)添加标识，如用 `@fig-workflow` 引用标有 `{#fig-workflow}` 的图片。
-- 将文献存入 [`references.bib`](../references.bib)，在正文中用 `[@knuth1984]` [引用文献](https://quarto.glacia.fun/guide.html#guide-bib)。参考文献表自动生成。
+## 三、导出 PDF 或 Word
 
-### 2.3 生成匿名稿
+在开发容器或本机 Quarto 的项目根目录，按需运行一条[导出命令](https://quarto.glacia.fun/guide.html#guide-export)。
 
-在 `zufe-thesis:` 下设置 `anonymous: true` 并重新渲染。[匿名稿](../docs/options.md#四匿名输出)默认单独导出评阅表。若无需评阅表，设置 `review-form: none`。
+```sh
+quarto render index.qmd --to zufe-thesis-pdf
+quarto render index.qmd --to zufe-thesis-docx
+```
+
+打开 `_output/index.pdf` 或 `_output/index.docx`。Word 分页后，右键单击目录，选择「更新域 → 更新整个目录」。
 
 > [!CAUTION]
-> **盲审时只提交论文主文件。** 评阅表可能含身份信息。请自行检查正文、插图、参考文献和文档属性。
+> [盲审](../docs/options.md#四匿名输出)时，在 `zufe-thesis:` 下设置 `anonymous: true` 并重新导出。**只提交论文主文件。** 单独生成的评阅表含身份信息，无需时设置 `review-form: none`。另查正文、图片、文献和文档属性。
 
-## 三、教程与参考
+## 四、教程与参考
 
 | 主题 | 图文教程 | 仓库文档 |
 | --- | --- | --- |
@@ -131,7 +75,7 @@ quarto render index.qmd --to zufe-thesis-docx
 | 正文与引用 | [标题、图表与公式](https://quarto.glacia.fun/guide.html#guide-step-5) | [写作示例与排错](../docs/writing.md) |
 | Word 排版 | [更新目录与题注](https://quarto.glacia.fun/docs.html#sec-docx) | [Word 导出与跨页表格](../docs/docx.md) |
 
-## 四、参与贡献与许可
+## 五、参与贡献与许可
 
 [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [反馈问题](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/issues) · [自动检查](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/actions)
 

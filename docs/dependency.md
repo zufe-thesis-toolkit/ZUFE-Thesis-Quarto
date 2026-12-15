@@ -1,19 +1,26 @@
-# 依赖说明
+# 本机安装
 
-本机导出 PDF 只需 **Quarto 1.10.18+ 和字体**。使用 [Docker](docker.md) 时镜像已备齐。只导出 Word 请看 [Word 环境要求](docx.md#二环境要求)。
+使用 [Docker](docker.md) 可跳过本机安装。桌面 Word 仍需[安装字体](docx.md#二环境要求)。
 
 ## 一、本机工具
 
-安装 [Quarto](https://quarto.org/docs/get-started/)。扩展使用 [Quarto 内置的 Typst](https://quarto.org/docs/output-formats/typst.html)，无需另装编译器、TeX 宏包或 Biber。示例使用 Quarto 1.10.18 和 Typst 0.15.1。
+安装 [Quarto 1.10.18+](https://quarto.org/docs/get-started/) 和[下表字体](#二字体与许可)。PDF 使用 [Quarto 内置的 Typst](https://quarto.org/docs/output-formats/typst.html)。
+
+**新建论文**　在空目录运行以下命令，进入含 `index.qmd` 的文件夹。
 
 ```sh
-quarto --version
-quarto typst --version
+quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-## 二、字体与许可
+**已有项目**　在项目根目录安装扩展，设置 `format: zufe-thesis-pdf`。
 
-### 2.1 字体来源
+```sh
+quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
+```
+
+**导出 PDF**　在项目根目录运行 `quarto render index.qmd --to zufe-thesis-pdf`。模板输出到 `_output/index.pdf`。
+
+## 二、字体与许可
 
 | 用途 | 字体 | Docker 来源 |
 | --- | --- | --- |
@@ -24,11 +31,9 @@ quarto typst --version
 | 公式、无衬线、代码 | [Latin Modern Math](https://ctan.org/pkg/lm-math)、[Latin Modern Sans、Mono 9 和 Mono 12](https://ctan.org/pkg/lm) | Debian `fonts-lmodern` |
 
 > [!CAUTION]
-> 中文字体和 Times New Roman 不随源码、安装包或公共基础镜像分发。Docker 自动安装仅供个人学习，请确认所用环境的字体授权，勿分享含这些字体的本地镜像或构建缓存。
+> 中文字体和 Times New Roman 不随模板分发。Docker 自动安装仅供个人学习，请确认[字体来源](../.docker/fonts/sources.json)与[许可](../.docker/fonts/README.md#license-notice)。请勿分享含字体的本地镜像、归档和构建缓存。
 
-### 2.2 本机字体
-
-将获授权的字体安装到系统，或放入 `_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/`。从 GitHub 安装时，`_extensions/` 下可能多一层作者目录。项目字体优先，更新扩展前请备份。
+将获授权的字体安装到系统，或放入 `_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/`。项目字体优先，更新扩展前请备份。
 
 ```text
 simsun.ttf（也支持 simsun.ttc）  simhei.ttf  simkai.ttf  simfang.ttf  simli.ttf
@@ -36,15 +41,8 @@ times.ttf  timesbd.ttf  timesi.ttf  timesbi.ttf
 latinmodern-math.otf  lmsans10-regular.otf  lmmono9-regular.otf  lmmono12-regular.otf
 ```
 
-## 三、检查与排错
-
-在项目根目录运行以下命令。若扩展路径不同，请相应替换。
+缺字或分页异常时，在项目根目录检查可用字体。若扩展路径含作者目录，请相应调整。
 
 ```sh
 quarto typst fonts --font-path _extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts
-quarto render index.qmd --to zufe-thesis-pdf
 ```
-
-- **缺字或分页不同**时，先核对字族与工具版本。遇到 `[ZUFE-FONTS]` 可查[项目字体排查说明](docker.md#五核对项目字体)。
-- **引用缺失**时，检查 `.bib` 路径、文献键及渲染日志。
-- **Docker 字体下载失败**时，按[来源清单](../.docker/fonts/sources.json)核对网络。隶书优先直连 GitHub，传输中断时与 GHFast 交替重试，最多四次、共用四分钟。其他字体从原地址最多尝试三次。校验或写入失败会停止下载，遇到 `Cannot write` 请检查可用空间和权限。

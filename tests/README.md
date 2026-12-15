@@ -1,51 +1,16 @@
-# 学生写作压力测试
+# 测试与复现
 
-在项目根目录运行。使用 Docker 时，先按[开发说明](../.github/CONTRIBUTING.md#31-自动检查)构建 `verify` 镜像，将下表的命令接在镜像名后。测试使用临时论文。
+按[贡献指南](../.github/CONTRIBUTING.md#二验证改动)构建验收镜像。完整检查运行 `bash scripts/check.sh`，跳过 PDF 时加 `--contracts`。单项检查可将镜像名后的命令换成下表任一条。
 
-## 选择检查范围
-
-| 想检查的内容 | 命令 |
+| 检查内容 | 命令 |
 | --- | --- |
-| 元数据、致谢和附录，通常 1 秒内完成 | `quarto pandoc lua tests/test-metadata.lua` |
-| Word 原生域、目录、脚注和分页属性 | `python3 tests/test-docx.py -v` |
-| PDF 文字、右边距、代码、网址和中文引用 | `python3 tests/test-pdf-writing.py -v` |
-| 评阅表、匿名稿、重复标识和错误引用 | `python3 tests/test-review-forms.py -v` |
-| 五类长文各导出 PDF 和 DOCX | `python3 tests/test-writing-stress.py --seed 20261212` |
-| 保存后内容更新、错误恢复与成品保护 | `python3 tests/test-preview.py` |
-| 容器内快速检查，跳过 PDF | `bash scripts/check.sh --contracts` |
-| 容器内完整检查，含默认种子长文、安装和卸载 | `bash scripts/check.sh` |
+| 元数据与特殊内容块 | `quarto pandoc lua tests/test-metadata.lua` |
+| Word 目录、脚注与编号 | `python3 tests/test-docx.py -v` |
+| PDF 文字、边距与引用 | `python3 tests/test-pdf-writing.py -v` |
+| 评阅表与匿名稿 | `python3 tests/test-review-forms.py -v` |
+| 预览刷新与错误恢复 | `python3 tests/test-preview.py` |
+| 五类长文的 PDF 和 Word | `python3 tests/test-writing-stress.py --seed 20261212` |
 
-本机单项测试需要 Quarto，检查 PDF 还需 Poppler、项目字体和 `pypdf`。完整验收还使用 `pypdfium2` 和 PyYAML。Word 测试使用 Poppler 转换示例插图，直接检查 DOCX 内的 XML。真实 Word 刷新目录与分页的验收方法见[开发说明](../.github/CONTRIBUTING.md)。
+检查失败时，在最新的 `.work/checks/run.*/artifacts/steps.tsv` 找到退出码非零的步骤，查看同目录下的 `logs/`。复现长文问题要用原命令的起始种子重跑整组。
 
-## 复现一次失败
-
-1. 完整检查结束后，打开最新的 `.work/checks/run.*/artifacts/steps.tsv`，找到退出码非零的步骤。对应输出在同目录的 `logs/` 下。
-2. 长文测试在渲染前打印种子、学位、实践类型、匿名状态及输出格式。五篇稿件按顺序使用起始种子至起始种子加 4。用原命令的**起始种子**重跑整组。换成 `--seed 271828` 可再测一组不同顺序。
-3. 缩小失败样本后，给相应测试补上输出断言。例如图号错误要检查引用指向的书签，文字截断要检查坐标和完整字符串。临时 PDF、DOCX、字体及缓存不要提交。
-
-## 怎样判断结果正确
-
-| 输入 | 应有结果 |
-| --- | --- |
-| 闰日、无效月份、全角与零宽空格、混入布尔值的关键词 | 合法年月中英文一致，空项不留多余分隔符，非法值指出字段 |
-| 把 `anonymous` 或 `degree` 写在顶层，误拼分组名，学号写成数字 | 两种格式都要在排版前中止。加引号的 `"00123"` 保留前导零 |
-| 打乱五类特殊块顺序，重复或嵌套致谢，把句点写成井号 | 合法内容只出现一次。匿名主稿不含致谢，冲突写法中止导出。正文中自己写的姓名仍须人工检查 |
-| 第 26、27 份附录 | 第 26 份为 Z，第 27 份在调用排版引擎前报错 |
-| 重复图、表、公式、章节标识，引用已删对象 | 两种格式都指出标识。中文表格、公式和章节标识在 PDF 中能解析到正确编号 |
-| 两段正文之间插入编号求和式或无编号短公式 | 从 PDF 页图测量上下可见留白，两个样例各自相差不超过 5 磅。正文中间和文末的超宽公式均应报错 |
-| 从网页粘贴长网址和无空格长串，在脚注或摘要插入代码 | 样本文字完整且不越过右边距，网址目标不变，普通代码保留原有排版 |
-| 数字开头的标题、行内批注、正文小图标、同一图引用 1,200 次 | Word 保留题名和正文样式，批注不印出，所有引用指向同一书签 |
-| 四至六级标题、接排正文、链接、脚注、分式和列表 | Word 默认只给前三层编号并收入目录。检查深层标题的样式、书签、接排分隔符及高公式的可变行高 |
-| 同一篇含多个深层标题，或只在代码、隐藏致谢、其他格式中出现 | 每种格式只为实际输出的深层标题提示一次 `ZUFE-HEADING-DEPTH`，列出总数和首处标题，继续生成文件 |
-| 五类各 10 章，随机打乱章节和段落 | 每稿 364 个内容标记在两种输出中逐一核对次数，图表和公式编号随新章序变化。每份 Word 另查 40 个原生脚注和 30 个引用域 |
-| 打包、安装和更新 | 封面图片、硕博页面无重复副本，用户包不含测试底稿及私有字体 |
-
-## 验证真实导出
-
-`test-packaging.py` 从 ZIP 执行 `quarto use template`，在新项目里直接运行 `quarto render` 和 Word 导出命令。它分别注入错误日期、非法学位、错层级或误拼的选项和分组、数字学号、重复标签、冲突内容块、缺失的本地图片和失效引用，要求命令失败，诊断指出目标和修复办法，且没有新论文或独立评阅表。
-
-- 选项与字段可按 `ZUFE-OPTION`、`ZUFE-META`、`ZUFE-DATE`、`ZUFE-DEGREE`、`ZUFE-STUDENT-ID` 等代码定位。
-- 正文结构和引用可按 `ZUFE-BLOCK`、`ZUFE-APPENDIX`、`ZUFE-DUPLICATE`、`ZUFE-REFERENCE`、`ZUFE-IMAGE` 定位。
-- Word 不能转换的公式或原生片段会报 `ZUFE-WORD-MATH` 或 `ZUFE-WORD-RAW`。PDF 检查 `ZUFE-PDF-MATH`、`ZUFE-PDF-RAW` 及超宽公式的 `ZUFE-MATH-WIDTH`。
-
-复杂公式、极窄列、超长图注和组合图仍需核对成品。预览延迟按保存至更新页可读计时，浏览器绘制时间另测。
+自动检查后仍需打开 PDF 和桌面 Word，核对分页、题注、复杂公式和表格。复现样例请先去除个人信息。
