@@ -17,6 +17,8 @@
     "vscode": {
       "extensions": ["quarto.quarto"],
       "settings": {
+        "workbench.browser.openLocalhostLinks": true,
+        "workbench.browser.newTabPlacement": "sideGroup",
         "quarto.path": "/opt/quarto/bin/quarto",
         "quarto.render.previewType": "internal",
         "quarto.lua.provideTypes": false

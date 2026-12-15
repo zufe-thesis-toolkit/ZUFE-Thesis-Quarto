@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Run from the thesis root with "quarto run preview/live.ts". All generated
+// sources and pages are private to this process, including the Quarto build.
+const windows = Deno.build.os === "windows";
+const bin = Deno.env.get("QUARTO_BIN_PATH");
+if (!bin) throw Error("请从论文根目录运行 quarto run preview/live.ts");
+const quarto = bin + (windows ? "/quarto.exe" : "/quarto");
+const typst = Deno.env.get("QUARTO_TYPST") || Deno.execPath().replace(/deno(\.exe)?$/i, "typst$1");
+const entry = Deno.args[0] ?? "index.qmd";
+if (!/^[^./\\-][^/\\]*\.qmd$/i.test(entry) || !Deno.lstatSync(entry).isFile) {
+  throw Error("请指定论文根目录中的 QMD 入口文件。");
+}
+
+type Source = { stamp: string; text?: string };
+type Sources = Map<string, Source>;
+type Page = { stamp: string; key: string; data: Uint8Array<ArrayBuffer> };
+const decoder = new TextDecoder();
+const viewer = Deno.readTextFileSync(new URL("viewer.html", import.meta.url));
+const temp = Deno.makeTempDirSync({ prefix: "zufe-preview-" });
+const work = temp + "/project";
+let stage: Sources = new Map();
+let compiled = "";
+const marker = "/*zufe-" + crypto.randomUUID() + ":";
+let revision = 0;
+let pages: Page[] = [];
+let pending = true;
+let status = "正在准备预览…";
+
+// Snapshot only thesis inputs. Ignore user caches, other projects and symlinks.
+// Read QMD contents even when an editor preserves size and modification time.
+function snapshot(): Sources {
+  const files: Sources = new Map();
+  function walk(dir: string) {
+    for (const item of Deno.readDirSync(dir || ".")) {
+      if (item.name.startsWith(".") || item.isSymlink) continue;
+      const path = dir + item.name;
+      if (item.isDirectory) {
+        if (item.name !== "node_modules" && !/^(_output|output|preview|tests|scripts|docs)$/.test(path)) {
+          walk(path + "/");
+        }
+      } else if (
+        item.isFile && (path.startsWith("_extensions/") ||
+          /\.(qmd|md|bib|bibtex|json|ya?ml|csl|png|jpe?g|gif|webp|svg|pdf|typ|csv|txt|lua|py|cpp|cc|cxx|hpp|h|c|java|jl|r|m|sql|js|ts|rs|go|sh|tex)$/i
+            .test(path))
+      ) {
+        if (path === entry.replace(/qmd$/i, "typ") || path === entry.replace(/qmd$/i, "pdf")) continue;
+        const { size, mtime } = Deno.statSync(path);
+        const text = /\.(qmd|md)$/i.test(path) ? Deno.readTextFileSync(path) : undefined;
+        files.set(path, { stamp: size + "/" + mtime?.getTime(), text });
+      }
+    }
+  }
+  walk("");
+  return files;
+}
+
+function changed(next: Sources) {
+  return [...new Set([...stage.keys(), ...next.keys()])].filter((name) =>
+    stage.get(name)?.text !== next.get(name)?.text ||
+    ((!compiled || next.get(name)?.text === undefined) && stage.get(name)?.stamp !== next.get(name)?.stamp)
+  );
+}
+
+// Patch literal prose only. All Markdown syntax, IDs, math, YAML, repeated text
+// and ambiguous source mappings go through the real extension. Never insert
+// author-supplied Typst syntax, even if an unmatched fence is still being typed.
+function patch(next: Sources, names: string[]): string | undefined {
+  if (names.length !== 1 || !compiled) return;
+  const name = names[0];
+  const old = stage.get(name)?.text;
+  const current = next.get(name)?.text;
+  if (!old || !current || name.startsWith("_extensions/")) return;
+  const lines = old.split(/\r?\n/), edited = current.split(/\r?\n/);
+  const i = lines.findIndex((s, n) => s !== edited[n]);
+  if (i < 0 || lines.length !== edited.length || lines.some((s, n) => n !== i && s !== edited[n])) return;
+  const prefix = lines.slice(0, i);
+  if (prefix[0]?.trim() === "---" && !prefix.slice(1).some((s) => /^(---|\.\.\.)\s*$/.test(s))) return;
+  if (prefix.filter((s) => /^\s*([`~]{3,}|\$\$)/.test(s)).length % 2) return;
+  if (lines[i].match(/\s*$/)?.[0] !== edited[i].match(/\s*$/)?.[0]) return;
+  const before = lines[i].trimEnd(), after = edited[i].trimEnd();
+  if (!/^[\p{L}\p{N}@]/u.test(before) || !/^[\p{L}\p{N}@]/u.test(after)) return;
+  // A run can sit between citations or math. It must be unique in both the
+  // source set and the unwrapped writer output. Require unchanged delimiters.
+  const literal = /[\p{L}\p{N}，。：；、？！“”‘’（）《》… ]+/gu;
+  const runs = [...before.matchAll(literal)], replacements = [...after.matchAll(literal)];
+  if (runs.length !== replacements.length) return;
+  const pos = runs.findIndex((r, n) => r[0] !== replacements[n][0]);
+  if (pos < 0) return;
+  const run = runs[pos], text = replacements[pos][0];
+  const offset = run.index!;
+  if (
+    before.slice(0, offset) + text + before.slice(offset + run[0].length) !== after ||
+    /[\x60$#@<>{}\\=/:.-]/.test(before[offset - 1] ?? "") ||
+    text.startsWith(" ") !== run[0].startsWith(" ") || text.endsWith(" ") !== run[0].endsWith(" ") ||
+    /  /.test(text) || text.trim().length < 2 || run[0].trim().length < 4
+  ) return;
+  const unique = (s: string) => s.includes(run[0]) && s.indexOf(run[0]) === s.lastIndexOf(run[0]);
+  if (!unique(compiled) || !unique(old)) return;
+  for (const [path, v] of stage) if (path !== name && v.text?.includes(run[0])) return;
+  // Force a fresh parse for equal-length substitutions (乙 → 丙) while
+  // keeping the invalidated region local to the edited line. The marker
+  // lives in our private .typ file and is replaced on the next edit.
+  const start = compiled.indexOf(run[0]);
+  const end = compiled.indexOf("\n", start);
+  if (end < 0) return;
+  const tail = compiled.slice(start + run[0].length, end).split(marker, 1)[0];
+  return compiled.slice(0, start) + text + tail + marker + (++revision) + "*/" + compiled.slice(end);
+}
+
+let watcher: Deno.ChildProcess | undefined;
+let results: AsyncGenerator<void> | undefined;
+async function* completions(proc: Deno.ChildProcess) {
+  let pending = "";
+  for await (const chunk of proc.stderr.pipeThrough(new TextDecoderStream())) {
+    const lines = (pending + chunk).split("\n");
+    pending = lines.pop()!;
+    for (const line of lines) {
+      if (/^\[\d+:\d+:\d+\] compiled with errors/.test(line)) {
+        throw Error("排版失败，请检查最近的修改。");
+      }
+      if (/^\[\d+:\d+:\d+\] compiled (successfully|with warnings)/.test(line)) yield;
+      if (line.includes("error:")) console.error(line);
+    }
+  }
+  throw Error("Typst 已退出，请检查终端输出。");
+}
+
+async function stop() {
+  if (!watcher) return;
+  const proc = watcher;
+  watcher = undefined;
+  try {
+    proc.kill();
+  } catch (e) {
+    if (!(e instanceof Deno.errors.NotFound)) throw e;
+  }
+  await proc.status;
+  await results?.return(undefined);
+}
+
+async function rebuild() {
+  compiled = "";
+  status = "正在重新解析论文…";
+  await stop();
+  try {
+    Deno.removeSync(work, { recursive: true });
+  } catch (e) {
+    if (!(e instanceof Deno.errors.NotFound)) throw e;
+  }
+  Deno.mkdirSync(work);
+  for (const [path, value] of stage) {
+    const parent = path.lastIndexOf("/");
+    if (parent >= 0) Deno.mkdirSync(work + "/" + path.slice(0, parent), { recursive: true });
+    if (value.text !== undefined) Deno.writeTextFileSync(work + "/" + path, value.text);
+    else Deno.copyFileSync(path, work + "/" + path);
+  }
+  const render = await new Deno.Command(quarto, {
+    cwd: work,
+    env: { ZUFE_PREVIEW: "1" },
+    args: [
+      "render",
+      entry,
+      "--to",
+      "zufe-thesis-pdf",
+      "--no-execute",
+      "--wrap=none",
+      "-M",
+      "output-ext:typ",
+      "--output-dir",
+      "_preview",
+      "-o",
+      "zufe.typ",
+      "--quiet",
+    ],
+  }).output();
+  if (!render.success) {
+    console.error(decoder.decode(render.stderr), decoder.decode(render.stdout));
+    throw Error("Quarto 解析失败，请查看终端，修正后保存。");
+  }
+  const src = Deno.readTextFileSync(work + "/_preview/zufe.typ");
+  Deno.writeTextFileSync(work + "/.live.typ", src);
+  const fonts = [...stage.keys()].find((p) => p.endsWith("/zufe-thesis/pdf/template.typ"));
+  const args = [
+    "watch",
+    "--root",
+    ".",
+    "--diagnostic-format",
+    "short",
+    "--deps",
+    ".pages.json",
+    "--font-path",
+    Deno.env.get("QUARTO_SHARE_PATH") + "/formats/typst/fonts",
+  ];
+  if (fonts) args.push("--font-path", fonts.replace(/template\.typ$/, "zufe-quarto-assets/fonts"));
+  args.push(".live.typ", ".page-{p}.svg");
+  watcher = new Deno.Command(typst, { cwd: work, args, stderr: "piped" }).spawn();
+  results = completions(watcher);
+  return src;
+}
+
+async function readPages(): Promise<Page[]> {
+  // Typst flushes dependencies slightly after its status line. Wait for this
+  // generation's complete manifest, which also handles shrinking page counts.
+  let outputs;
+  for (let n = 0; n < 100; n++) {
+    try {
+      outputs = JSON.parse(Deno.readTextFileSync(work + "/.pages.json")).outputs;
+      break;
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound || e instanceof SyntaxError)) throw e;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+  if (!outputs?.length) throw Error("未收到排版页面");
+  return Promise.all(outputs.map(async (path: string, index: number) => {
+    if (path !== ".page-" + (index + 1) + ".svg") throw Error("预览页面编号无效");
+    const file = work + "/" + path;
+    const { mtime, size } = Deno.statSync(file);
+    const stamp = mtime?.getTime() + "-" + size;
+    if (pages[index]?.stamp === stamp && compiled) return pages[index];
+    // Typst can rewrite untouched pages. Reuse the URL by content so the
+    // browser only decodes the pages that actually changed.
+    const data = Deno.readFileSync(file);
+    const key = new Uint8Array(await crypto.subtle.digest("SHA-256", data)).toHex();
+    return { stamp, key, data };
+  }));
+}
+
+async function update() {
+  const next = snapshot();
+  const names = changed(next);
+  if (!names.length) {
+    if (compiled && status) {
+      pages = await readPages();
+      status = "";
+    }
+    return;
+  }
+  const partial = patch(next, names);
+  stage = next;
+  status = "正在更新…";
+  const start = performance.now();
+  if (partial) {
+    Deno.removeSync(work + "/.pages.json");
+    Deno.writeTextFileSync(work + "/.live.typ", partial);
+  }
+  const src = partial || await rebuild();
+  let timer;
+  try {
+    await Promise.race([
+      results!.next(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error("预览超时，请重新保存。")), 60000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+  const ready = await readPages();
+  compiled = src;
+  // Skip superseded results, retaining the last good view during rapid saves.
+  if (changed(snapshot()).length) {
+    pending = true;
+    return;
+  }
+  pages = ready;
+  status = "";
+  console.log(
+    (partial ? "增量" : "整篇") + " · " + pages.length + " 页 · " + Math.round(performance.now() - start) + " ms",
+  );
+}
+
+// A random capability URL serves the current pages only, never project files.
+const route = "/" + crypto.randomUUID() + "/";
+const server = Deno.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  onListen({ port }) {
+    console.log("预览链接（在浏览器中打开）\nhttp://127.0.0.1:" + port + route);
+  },
+}, (req) => {
+  const path = new URL(req.url).pathname;
+  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+  if (req.method === "GET" && path.startsWith(route)) {
+    const item = path.slice(route.length);
+    if (!item) {
+      return new Response(viewer, { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+    }
+    if (item === "state") return Response.json({ status, pages: pages.map((p) => p.key) }, { headers });
+    const page = pages.find((p) => p.key === item);
+    if (page) {
+      return new Response(page.data, {
+        headers: {
+          ...headers,
+          "Content-Type": "image/svg+xml",
+          "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+        },
+      });
+    }
+  }
+  return new Response(null, { status: 404 });
+});
+
+// React to saves immediately. A slow scan also covers file systems that do
+// not forward all change notifications across a container mount.
+let changes: Deno.FsWatcher | undefined;
+let closed = false;
+async function listen() {
+  try {
+    changes = Deno.watchFs(".");
+    for await (const event of changes) {
+      if (event.kind !== "access") pending = true;
+    }
+  } catch (err) {
+    if (!closed) console.warn("将改用轮询检查文件变化。", err);
+    changes = undefined;
+  }
+}
+
+function shutdown() {
+  if (closed) return;
+  closed = true;
+  changes?.close();
+  server.shutdown();
+  try {
+    watcher?.kill();
+  } catch { /* terminal already stopped the process */ }
+  Deno.removeSync(temp, { recursive: true });
+}
+Deno.addSignalListener("SIGINT", shutdown);
+if (!windows) {
+  Deno.addSignalListener("SIGTERM", shutdown);
+  Deno.addSignalListener("SIGHUP", shutdown);
+}
+try {
+  listen();
+  let nextScan = 0;
+  while (!closed) {
+    if (!pending && performance.now() < nextScan) {
+      await new Promise((r) => setTimeout(r, 30));
+      continue;
+    }
+    pending = false;
+    nextScan = performance.now() + (changes ? 1000 : 100);
+    try {
+      await update();
+    } catch (err) {
+      pages = [];
+      compiled = "";
+      status = String(err);
+      console.error(status);
+      await stop();
+    }
+  }
+} finally {
+  await stop();
+  if (!closed) Deno.removeSync(temp, { recursive: true });
+}

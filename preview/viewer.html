@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ZUFE · 论文预览</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#e8eaed;color:#22364d;font:14px/1.5 system-ui,sans-serif}
+  header{position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid #ccd3dc;padding:9px 14px;display:flex;align-items:center;gap:10px}
+  b{color:#173c77}
+  output{margin-right:auto;font-size:13px;color:#52657b}
+  button{font:inherit;cursor:pointer;padding:1px 9px;border:1px solid #cbd3dc;border-radius:4px;background:#fff;color:inherit}
+  main{width:100%;padding:0 10px 18px}
+  img{display:block;width:100%;aspect-ratio:210/297;margin:14px auto;scroll-margin-top:58px;background:white;box-shadow:0 1px 5px #192b442b}
+</style>
+<header>
+  <b>论文预览</b>
+  <output aria-live="polite">正在连接…</output>
+  <label><input type="checkbox" checked>跟随修改</label>
+  <button aria-label="缩小">−</button>
+  <button aria-label="适应宽度">100%</button>
+  <button aria-label="放大">+</button>
+</header>
+<main></main>
+<script>
+const main = document.querySelector("main");
+const notice = document.querySelector("output");
+const buttons = document.querySelectorAll("button");
+let zoom = 100;
+buttons.forEach((button, i) => button.onclick = () => {
+  zoom = i === 1 ? 100 : Math.max(40, Math.min(240, zoom + (i-1)*10));
+  buttons[1].textContent = main.style.width = zoom + "%";
+  main.style.margin = "auto";
+});
+let scroll;
+async function refresh() {
+  try {
+    const response = await fetch("state", {cache: "no-store"});
+    if (!response.ok) throw Error();
+    const {status, pages} = await response.json();
+    if (!pages.length && main.childElementCount) scroll = window.scrollY;
+    const sameLength = main.childElementCount === pages.length;
+    while (main.childElementCount > pages.length) main.lastChild.remove();
+    const changed = [];
+    pages.forEach((key, i) => {
+      const img = main.children[i] || main.appendChild(new Image());
+      if (img.dataset.key === key) return;
+      img.alt = "第 " + (i+1) + " 页";
+      img.onerror = () => { img.dataset.key = ""; };
+      img.dataset.key = img.src = key;
+      changed.push(img);
+    });
+    if (sameLength && changed.length === 1 && document.querySelector("input").checked) {
+      const rect = changed[0].getBoundingClientRect();
+      if (rect.bottom < 58 || rect.top > innerHeight) changed[0].scrollIntoView();
+    }
+    if (pages.length && scroll !== undefined) {
+      window.scrollTo(0, scroll);
+      scroll = undefined;
+    }
+    const message = status || pages.length + " 页 · 已更新";
+    if (notice.textContent !== message) notice.textContent = message;
+    setTimeout(refresh, 60);
+  } catch {
+    notice.textContent = "连接已断开";
+    main.replaceChildren();
+    setTimeout(refresh, 1200);
+  }
+}
+refresh();
+</script>
+</html>
