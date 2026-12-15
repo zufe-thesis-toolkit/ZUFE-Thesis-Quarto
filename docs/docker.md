@@ -8,8 +8,8 @@
 ## 一、VS Code 预览
 
 1. 启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。
-2. 打开解压后的模板根目录，确认有 `index.qmd`、`.devcontainer/` 和 `.docker/`。执行 **Dev Containers: Reopen in Container**。如提示脚本无执行权限，按[首次构建](#21-首次构建)处理后重试。
-3. 在容器终端运行 `quarto run preview/live.ts`，或选择「运行任务 → ZUFE: 实时预览」。打开终端中的完整链接，保存 QMD 后[网页预览](writing.md#13-保存后预览)自动更新。另开终端运行 `quarto render index.qmd` 生成正式 PDF。
+2. 在 VS Code 中打开解压后的模板根目录，确认有 `index.qmd`、`.devcontainer/` 和 `.docker/`。执行 **Dev Containers: Reopen in Container**。如提示脚本无执行权限，按[首次构建](#21-首次构建)处理后重试。
+3. 在 `index.qmd` 右上角点击 **Preview** 查看 PDF。想让分章内容保存后自动刷新，选择「终端 → 运行任务 → ZUFE: 实时预览」，打开终端中的完整链接。[预览与导出](writing.md#13-预览)。
 
 再次打开容器时，脚本会离线校验镜像架构和构建文件，匹配即可复用。只需导出文件可以直接用[命令行](#二命令行)。
 
@@ -62,6 +62,6 @@ docker run --rm --init --pull never --network none --mount "type=bind,source=$PW
 
 固定公共基础镜像摘要的版本才会自动选源。脚本优先复用平台和摘要匹配的本地镜像，否则按 GHCR → 南大 → DaoCloud 的顺序尝试同一摘要。每站 6 秒的限制只用于连接探测。可用 `ZUFE_BASE_REGISTRY` 指定 `ghcr.io`、`ghcr.nju.edu.cn` 或 `m.daocloud.io/ghcr.io`。
 
-## 五、切换到 Docker 后仍在用旧字体
+## 五、核对项目字体
 
-容器挂载整个论文目录，扩展内的自备字体优先于镜像字体。若看到 `[ZUFE-FONTS]`，先备份，再核对[项目字体目录](dependency.md#22-本机字体)。入口文件旁旧版生成的 `zufe-quarto-assets/fonts/` 不再加载。可在全新解压的模板中对照镜像字体的效果。
+容器挂载整个论文目录，扩展内的自备字体优先于镜像字体。若看到 `[ZUFE-FONTS]`，先备份，再核对[项目字体目录](dependency.md#22-本机字体)。可在全新解压的模板中对照镜像字体的效果。

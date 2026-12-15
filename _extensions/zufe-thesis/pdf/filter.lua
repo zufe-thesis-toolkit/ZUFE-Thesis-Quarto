@@ -112,7 +112,7 @@ local function convert(doc)
     for _, file in ipairs(options[key] or {}) do
       if file:lower():match("%.tex$") then
         thesis.fail("unsupported TeX include: " .. file, "PDF-RAW",
-          "请把 " .. key .. " 改为 Typst 文件，或用 v2.2.0 排版旧稿。")
+          "请把 " .. key .. " 改为 Typst 文件。")
       end
     end
   end
@@ -123,7 +123,7 @@ local function convert(doc)
     for key in plain(value):gmatch("[^,%s]+") do
       if not defaults[key] then
         thesis.fail("unsupported LaTeX classoption: " .. key, "PDF-RAW",
-          "请移除与模板版式不一致的 classoption，或用 v2.2.0 排版旧稿。")
+          "请移除与模板版式不一致的 classoption。")
       end
     end
   end

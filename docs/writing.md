@@ -31,13 +31,13 @@ PDF 与 Word 共用 QMD 正文、[`zufe-thesis` 参数](options.md)和特殊内�
 > [!TIP]
 > 两字章名直接写 `# 引言`，正文和目录自动空一字。小节、较长章名和已有间距保持原样。硕博论文使用[长标题换行](options.md#23-日期与长标题)时，检查封面和中英文扉页上的题目、日期是否同页。
 
-### 1.3 保存后预览
+### 1.3 预览
 
-在本机或开发容器的项目根目录运行 `quarto run preview/live.ts`，打开终端中的完整链接。保持终端运行，保存任一章节即可查看变化。按 `Ctrl+C` 停止。
+- **查看 PDF**　在 VS Code 中打开 `index.qmd`，点击右上角的 **Preview**。单独保存 `article/` 里的章节后，回到入口再点一次。
+- **保存章节后自动刷新**　使用完整模板时，选择「终端 → 运行任务 → ZUFE: 实时预览」。也可在项目根目录运行 `quarto run preview/live.ts`。打开终端中的完整链接，按 `Ctrl+C` 停止服务。
+- **正式导出**　另开终端运行 `quarto render index.qmd`。实时预览跳过计算单元和独立评阅表，不会改写成品。
 
-- **快速更新**适用于能定位的正文和单行编号公式。修改标题、引用、复杂公式或多处内容时，Quarto 会重新解析全文。
-- **正式导出**另开终端运行 `quarto render index.qmd`。网页预览跳过计算单元和独立评阅表，保留已有成品。
-- **找不到脚本**时，检查项目根目录是否有 `preview/`。用 `quarto add` 安装的项目需从同版模板复制整个目录。
+实时预览会增量更新能定位的正文和单行编号公式。改动标题、引用、复杂公式或多处内容时会重新解析。用 `quarto add` 安装扩展的项目需从模板复制整个 `preview/` 目录。
 
 ## 二、入口改名、移动与 Git
 
@@ -146,7 +146,7 @@ Write the English abstract here.
 > [!CAUTION]
 > 请用 `.acknowledgements` 标记致谢。普通的“致谢”标题无法确保[匿名稿](options.md#四匿名输出)自动省略其内容。
 
-## 六、代码与旧稿
+## 六、代码与算法
 
 ### 6.1 代码块
 
@@ -162,15 +162,9 @@ print(mean)
 
 `{python}` 和 `{r}` 是计算单元，正式导出时按项目配置执行。写作镜像不含 Python 或 R 执行环境，需自行准备。
 
-### 6.2 旧稿与原生排版
+### 6.2 算法与原生排版
 
-从 2.x 升到 3.0 时，保留原项目，在新版模板的副本中迁移。
-
-1. 复制 `index.qmd`、章节、插图和文献，合并 `_quarto.yml` 中的自定义设置。保留新版的 `_extensions/`、`preview/` 和容器配置。
-2. 重新[构建容器](docker.md)或核对[本机字体](dependency.md#22-本机字体)。若字体在旧扩展目录中，先备份再迁入新版。
-3. 沿用原命令导出 PDF 和 Word，核对封面、目录、公式和分页。
-
-[示例附录](../article/appendix.qmd)中的 `breakablealgorithm`、`lstlisting`、`\lstinputlisting` 及分组字体命令仍可用。
+[示例附录](../article/appendix.qmd)展示了跨页算法 `breakablealgorithm`、代码题注 `lstlisting`、外部文件 `\lstinputlisting` 和局部字体命令的用法。
 
 ````markdown
 ```{=latex}
@@ -184,7 +178,7 @@ print(mean)
 ```
 ````
 
-自定义宏包、`.tex` 导言区和更改文档类的 `classoption` 依赖 LaTeX。此类旧稿可继续用 [v2.2.0](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/tag/v2.2.0)，在副本中逐项迁移。PDF 专用内容用 `{=typst}`，需要 Word 时另用 `.content-visible when-format="docx"` 提供对应内容。
+PDF 专用内容用 `{=typst}`，需要 Word 时另用 `.content-visible when-format="docx"` 提供对应内容。
 
 ## 七、渲染失败时
 

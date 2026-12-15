@@ -15,7 +15,7 @@ local font_styles = {
 local function fail(text)
   if pdf then
     thesis.fail("unsupported LaTeX: " .. text, "PDF-RAW",
-      "请改用 Markdown 或原生 Typst。依赖自定义 LaTeX 宏的旧稿可继续使用 v2.2.0。")
+      "请改用 Markdown 或原生 Typst。")
   end
   thesis.fail("unsupported LaTeX: " .. text, "WORD-RAW",
     "Word 无法直接排版这条命令。请改用 Markdown，或用 .content-visible when-format=docx 提供替代内容。")

@@ -28,10 +28,7 @@
 
 ## 一、快速开始
 
-**3.0 使用 Quarto 内置的 Typst。** [论文版式](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)随扩展安装，备好环境即可离线写作。PDF 和 Word 导出命令不变。[从 2.x 迁移旧稿](../docs/writing.md#62-旧稿与原生排版)。
-
-> [!NOTE]
-> 试用本分支时，直接在仓库根目录操作，或解压[本地打包](CONTRIBUTING.md#42-发行包与附件)的 `zufe-thesis.zip`。下方 `latest` 指向正式版。用本地包安装时，将命令中的网址换成 ZIP 的完整路径。
+PDF 使用 Quarto 内置的 Typst。[论文版式](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)随扩展安装，备好环境即可离线写作。
 
 ### 1.1 使用 Docker 生成第一份 PDF
 
@@ -47,14 +44,14 @@
 3. 打开 `_output/index.pdf` 查看示例。修改论文后，用[日常导出命令](../docs/docker.md#22-日常导出)重新生成 PDF，无需重建镜像。
 
 > [!TIP]
-> **保存后预览（3.0）**　在[开发容器](../docs/docker.md#一vs-code-预览)或装有 Quarto 的本机终端，进入项目根目录运行 `quarto run preview/live.ts`。打开终端中的完整链接，保存 QMD 即可查看变化。[网页预览](../docs/writing.md#13-保存后预览)不会改写成品 PDF。
+> **预览排版**　在 VS Code 中打开 `index.qmd`，点击右上角的 **Preview**。想让分章内容保存后自动刷新，在[开发容器](../docs/docker.md#一vs-code-预览)中选择「终端 → 运行任务 → ZUFE: 实时预览」。[两种预览的用法](../docs/writing.md#13-预览)。
 
 > [!CAUTION]
 > 请勿发布或分享含字体的本地镜像、归档和构建缓存。自动安装字体不能替代[字体授权](../docs/dependency.md#二字体与许可)。
 
 ### 1.2 使用本机 Quarto 生成 PDF
 
-3.0 按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+ 和字体，无需安装 TeX。使用 2.x 请看[旧版依赖](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/v2.2.0/docs/dependency.md)。
+按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+ 和字体，无需安装 TeX。
 
 #### 1.2.1 新建论文
 
@@ -78,7 +75,7 @@ quarto render index.qmd --to zufe-thesis-pdf
 quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-设置 `format: zufe-thesis-pdf`，运行 `quarto render index.qmd`。`quarto add` 仅安装扩展。需要预览时，把同版模板的 [`preview/`](../preview/) 复制到项目根目录。
+设置 `format: zufe-thesis-pdf`，运行 `quarto render index.qmd`。`quarto add` 仅安装扩展。需要分章实时预览时，把模板的 [`preview/`](../preview/) 复制到项目根目录。
 
 ### 1.3 导出 Word 文档
 

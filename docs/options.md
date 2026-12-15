@@ -19,7 +19,7 @@
 | `toc` | PDF 是否生成目录，默认 `true`。Word 使用 `docx-toc` |
 | `toc-depth` | 目录收录的标题层数，默认 3，Word 支持 1 至 9 |
 | `number-depth` | Word 默认给前三层标题编号。可单独调整[编号深度](writing.md#一分章与引用)，不影响目录深度 |
-| `include-in-header` | PDF 可引入 `.typ` 文件，旧稿见[兼容范围](writing.md#62-旧稿与原生排版) |
+| `include-in-header` | 在 PDF 中引入 `.typ` 文件，见[原生排版](writing.md#62-算法与原生排版) |
 
 其他格式选项见 Quarto 的 [Typst 参考](https://quarto.org/docs/reference/formats/typst.html)和 [Word 参考](https://quarto.org/docs/reference/formats/docx.html)。模板字体见[依赖说明](dependency.md#二字体与许可)。
 

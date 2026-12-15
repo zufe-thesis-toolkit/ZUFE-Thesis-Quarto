@@ -45,6 +45,6 @@ quarto typst fonts --font-path _extensions/zufe-thesis/pdf/zufe-quarto-assets/fo
 quarto render index.qmd --to zufe-thesis-pdf
 ```
 
-- **缺字或分页不同**时，先核对字族与工具版本。遇到 `[ZUFE-FONTS]` 可查[旧字体排查说明](docker.md#五切换到-docker-后仍在用旧字体)。
+- **缺字或分页不同**时，先核对字族与工具版本。遇到 `[ZUFE-FONTS]` 可查[项目字体排查说明](docker.md#五核对项目字体)。
 - **引用缺失**时，检查 `.bib` 路径、文献键及渲染日志。
 - **Docker 字体下载失败**时，按[来源清单](../.docker/fonts/sources.json)核对网络。隶书优先直连 GitHub，传输中断时与 GHFast 交替重试，最多四次、共用四分钟。其他字体从原地址最多尝试三次。校验或写入失败会停止下载，遇到 `Cannot write` 请检查可用空间和权限。
