@@ -13,6 +13,8 @@ preview/bin/** text eol=lf
 .docker/requirements.txt text eol=lf
 
 # Preserve vendored upstream bytes, including their original whitespace.
+_extensions/zufe-thesis/pdf/LICENSE -text
+_extensions/zufe-thesis/pdf/zufe-typst/** -text
 _extensions/zufe-thesis/pdf/zufe-quarto-assets/** -whitespace
 .docker/fonts/licenses/corefonts.txt -text -whitespace
 
