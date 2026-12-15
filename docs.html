@@ -116,29 +116,28 @@
       <article class="doc-section" id="sec-start">
         <h2>一、安装、预览与导出</h2>
 
-        <h3>1.1 Docker 工作流</h3>
-        <p>解压模板，在含 <code>index.qmd</code> 的目录打开系统终端。首次构建需要联网。只需 Word 时，先运行 <code>./.docker/build.cmd</code>，再执行 Word 导出命令。</p>
+        <h3>1.1 用 Docker 导出</h3>
+        <p>在论文目录打开系统终端。首次构建需联网，以后可离线导出。已进入开发容器可直接看<a href="#sec-preview">预览与导出</a>。</p>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">首次构建并导出 PDF</span>
             <button type="button" class="copy-btn" data-copy="./.docker/build.cmd --render">复制</button>
           </div>
-          <pre class="code-body"><code><span class="tok-comment"># 构建本地镜像并安装字体</span>
-./.docker/build.cmd --render
+          <pre class="code-body"><code>./.docker/build.cmd --render
 
-<span class="tok-comment"># 日常渲染 PDF / 导出 Word / 断网离线渲染</span>
+<span class="tok-comment"># 日常导出 PDF 或 Word</span>
 docker compose -f .docker/compose.yaml run --rm render
-docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx
-docker run --rm --init --pull never --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local</code></pre>
+docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd --to zufe-thesis-docx</code></pre>
         </div>
 
+        <p>macOS 或 Linux 若提示无执行权限，先运行 <code>chmod u+x .docker/build.cmd</code> 再重试。</p>
         <div class="note-bar is-warn">
-          本地镜像和构建缓存含字体，请勿分享。只建过开发容器时，将离线命令末尾的镜像名换成 <code>zufe-quarto:editor</code>。
+          本地镜像和构建缓存含字体，请勿分享。
         </div>
 
         <h3 id="sec-native">1.2 本机 Quarto</h3>
-        <p>安装 <strong>Quarto 1.10.18+</strong> 和字体即可使用内置的 Typst 导出 PDF。Word 稿件含 PDF 插图时，另需 Poppler 的 <code>pdftoppm</code>。</p>
-        <p>将宋体、黑体、楷体、仿宋、隶书、Times New Roman（常规、粗体、斜体、粗斜体）和 Latin Modern（Math、Sans 10、Mono 9 和 12）装到系统，或放入 <code>_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/</code>。用桌面 Word 时请安装到系统，另需 Cambria Math。</p>
+        <p>导出 PDF 需要 <strong>Quarto 1.10.18+</strong> 和字体。导出带 PDF 插图的 Word 还需 Poppler 的 <code>pdftoppm</code>。</p>
+        <p>安装宋体、黑体、楷体、仿宋、隶书、Times New Roman（常规、粗体、斜体、粗斜体）和 Latin Modern（Math、Sans 10、Mono 9 和 12）。桌面 Word 另需 Cambria Math。</p>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">在空目录安装模板</span>
@@ -146,12 +145,10 @@ docker run --rm --init --pull never --network none --mount "type=bind,source=$PW
           </div>
           <pre class="code-body"><code>quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip</code></pre>
         </div>
-        <p>已有项目只安装扩展时，将 <code>quarto use template</code> 换成 <code>quarto add</code>，网址不变。如需加速预览，另将模板中的 <code>preview/</code> 复制到项目根目录。</p>
+        <p>已有项目只需扩展时，用 <code>quarto add</code> 替换 <code>quarto use template</code>，网址不变。完整模板也可在根目录运行 <code>quarto run preview/live.ts</code>，打开终端中的预览链接。</p>
 
         <h3 id="sec-preview">1.3 预览与导出</h3>
-        <p>在 VS Code 中打开 <code>index.qmd</code>，点击右上角的 <strong>Preview</strong> 查看 PDF。单独保存 <code>article/</code> 下的章节不会自动刷新 PDF，回到 <code>index.qmd</code> 再点一次即可。<a href="./guide.html#guide-step-3">查看操作步骤</a></p>
-        <p><strong>加速预览（可选）</strong>　选择「终端 → 运行任务 → ZUFE: 实时预览」，或在项目根目录运行 <code>quarto run preview/live.ts</code>，打开终端中的完整链接。入口文件改名后，在命令末尾加上文件名。</p>
-        <p>保存时，加速预览会增量更新能定位的正文和单行编号公式。改动标题、引用或复杂公式会触发重新解析。加速预览跳过计算单元和独立评阅表，不覆盖成品。定稿时按需导出。</p>
+        <p>在<a href="./guide.html#guide-step-3">开发容器</a>中打开 <code>index.qmd</code> 或章节文件，点击右上角的 <strong>Preview</strong>，右侧 PDF 随保存自动刷新。导出时按所需格式运行下面的命令。</p>
         <div class="code-panel">
           <div class="code-header">
             <span class="code-filename">本机或开发容器 · 导出到 _output/</span>
@@ -165,7 +162,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
       <!-- 2. YAML Metadata (Interactive Hover Sync + Line Numbers + Complete A4 Cover) -->
       <article class="doc-section" id="sec-yaml">
         <h2>二、封面与元字段（<code>index.qmd</code>）</h2>
-        <p>在 <code>index.qmd</code> 顶部 YAML 集中配置封面与全局选项：</p>
+        <p>在文件开头两行 <code>---</code> 之间填写资料。学号保留双引号。</p>
 
         <div class="doc-split">
           <div class="code-panel">
@@ -260,15 +257,15 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
         </div>
 
         <ul>
-          <li>硕博 PDF 封面的中文主标题自动换行时，末尾两个汉字会留在同一行。用 <code>title: |</code> 配合行尾 <code>\</code> 指定断行，另用 <code>abstract-title</code> 设置单行摘要标题。</li>
-          <li><code>anonymous: true</code> 会隐藏校名和身份字段，省略致谢与封底。默认另存具名评阅表，设 <code>review-form: none</code> 可省略。<strong>盲审只提交论文主文件。</strong>请另查正文、插图及文档属性。</li>
+          <li>用 <code>title: |</code> 和行尾 <code>\</code> 指定封面题目换行，另用 <code>abstract-title</code> 填写单行摘要标题。</li>
+          <li>盲审时设 <code>anonymous: true</code>。评阅表默认单独生成，可能含身份信息。<strong>只提交论文主文件</strong>，并检查正文、插图和文档属性。</li>
         </ul>
       </article>
 
       <!-- 3. Chapters, Headings & Special Blocks -->
       <article class="doc-section" id="sec-structure">
         <h2>三、分章、标题与特殊语义块</h2>
-        <p>各章置于 <code>article/*.qmd</code>（不需要重复写 YAML，资源路径相对于根目录），由 <code>index.qmd</code> 按序引入：</p>
+        <p>各章放在 <code>article/</code>，由 <code>index.qmd</code> 按序引入。章节无需重复填写 YAML，资源路径以入口文件为准。</p>
 
         <div class="code-panel" style="margin-bottom:14px;">
           <div class="code-header">
@@ -283,7 +280,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
 {{&lt; include article/appendix.qmd &gt;}}
 {{&lt; include article/acknowledgements.qmd &gt;}}</code></pre>
         </div>
-        <p>在章节文件中用 <code>#</code>、<code>##</code>、<code>###</code> 表示章、节、小节。章名只有两个汉字时，直接写 <code># 引言</code> 这样的标题，正文和目录会自动留出字间距。</p>
+        <p>章、节、小节分别用 <code>#</code>、<code>##</code>、<code>###</code>。两字章名直接写 <code># 引言</code>，正文和目录自动调整字间距。</p>
         <div class="code-panel" style="margin-bottom:14px;">
           <div class="code-header">
             <span class="code-filename">article/introduction.qmd · 标题层级</span>
@@ -296,7 +293,7 @@ quarto render index.qmd --to zufe-thesis-docx</code></pre>
 
         <div class="code-panel">
           <div class="code-header">
-            <span class="code-filename">五大特殊语义块（自动归位固定页序，块内勿重复写一级标题）</span>
+            <span class="code-filename">特殊内容块 · 自动排序，无需另写一级标题</span>
             <button type="button" class="copy-btn" data-copy-target="#doc-blocks-code">复制</button>
           </div>
           <pre class="code-body"><code id="doc-blocks-code">::: {.abstract-cn}
@@ -324,7 +321,7 @@ English abstract text.
       <!-- 4. Figures, Tables, Equations & BibTeX (Directly Reusing Interactive Section 01 & 02!) -->
       <article class="doc-section" id="sec-writing">
         <h2>四、图表、公式与文献引用</h2>
-        <p>以 <code>{#fig-...}</code>、<code>{#tbl-...}</code>、<code>{#eq-...}</code>、<code>{#sec-...}</code> 绑定标识，正文用 <code>@标识</code> 引用（悬停代码或右侧页面查看双向联动）：</p>
+        <p>用 <code>{#fig-...}</code>、<code>{#tbl-...}</code>、<code>{#eq-...}</code>、<code>{#sec-...}</code> 标记图、表、公式和章节，正文用 <code>@标识</code> 引用。</p>
 
         <h3>4.1 多级标题、图表与公式交叉引用</h3>
         <div class="doc-split">
@@ -453,7 +450,7 @@ English abstract text.
         </div>
 
         <ul>
-          <li>PDF 用 Typst 排版文献，Word 用 Citeproc。两者都按 <strong>GB/T 7714—2015</strong> 在正文和结论后生成参考文献表。</li>
+          <li>正文用 <code>[@knuth1984]</code> 引用。参考文献表按 <strong>GB/T 7714—2015</strong> 自动生成。</li>
         </ul>
       </article>
 
@@ -461,8 +458,8 @@ English abstract text.
       <article class="doc-section" id="sec-docx">
         <h2>五、Word 导出与代码</h2>
         <ul>
-          <li>打开 <code>_output/index.docx</code>，等待分页完成，右键单击目录，选择「更新域 → 更新整个目录」。跨页续表用 <code>续[@tbl-标签]　表题</code>。调整题注后全选正文，按 <kbd>F9</kbd> 刷新编号。</li>
-          <li>代码围栏标注 <code>python</code>、<code>java</code>、<code>cpp</code> 或 <code>c++</code>，PDF 会显示语法配色、边框和行号。只展示代码时，无需安装运行环境。</li>
+          <li>Word 分页后，右键单击目录，选择「更新域 → 更新整个目录」。修改题注后，全选正文并按 <kbd>F9</kbd> 刷新编号。续表用 <code>续[@tbl-标签]　表题</code>。</li>
+          <li>代码围栏标注 <code>python</code>、<code>java</code>、<code>cpp</code> 或 <code>c++</code>，PDF 自动显示语法配色、边框和行号。</li>
           <li>跨页算法用 <code>breakablealgorithm</code>。PDF 专用排版可写在 <code>{=typst}</code> 块中，Word 需另写对应内容。</li>
         </ul>
 
@@ -491,7 +488,7 @@ print(sum(values) / len(values))
       <!-- 6. Parameter Reference -->
       <article class="doc-section" id="sec-options">
         <h2>六、参数参考</h2>
-        <p>仅 <code>title</code> 必填。可通过左上角搜索框（快捷键 <kbd>/</kbd> 或 <kbd>Ctrl+K</kbd>）实时过滤。</p>
+        <p>仅 <code>title</code> 必填。按 <kbd>/</kbd> 或 <kbd>Ctrl+K</kbd> 搜索参数。</p>
 
         <h3>6.1 Quarto 顶层字段</h3>
         <div class="table-wrap">
