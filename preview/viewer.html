@@ -98,7 +98,11 @@ app.initializedPromise.then(() => {
   pdfjsLib.GlobalWorkerOptions.workerSrc = PDFViewerApplicationOptions.get("workerSrc");
   worker = new pdfjsLib.PDFWorker();
   app.eventBus.on("pagerendered", reveal);
-  app.eventBus.on("pagesloaded", async () => {
+  app.eventBus.on("pagesinit", () => {
+    const n = Number(new URLSearchParams(app.initialBookmark).get("page"));
+    if (n > 1 && n <= app.pdfDocument.numPages) app.pdfViewer.currentPageNumber = n;
+  });
+  app.eventBus.on("documentinit", async () => {
     const doc = app.pdfDocument;
     await followEdit().catch(() => {});
     if (doc === app.pdfDocument) {
