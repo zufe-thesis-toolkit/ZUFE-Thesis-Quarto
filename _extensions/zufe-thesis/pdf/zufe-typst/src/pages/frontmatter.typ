@@ -101,8 +101,6 @@
   ]
   context {
     set par(first-line-indent: 0pt, leading: 7.44pt)
-    // 抬高句点至字面中线，保留 3 pt 点距和原有行高。
-    let leaders(count) = box(width: count * 3pt, repeat(justify: false, text(baseline: -.305em)[.]))
     let digit-width = measure([0]).width
     for entry in query(heading.where(outlined: true)).filter(h => h.level <= depth) {
       let location = entry.location()
@@ -126,7 +124,7 @@
           pad(left: indent, grid(columns: (name-width, 1fr, page-width), column-gutter: 0pt,
             align: (left + bottom, left + bottom, right + bottom),
             link(location, wrap-tokens(name-width, name)),
-            [#h(first-dot - name-width)#leaders(count)],
+            [#h(first-dot - name-width)#box(width: count * 3pt, repeat(justify: false)[.])],
             link(location, [#page-label#h(inset)]),
           ))
         })

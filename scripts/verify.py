@@ -621,29 +621,26 @@ def check_contents_layout(pdf: Path, pages: list[str]) -> None:
             x, y = char_origin(text, i)
             if y <= title_y or x < page_column - 30:
                 continue
-            _, bottom, _, top = text.get_charbox(i)
-            middle = (bottom + top) / 2
             if char == "." and x < page_column:
-                leaders.append(middle)
+                leaders.append(y)
             elif x > page_column and char != ".":
-                numbers.setdefault(round(y, 1), []).append((char, x, middle))
+                numbers.setdefault(round(y, 1), []).append((char, x))
         entries = sorted(numbers)
         expected_gap = 39.32
         require(len(entries) >= 3 and abs(entries[0] - title_y - expected_gap) < 1,
                 "Wrong gap between contents heading and first entry")
         for first, second in zip(entries, entries[1:]):
             require(abs(second - first - 19.44) < .6, "Incorrect spacing between contents entries")
-        # Compare visible glyph centres, not the period's baseline. The fixtures
-        # have short headings with leaders on every row, including Roman pages.
+        # Periods and page numbers share a baseline, including on Roman pages.
         for baseline, glyphs in numbers.items():
-            char, x, middle = glyphs[-1]
+            char, x = glyphs[-1]
             # Times New Roman at 12 bp advances by 3.996 bp for I, 6 bp per digit.
             inset = 1.002 if len(glyphs) == 1 and char == "I" else 0
             advance = 3.996 if char == "I" else 6
             require(abs(x + advance + inset - (page_column + 20)) < .06,
                     f"Contents page number misaligned at row {baseline:.1f} bp")
-            dots = [y for y in leaders if abs(y - middle) < .5]
-            require(len(dots) >= 4, f"Contents leaders not centred at row {baseline:.1f} bp")
+            require(sum(abs(y - baseline) < .06 for y in leaders) >= 4,
+                    f"Contents leaders off the page-number baseline at {baseline:.1f} bp")
 
 
 def check_titlepage_lines(pdf: Path, cn_page: int, en_page: int, expect_wrap: bool) -> None:
