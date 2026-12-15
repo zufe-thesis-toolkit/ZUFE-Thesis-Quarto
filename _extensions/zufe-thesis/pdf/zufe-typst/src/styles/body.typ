@@ -224,6 +224,10 @@
     } else { it }
   }
   show figure.caption: set par(first-line-indent: 0pt)
+  // 中文标点可悬挂半字，为多行题注的两侧留出余量。
+  show figure.caption.where(kind: image): it => context {
+    if measure(it).width > 160mm { pad(x: .5em, it) } else { it }
+  }
   // 抵消行内 raw 默认的 0.8 倍字号，继承正文、表内或脚注的实际字号。
   show raw.where(block: false): set text(font: fonts.mono, size: 1.25em)
   show ref: it => context {

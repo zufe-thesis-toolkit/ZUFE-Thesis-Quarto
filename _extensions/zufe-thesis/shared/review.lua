@@ -14,7 +14,7 @@ end
 local function output_stem(ext, execution_format)
   local output = path.normalize(quarto.doc.output_file)
   if ext == "pdf" then
-    -- Quarto's PDF writer passes Pandoc an intermediate .tex file. Its
+    -- Quarto's PDF writer passes Pandoc an intermediate .typ file. Its
     -- execution information retains a filename configured in YAML.
     local filename = (execution_format().pandoc or {})["output-file"]
     if filename then

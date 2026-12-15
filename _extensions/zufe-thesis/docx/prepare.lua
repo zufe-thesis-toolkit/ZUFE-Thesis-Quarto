@@ -3,7 +3,7 @@
 local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
 local graduate = dofile(pandoc.path.join({directory, "graduate.lua"}))
-local latex = assert(loadfile(pandoc.path.join({directory, "latex.lua"})))(thesis)
+local latex = assert(loadfile(pandoc.path.join({directory, "../shared/latex.lua"})))(thesis)
 local stringify = pandoc.utils.stringify
 
 local function inline(value)

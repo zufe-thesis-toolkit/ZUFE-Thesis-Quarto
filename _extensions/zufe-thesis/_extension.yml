@@ -17,7 +17,7 @@ contributes:
       # The thesis filter inserts the editable TOC after the abstracts.
       toc: false
       number-sections: true
-      # Like ctexbook, number through subsection and keep deeper titles.
+      # Number through subsection and keep deeper titles.
       number-depth: 3
       lang: zh
       crossref:
@@ -30,35 +30,22 @@ contributes:
         sec-prefix: 第
         title-delim: "　"
     pdf:
-      pdf-engine: xelatex
-      latex-tinytex: false
-      latex-auto-install: false
-      pdf-engine-opts:
-        - -no-mktex=tfm
-      documentclass: zufe-quarto
-      cite-method: biblatex
-      biblio-config: false
-      template: pdf/template.tex
-      template-partials:
-        - pdf/partials/babel-lang.tex
-        - pdf/partials/graphics.tex
+      # Keep the public format name and let Quarto compile the Typst writer's output.
+      to: typst
+      pdf-engine: typst
+      template: pdf/template.typ
+      font-paths: [pdf/zufe-quarto-assets/fonts]
+      citeproc: false
+      syntax-highlighting: none
+      wrap: none
+      toc: true
+      toc-depth: 3
+      lang: zh
       filters:
+        - pdf/prepare.lua
         - shared/preflight.lua
         - quarto
         - pdf/filter.lua
-      format-resources:
-        - pdf/zufe-quarto.cls
-        - pdf/zufe-quarto-assets
-      top-level-division: chapter
-      number-sections: true
-      block-headings: false
-      fig-pos: htbp
-      toc: true
-      toc-depth: 3
-      indent: true
-      colorlinks: false
-      keep-tex: true
-      lang: zh
       crossref:
         chapters: true
         fig-title: 图

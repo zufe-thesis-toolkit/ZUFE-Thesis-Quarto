@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Convert the template's native TeX examples without flattening equations/code.
 local M = {}
-local thesis = ...
+local thesis, pdf = ...
 local labels = {}
 local algorithm_number = 0
 local code_number = 0
@@ -13,6 +13,10 @@ local font_styles = {
 }
 
 local function fail(text)
+  if pdf then
+    thesis.fail("unsupported LaTeX: " .. text, "PDF-RAW",
+      "请改用 Markdown 或原生 Typst。依赖自定义 LaTeX 宏的旧稿可继续使用 v2.2.0。")
+  end
   thesis.fail("unsupported LaTeX: " .. text, "WORD-RAW",
     "Word 无法直接排版这条命令。请改用 Markdown，或用 .content-visible when-format=docx 提供替代内容。")
 end
@@ -38,6 +42,7 @@ local function algorithm(text)
   if not body then
     thesis.fail("algorithm needs an algorithmic environment", "WORD-RAW", "请在 algorithm 内补全 algorithmic 环境。")
   end
+  local steps = {}
   local depth = 0
   local number_lines = tonumber(text:match("\\begin{algorithmic}%[(%d+)%]")) or 0
   local line_number = 0
@@ -60,42 +65,68 @@ local function algorithm(text)
       local numbered = name ~= "Require" and name ~= "Ensure" and name ~= "Statex"
       if numbered then
         line_number = line_number + 1
-        if number_lines > 0 then
+        if not pdf and number_lines > 0 then
           local number = line_number % number_lines == 0 and tostring(line_number) .. ":" or ""
           content:insert(pandoc.Span({pandoc.Str(number)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Algorithm Number"})))
           content:insert(pandoc.RawInline("openxml", '<w:r><w:tab/></w:r>'))
         end
       end
       content:insert(pandoc.Str(string.rep(utf8.char(160), depth * 6)))
-      if commands[name] ~= "" then content:insert(pandoc.Strong({pandoc.Str(commands[name])})) end
+      if commands[name] ~= "" and not (pdf and (name == "Require" or name == "Ensure")) then content:insert(pandoc.Strong({pandoc.Str(commands[name])})) end
       if rest ~= "" then content:extend(inlines(rest)) end
       if name == "For" or name == "ForAll" or name == "While" then content:insert(pandoc.Strong({pandoc.Str(" do")})) end
       if name == "If" or name == "ElsIf" then content:insert(pandoc.Strong({pandoc.Str(" then")})) end
-      result:insert(pandoc.Div({pandoc.Para(content)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Algorithm"})))
+      if pdf then
+        steps[#steps + 1] = {name = name, content = content}
+      else
+        result:insert(pandoc.Div({pandoc.Para(content)}, pandoc.Attr("", {}, {["custom-style"] = "Thesis Algorithm"})))
+      end
       if name == "For" or name == "ForAll" or name == "While" or name == "If" or name == "Else"
         or name == "ElsIf" or name == "Repeat" or name == "Function" or name == "Procedure" then depth = depth + 1 end
     end
   end
+  if pdf then return {pdf.algorithm(label, caption and inlines(caption:sub(2, -2)), steps, number_lines)} end
   result[#result].attributes["custom-style"] = "Thesis Algorithm Last"
   return result
 end
 
+local font_span
 local function raw_inline(item)
   if item.format == "html" and item.text:match("^%s*<!%-%-.-%-%->%s*$") then return {} end
   if item.format ~= "latex" and item.format ~= "tex" then return nil end
   local label = item.text:match("^\\ref{([^}]+)}$")
+  if pdf then
+    if label then return pdf.reference(label) end
+    -- Pandoc can attach the next group to a spacing command as an argument.
+    local group = item.text:match("^\\quad%s*(.*)$")
+    if group then
+      local space = pandoc.RawInline("typst", "#h(1em)")
+      if group == "" then return space end
+      local rest = inlines(group):walk({Span = font_span}):walk({RawInline = raw_inline})
+      rest:insert(1, space)
+      return rest
+    end
+    if item.text:match("^\\clearpage%s*$") or item.text:match("^\\newpage%s*$") then
+      return pandoc.RawInline("typst", "#pagebreak()")
+    end
+  end
   if label then
     return pandoc.Link({pandoc.Str(label)}, "#" .. label, "", pandoc.Attr("", {"zufe-latex-ref"}))
   end
   fail(item.text)
 end
 
-local function font_span(span)
+function font_span(span)
   local first = span.content[1]
   if first and first.t == "RawInline" and (first.format == "latex" or first.format == "tex") then
     local name = first.text:match("^\\(%a+)%s*$")
     if font_styles[name] then
       span.content:remove(1)
+      if pdf then
+        span.content:insert(1, pandoc.RawInline("typst", "#" .. name .. "["))
+        span.content:insert(pandoc.RawInline("typst", "]"))
+        return span.content
+      end
       span.attributes["custom-style"] = font_styles[name]
       return span
     end
@@ -120,14 +151,18 @@ local function listing(block)
 end
 
 local function raw_block(item)
-  if item.format == "openxml" then return nil end
+  if item.format == "openxml" or pdf and item.format == "typst" then return nil end
   if item.format ~= "latex" and item.format ~= "tex" then
     if not item.text:match("^%s*<!%-%-.-%-%->%s*$") then
+      if pdf then fail(item.text) end
       thesis.fail("unsupported raw " .. item.format .. " block", "WORD-RAW", "请将此原生块改写为标准 Markdown。")
     end
     return {}
   end
   -- Pandoc preserves unknown commands under +raw_tex, allowing a loss check.
+  if pdf and (item.text:match("^%s*\\clearpage%s*$") or item.text:match("^%s*\\newpage%s*$")) then
+    return pandoc.RawBlock("typst", "#pagebreak()")
+  end
   local parsed = pandoc.read(item.text, "latex+raw_tex")
   local result = pandoc.Blocks({})
   for _, block in ipairs(parsed.blocks) do
@@ -137,6 +172,7 @@ local function raw_block(item)
       else fail(block.text) end
     else result:insert(block) end
   end
+  if pdf then return result end
   local doc = pandoc.Pandoc(result):walk({Span = font_span})
   return doc:walk({RawInline = raw_inline, CodeBlock = listing}).blocks
 end
@@ -145,7 +181,7 @@ function M.convert(doc)
   labels, algorithm_number, code_number = {}, 0, 0
   doc = doc:walk({RawBlock = raw_block})
   doc = doc:walk({Span = font_span}):walk({RawInline = raw_inline})
-  doc.meta["zufe-latex-labels"] = labels
+  if not pdf then doc.meta["zufe-latex-labels"] = labels end
   return doc
 end
 

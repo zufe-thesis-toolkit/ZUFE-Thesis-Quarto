@@ -10,10 +10,12 @@
     right: if calc.rem(i, count) == count - 1 { 0pt } else { 5.9776pt },
   )
   set text(font: fonts.song, size: 10.5pt)
-  set par(first-line-indent: 0pt, leading: 8.4pt)
+  set par(first-line-indent: 0pt, leading: 8.4pt, justify: false)
+  // 过长的编号在字符之间断行，避免被表格边界裁去。
+  show regex("[!-~]{33,}"): it => it.text.matches(regex(".{1,4}")).map(x => box(height: 1em, text(x.text))).join()
   // 裁去横线左右多出的半个线宽，保留上下边缘。
   show table: it => context pad(y: -1pt, block(above: 0pt, below: 0pt,
-    width: calc.min(160mm, measure(it).width), clip: true, inset: (y: 1pt), it))
+    width: calc.min(160mm, measure(it, width: 160mm).width), clip: true, inset: (y: 1pt), it))
   table(columns: columns, align: align, stroke: none, inset: (x: 0pt, y: 4.2pt),
     table.hline(stroke: .96pt),
     table.header(..items.slice(0, count).enumerate().map(((i, x)) => table.cell(inset: (

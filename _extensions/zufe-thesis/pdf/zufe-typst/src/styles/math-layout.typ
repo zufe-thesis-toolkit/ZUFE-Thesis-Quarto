@@ -16,7 +16,7 @@
     let label = it.fields().at("label", default: none)
     assert(extent.width <= area.width + .01pt, message:
       "[ZUFE-MATH-WIDTH] " + (if label == none { "" } else { repr(label) }) +
-      "公式超出版心，请用 \\ 分行并用 & 对齐。")
+      "公式超出版心，请用 aligned 环境分行并用 & 对齐。")
     it
   }))
 }
