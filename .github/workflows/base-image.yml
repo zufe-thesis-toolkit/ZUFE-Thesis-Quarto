@@ -34,10 +34,11 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           tag="$IMAGE:sha-$GITHUB_SHA-$ARCH"
-          docker build --target base --file .docker/Dockerfile --tag "$tag" .
+          docker build --target base --file .docker/Dockerfile.local --tag "$tag" .
           test "$(docker image inspect "$tag" --format '{{.Architecture}}')" = "$ARCH"
           docker run --rm -i --network none "$tag" python3 - <<'PY'
           from pathlib import Path
+          import shutil
           import subprocess
           import pypdf, pypdfium2, yaml
 
@@ -50,7 +51,10 @@ jobs:
               'SimSun', 'SimHei', 'KaiTi', 'FangSong', 'LiSu', 'TimesNewRomanPSMT',
               'TimesNewRomanPS-BoldMT', 'TimesNewRomanPS-ItalicMT', 'TimesNewRomanPS-BoldItalicMT',
           })
-          for tool in ('quarto', 'xelatex', 'biber', 'uv'):
+          assert not any(shutil.which(cmd) for cmd in ('xelatex', 'biber', 'latexmk'))
+          version = subprocess.check_output(['quarto', 'typst', '--version'], text=True, stderr=subprocess.STDOUT)
+          assert version.split()[1] == '0.15.1', version
+          for tool in ('quarto', 'uv'):
               subprocess.run([tool, '--version'], check=True, stdout=subprocess.DEVNULL)
           PY
       - name: Push only the checked base

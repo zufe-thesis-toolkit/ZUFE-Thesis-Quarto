@@ -2,6 +2,8 @@
 
 The local Dockerfile installs nine original Chinese/Times faces in `/fonts`: 60,061,768 bytes
 from the fixed [sources](sources.json), checked by size, SHA-256 and `fc-scan`.
+It also copies four Latin Modern faces (Math, Sans 10, Mono 9 and 12) from
+Debian's `fonts-lmodern` package so Typst can use just `/fonts`.
 Unchanged builds reuse the font layer. LiSu alternates between GitHub Raw and GHFast
 for up to two rounds after network errors or incomplete transfers. The four attempts
 share a 240-second budget. Other downloads use their original URL up to three times.

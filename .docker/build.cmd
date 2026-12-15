@@ -34,10 +34,12 @@ if defined render (
   )
 )
 set "base_image="
-for /f "usebackq tokens=1,* delims==" %%A in (".docker\Dockerfile.local") do if "%%A"=="ARG BASE_IMAGE" set "base_image=%%B"
+for /f "tokens=1,* delims==" %%A in ('findstr /b /c:"ARG BASE_IMAGE=" ".docker\Dockerfile.local"') do set "base_image=%%B"
 if not defined base_image goto unpinned
-if "%base_image:@sha256:=%"=="%base_image%" goto unpinned
+if "%base_image:~0,8%"=="ghcr.io/" set "base_image=%base_image:~8%"
+if not "%base_image%"=="base" if "%base_image:@sha256:=%"=="%base_image%" goto unpinned
 set "digest=%base_image:*@=%"
+if "%base_image%"=="base" set "digest=base"
 set "local_base=zufe-quarto-base:local@%digest%"
 set "image=%ZUFE_QUARTO_IMAGE%"
 if not defined image set "image=zufe-quarto:local"
@@ -51,6 +53,11 @@ echo Using verified editor image: %image%
 set "status=0"
 goto done
 :select_base
+if "%base_image%"=="base" (
+  echo Building the bundled Quarto and Typst base from source.
+  set "selected=base"
+  goto runtime
+)
 set "selected="
 set "registry_error="
 if defined ZUFE_BASE_REGISTRY (
@@ -90,6 +97,7 @@ if defined short_ref (
   echo Keeping the registry reference for digest validation on this Docker image store.
 )
 echo Using verified base: zufe-quarto-base:local for %platform%.
+:runtime
 rem Keep the build on the current daemon, where the verified base is stored.
 set "BUILDX_BUILDER="
 call docker build --platform "%platform%" --build-arg "BASE_REF=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
@@ -105,7 +113,7 @@ exit /b %status%
 echo Usage: .docker\build.cmd [--render] >&2
 exit /b 2
 :unpinned
-echo Dockerfile.local must pin BASE_IMAGE by digest. >&2
+echo Dockerfile.local must select the base stage or pin BASE_IMAGE by digest. >&2
 goto done
 :cached
 if "%~1"=="ghcr.io" goto cache_query

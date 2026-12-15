@@ -33,23 +33,36 @@ class RuntimeMetadataTests(unittest.TestCase):
 
     def test_recorded_tool_versions_match_executables(self):
         self.assertEqual(self.receipt["schema_version"], 1)
-        for tool in ("quarto", "uv", "python3", "xelatex", "biber"):
+        for tool in ("quarto", "quarto typst", "uv", "python3"):
             with self.subTest(tool=tool):
-                actual = subprocess.check_output([tool, "--version"], text=True).strip()
+                actual = subprocess.check_output(
+                    [*tool.split(), "--version"], text=True, stderr=subprocess.STDOUT).strip()
                 self.assertEqual(self.receipt["versions"][tool], actual)
+        self.assertEqual(self.receipt["versions"]["quarto typst"].split()[1], "0.15.1")
+        for tool in ("git", "ps", "pdftoppm"):
+            self.assertIsNotNone(shutil.which(tool), f"Missing editor or Word tool: {tool}")
+        for tool in ("xelatex", "biber", "latexmk", "kpsewhich"):
+            self.assertIsNone(shutil.which(tool), f"Unexpected TeX dependency: {tool}")
         self.assertEqual(self.receipt["tools"]["quarto"]["version"],
                          self.receipt["versions"]["quarto"])
         self.assertTrue(self.receipt["versions"]["uv"].startswith(
             "uv " + self.receipt["tools"]["uv"]["version"]))
 
+    def test_preview_runtime_can_initialize_its_cache_as_workspace_owner(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / "probe.ts"
+            script.write_text('console.log("preview ready")\n')
+            output = subprocess.check_output(["quarto", "run", str(script)], text=True)
+            self.assertIn("preview ready", output)
+
     def test_editor_manifest_matches_pinned_base_and_build_inputs(self):
         folder = ROOT / ".docker"
-        base = next(line.split("@")[1] for line in (folder / "Dockerfile.local").read_text().splitlines()
+        base = next(line.split("=", 1)[1].split("@")[-1] for line in (folder / "Dockerfile.local").read_text().splitlines()
                     if line.startswith("ARG BASE_IMAGE="))
         manifest = RUNTIME / f"inputs-{base}.sha256"
         self.assertIn(str(manifest), self.receipt["files_sha256"])
         entries = {line.split("  ", 1)[1] for line in manifest.read_text().splitlines()}
-        self.assertEqual(entries, {"Dockerfile.local", "fonts.conf", "fonts/setup.py", "fonts/sources.json",
+        self.assertEqual(entries, {"Dockerfile.local", "requirements.txt", "fonts.conf", "fonts/setup.py", "fonts/sources.json",
                                    "fonts/README.md", "fonts/licenses/corefonts.txt"})
         subprocess.run(["sha256sum", "--check", "--status", str(manifest)], cwd=folder, check=True)
 
@@ -69,13 +82,18 @@ class RuntimeMetadataTests(unittest.TestCase):
         self.assertEqual(json.loads((RUNTIME / "tool-downloads.json").read_text()), self.receipt["tools"])
 
     def test_verification_dependencies_match_published_base(self):
+        expected = subprocess.check_output([
+            "uv", "export", "--offline", "--script", "scripts/verify.py", "--locked",
+            "--format", "requirements.txt", "--no-header", "--no-annotate",
+        ], cwd=ROOT, text=True)
+        self.assertEqual((ROOT / ".docker/requirements.txt").read_text(), expected)
         lock = tomllib.loads((ROOT / "scripts/verify.py.lock").read_text())
         for package in lock["package"]:
             with self.subTest(package=package["name"]):
                 self.assertEqual(importlib.metadata.version(package["name"]), package["version"],
                                  "Verification dependencies changed; publish and pin a new base image")
 
-    def test_fontconfig_finds_nine_read_only_original_faces(self):
+    def test_fontconfig_finds_original_and_latin_modern_faces(self):
         listing = subprocess.check_output(
             ["fc-list", "--format=%{file}\t%{postscriptname}\n"], text=True)
         installed = {Path(filename): name for line in listing.splitlines()
@@ -83,8 +101,9 @@ class RuntimeMetadataTests(unittest.TestCase):
         self.assertEqual(set(installed.values()), {
             "SimSun", "SimHei", "KaiTi", "FangSong", "LiSu", "TimesNewRomanPSMT",
             "TimesNewRomanPS-BoldMT", "TimesNewRomanPS-ItalicMT", "TimesNewRomanPS-BoldItalicMT",
+            "LMMono9-Regular", "LMMono12-Regular", "LMSans10-Regular", "LatinModernMath-Regular",
         })
-        self.assertEqual(len(installed), 9)
+        self.assertEqual(len(installed), 13)
         self.assertFalse(Path("/fonts").stat().st_mode & 0o222)
         for path in installed:
             with self.subTest(font=path.name):
@@ -92,6 +111,21 @@ class RuntimeMetadataTests(unittest.TestCase):
                 self.assertTrue(os.access(path, os.R_OK))
                 self.assertEqual(digest(path), self.receipt["files_sha256"][str(path)])
         self.assertEqual(set(Path("/fonts").iterdir()), set(installed))
+
+    def test_embedded_typst_resolves_fonts_with_or_without_project_font_paths(self):
+        self.assertEqual(os.environ["TYPST_FONT_PATHS"], "/fonts")
+        expected = {"SimSun", "SimHei", "KaiTi", "FangSong", "LiSu", "Times New Roman",
+                    "Latin Modern Math", "Latin Modern Mono 9", "Latin Modern Mono 12",
+                    "Latin Modern Sans"}
+        # Quarto may replace TYPST_FONT_PATHS with the extension's font directory.
+        with tempfile.TemporaryDirectory() as empty:
+            for directory, args in [("/fonts", ["--ignore-system-fonts"]), (empty, [])]:
+                with self.subTest(directory=directory):
+                    listing = subprocess.check_output(
+                        ["quarto", "typst", "fonts", *args], text=True, stderr=subprocess.STDOUT,
+                        env={**os.environ, "TYPST_FONT_PATHS": directory})
+                    missing = expected - set(listing.splitlines())
+                    self.assertFalse(missing, f"Typst cannot find {sorted(missing)}")
 
     def test_debian_package_inventory_matches_installed_runtime(self):
         inventory = RUNTIME / "debian-packages.txt"
@@ -198,9 +232,9 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         for name in ("build.cmd", "build.sh", "Dockerfile.local", "registries.txt"):
             shutil.copy2(ROOT / ".docker" / name, docker_files / name)
         self.entry = docker_files / "build.cmd"
-        self.base = next(line.removeprefix("ARG BASE_IMAGE=")
-                         for line in (docker_files / "Dockerfile.local").read_text().splitlines()
-                         if line.startswith("ARG BASE_IMAGE="))
+        # Exercise published digest selection even before the first Typst base is published.
+        self.base = "zufe-thesis-toolkit/zufe-quarto-base@sha256:" + "a" * 64
+        self.select_base("ghcr.io/" + self.base)
         self.local_base = "zufe-quarto-base:local@" + self.base.split("@")[-1]
         self.bin = self.workspace / "bin"
         self.bin.mkdir()
@@ -215,6 +249,12 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
                 shim.write_text(f'#!/bin/sh\nexec "$ZUFE_MOCK_PYTHON" "$(dirname "$0")/driver.py" {tool} "$@"\n',
                                 encoding="utf-8")
                 shim.chmod(0o755)
+
+    def select_base(self, value):
+        path = self.workspace / ".docker/Dockerfile.local"
+        lines = path.read_text().splitlines()
+        path.write_text("\n".join(f"ARG BASE_IMAGE={value}" if line.startswith("ARG BASE_IMAGE=")
+                                  else line for line in lines) + "\n")
 
     def run_bootstrap(self, config, *, arguments=(), environment=None):
         config_file, log_file = self.workspace / "config.json", self.workspace / "calls.jsonl"
@@ -268,6 +308,27 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Cannot reach Docker", result.stderr)
                 self.assertEqual([call["args"][0] for call in self.calls], ["version"])
+
+    def test_source_stage_build_skips_registry_and_renders(self):
+        self.select_base("base")
+        result = self.run_bootstrap({}, arguments=("--render",), environment={"BUILDX_BUILDER": "external"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call["args"][0] for call in self.calls], ["version", "compose", "build", "compose"])
+        self.assertIn("BASE_REF=base", self.commands("build")[0])
+        self.assertEqual(self.commands("compose")[-1], ["compose", "-f", ".docker/compose.yaml", "run", "--rm", "render"])
+
+    def test_source_stage_reuses_verified_editor(self):
+        self.select_base("base")
+        result = self.run_bootstrap({"cached": {"zufe-quarto:local": "linux/arm64"}}, arguments=("--editor",))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call["args"][0] for call in self.calls], ["version", "image", "run"])
+        self.assertEqual(self.commands("run")[0][-1], "/opt/zufe/inputs-base.sha256")
+
+    def test_unpinned_remote_reference_is_rejected_before_download(self):
+        self.select_base("zufe-thesis-toolkit/zufe-quarto-base:latest")
+        result = self.run_bootstrap({})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual([call["args"][0] for call in self.calls], ["version"])
 
     def test_missing_compose_only_blocks_render_before_any_download(self):
         config = {"compose_exit": 1, "cached": {self.local_base: "linux/arm64"}}

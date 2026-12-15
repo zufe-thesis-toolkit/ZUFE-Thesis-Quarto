@@ -26,9 +26,10 @@ if [ "${1:-}" = --render ] && ! docker compose version >/dev/null 2>&1; then
     exit 1
 fi
 base=$(sed -n 's/^ARG BASE_IMAGE=//p' .docker/Dockerfile.local)
+base=${base#ghcr.io/}
 case "$base" in
-    *@sha256:*) ;;
-    *) echo 'Dockerfile.local must pin BASE_IMAGE by digest' >&2; exit 1 ;;
+    base|*@sha256:*) ;;
+    *) echo 'Dockerfile.local must select the base stage or pin BASE_IMAGE by digest' >&2; exit 1 ;;
 esac
 digest=${base##*@}
 local_base=zufe-quarto-base:local@$digest
@@ -41,6 +42,20 @@ if [ "${1:-}" = --editor ]; then
         exit 0
     fi
     echo 'Editor image missing or build inputs changed. Checking the base image.'
+fi
+build_runtime() {
+    # Use the current daemon, where any verified base is stored.
+    unset BUILDX_BUILDER
+    docker build --platform "$platform" --build-arg "BASE_REF=$1" \
+        --file .docker/Dockerfile.local --tag "${ZUFE_QUARTO_IMAGE:-zufe-quarto:local}" .
+    if [ "$2" = --render ]; then
+        exec docker compose -f .docker/compose.yaml run --rm render
+    fi
+}
+if [ "$base" = base ]; then
+    echo 'Building the bundled Quarto and Typst base from source.'
+    build_runtime base "${1:-}"
+    exit 0
 fi
 registries=${ZUFE_BASE_REGISTRY:-$(cat .docker/registries.txt)}
 if [ -n "${ZUFE_BASE_REGISTRY:-}" ]; then
@@ -98,10 +113,4 @@ else
     echo 'Keeping the registry reference for digest validation on this Docker image store.'
 fi
 echo 'Using verified base: zufe-quarto-base:local'
-# Keep the build on the current daemon, where the verified base is stored.
-unset BUILDX_BUILDER
-docker build --platform "$platform" --build-arg "BASE_REF=$selected" \
-    --file .docker/Dockerfile.local --tag "${ZUFE_QUARTO_IMAGE:-zufe-quarto:local}" .
-if [ "${1:-}" = --render ]; then
-    exec docker compose -f .docker/compose.yaml run --rm render
-fi
+build_runtime "$selected" "${1:-}"
