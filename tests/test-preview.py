@@ -137,13 +137,27 @@ zufe-thesis:
             cover = read_pdf()[0]
             assert author in cover and "示例作者" not in cover
         assert log.read_text(encoding="utf-8").count("增量") >= 7
-        # A shortcode can use a cover value anywhere in the body.
-        chapter.write_text(source + "\n作者为 {{< meta author >}}。\n", encoding="utf-8")
+        # Keep the cover and the last equation/prose edits across block changes.
+        heading = text.replace("第一章", "研究引言")
+        chapter.write_text(heading, encoding="utf-8")
         generation = wait(ready)
+        assert "研究引言" in read_pdf()[-1]
+        extended = heading.replace("多轮调查。", "多轮调查。\n\n新段落用于测试。")
+        for content in (extended, heading):
+            chapter.write_text(content, encoding="utf-8")
+            generation = wait(ready)
+            body = read_pdf()[-1]
+            assert ("新段落" in body) == (content == extended)
+        assert log.read_text(encoding="utf-8").count("增量") >= 10
+        # A fresh Quarto pass must see previous edits and resolve metadata in the body.
+        chapter.write_text(heading + "\n作者为 {{< meta author >}}。\n", encoding="utf-8")
+        generation = wait(ready)
+        assert "作者为李同学" in read_pdf()[-1]
         entry.write_text(original.replace("示例作者", "王同学"), encoding="utf-8")
         generation = wait(ready)
         cover, *_, body = read_pdf()
         assert "王同学" in cover and "作者为王同学" in body and "李同学" not in body
+        assert "研究引言" in body and "乙地" in body
         # A structural edit must run Quarto's preflight and clear stale pages.
         chapter.write_text(source + "\n## 重复 {#sec-demo}\n", encoding="utf-8")
         wait(lambda: "失败" in json.loads(get("state"))["status"])

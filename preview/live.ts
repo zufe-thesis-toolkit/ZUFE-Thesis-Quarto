@@ -101,7 +101,8 @@ async function equation(before: string, after: string, id: string) {
 // The template puts plain cover values in a JSON string. Keep structured YAML,
 // anonymous papers and references to metadata on the full Quarto path.
 function cover(before: string, after: string, prefix: string[]) {
-  const scalar = /^(author|title|  (?:title-en|subtitle(?:-en)?|department|major|supervisor|class|student-id)): (?:"([\p{L}\p{N} ，。：、（）]+)"|(\p{Script=Han}+))$/u;
+  const scalar =
+    /^(author|title|  (?:title-en|subtitle(?:-en)?|department|major|supervisor|class|student-id)): (?:"([\p{L}\p{N} ，。：、（）]+)"|(\p{Script=Han}+))$/u;
   const a = before.match(scalar), b = after.match(scalar);
   if (!a || !b || a[1] !== b[1]) return;
   if (a[1].startsWith(" ") && prefix.findLast((line) => /^\S/.test(line)) !== "zufe-thesis:") return;
@@ -116,6 +117,38 @@ function cover(before: string, after: string, prefix: string[]) {
   return spliceLine(encoded, JSON.stringify(JSON.stringify(info)));
 }
 
+// Plain paragraphs can split or join. Include the preceding paragraph as
+// an anchor when a complete paragraph is inserted or deleted.
+function paragraphs(old: string, current: string) {
+  const a = old.trimEnd().split(/\r?\n\r?\n/), b = current.trimEnd().split(/\r?\n\r?\n/);
+  const limit = Math.min(a.length, b.length);
+  let i = 0, tail = 0;
+  while (i < limit && a[i] === b[i]) i++;
+  while (i + tail < limit && a.at(-1 - tail) === b.at(-1 - tail)) tail++;
+  if (i + tail === limit) i--;
+  if (i < 0) return;
+  const from = a.slice(i, a.length - tail), to = b.slice(i, b.length - tail);
+  if (
+    ![...from, ...to].every((s) =>
+      /^[\p{L}\p{N}][\p{L}\p{N}，。：；、？！“”‘’（）《》… ]*$/u.test(s) &&
+      !s.endsWith(" ") && !s.includes("  ")
+    )
+  ) return;
+  const text = from.join("\n\n");
+  if (!unambiguous(old, text) || !compiled.includes("\n" + text)) return;
+  const end = compiled.slice(compiled.indexOf(text) + text.length);
+  if (!end.startsWith("\n") && !end.startsWith(marker)) return;
+  return spliceLine(text, to.join("\n\n"));
+}
+
+function unambiguous(old: string, text: string, output = text) {
+  const unique = (s: string, part: string) => s.includes(part) && s.indexOf(part) === s.lastIndexOf(part);
+  if (!unique(old, text) || !unique(compiled, output)) return false;
+  let matches = 0;
+  for (const file of stage.values()) if (file.text?.includes(text) && ++matches > 1) return false;
+  return true;
+}
+
 // Only patch unambiguous values. Quarto handles changes to document structure.
 async function patch(next: Sources, names: string[]): Promise<string | undefined> {
   if (names.length !== 1 || !compiled) return;
@@ -124,20 +157,34 @@ async function patch(next: Sources, names: string[]): Promise<string | undefined
   const current = next.get(name)?.text;
   if (!old || !current || name.startsWith("_extensions/")) return;
   const lines = old.split(/\r?\n/), edited = current.split(/\r?\n/);
-  const i = lines.findIndex((s, n) => s !== edited[n]);
-  if (i < 0 || lines.length !== edited.length || lines.some((s, n) => n !== i && s !== edited[n])) return;
+  let i = 0;
+  while (i < lines.length && lines[i] === edited[i]) i++;
   const prefix = lines.slice(0, i);
+  const single = lines.length === edited.length && i < lines.length &&
+    lines.every((s, n) => n === i || s === edited[n]);
   if (prefix[0]?.trim() === "---" && !prefix.slice(1).some((s) => /^(---|\.\.\.)\s*$/.test(s))) {
-    if (name === entry) return cover(lines[i], edited[i], prefix);
+    if (single && name === entry) return cover(lines[i], edited[i], prefix);
     return;
   }
   const id = lines[i + 1]?.match(/^\$\$ +\{#(eq-[\p{L}\p{N}._-]+)\}\s*$/u)?.[1];
-  if (id && lines[i - 1] === "$$" && prefix.filter((s) => /^\s*[`~]{3,}/.test(s)).length % 2 === 0) {
+  if (
+    single && id && lines[i - 1] === "$$" && prefix.filter((s) => /^\s*[`~]{3,}/.test(s)).length % 2 === 0
+  ) {
     return equation(lines[i], edited[i], id);
   }
   if (prefix.filter((s) => /^\s*([`~]{3,}|\$\$)/.test(s)).length % 2) return;
+  if (!single) return paragraphs(old, current);
   if (lines[i].match(/\s*$/)?.[0] !== edited[i].match(/\s*$/)?.[0]) return;
   const before = lines[i].trimEnd(), after = edited[i].trimEnd();
+  if (before.startsWith("#")) {
+    const heading = /^(#{1,3}) (\p{Script=Han}+)(?: \{#(sec-[\w.-]+)\})?$/u;
+    const a = before.match(heading), b = after.match(heading);
+    if (!a || !b || a[1] !== b[1] || a[3] !== b[3]) return;
+    const line = (m: RegExpMatchArray) => "=".repeat(m[1].length) + " " + m[2] + "\n<" + (m[3] || m[2]) + ">";
+    if (!a[3] && (compiled.includes("<" + b[2] + ">") || compiled.includes("<" + a[2] + "-1>"))) return;
+    if (!unambiguous(old, before, line(a)) || !compiled.includes("\n" + line(a))) return;
+    return spliceLine(line(a), line(b));
+  }
   if (!/^[\p{L}\p{N}@]/u.test(before) || !/^[\p{L}\p{N}@]/u.test(after)) return;
   // A run can sit between citations or math. It must be unique in both the
   // source set and the unwrapped writer output. Require unchanged delimiters.
@@ -154,9 +201,7 @@ async function patch(next: Sources, names: string[]): Promise<string | undefined
     text.startsWith(" ") !== run[0].startsWith(" ") || text.endsWith(" ") !== run[0].endsWith(" ") ||
     /  /.test(text) || text.trim().length < 2 || run[0].trim().length < 4
   ) return;
-  const unique = (s: string) => s.includes(run[0]) && s.indexOf(run[0]) === s.lastIndexOf(run[0]);
-  if (!unique(compiled) || !unique(old)) return;
-  for (const [path, v] of stage) if (path !== name && v.text?.includes(run[0])) return;
+  if (!unambiguous(old, run[0])) return;
   return spliceLine(run[0], text);
 }
 
@@ -165,7 +210,7 @@ function spliceLine(from: string, text: string) {
   // keeping the invalidated region local to the edited line. The marker
   // lives in our private .typ file and is replaced on the next edit.
   const start = compiled.indexOf(from);
-  const end = compiled.indexOf("\n", start);
+  const end = compiled.indexOf("\n", start + from.length);
   if (end < 0) return;
   const tail = compiled.slice(start + from.length, end).split(marker, 1)[0];
   return compiled.slice(0, start) + text + tail + marker + (++revision) + "*/" + compiled.slice(end);
@@ -202,17 +247,21 @@ async function stop() {
   await results?.return(undefined);
 }
 
-async function rebuild() {
-  compiled = "";
+async function rebuild(warm: boolean) {
   status = "正在重新解析论文…";
-  await stop();
-  try {
-    Deno.removeSync(work, { recursive: true });
-  } catch (e) {
-    if (!(e instanceof Deno.errors.NotFound)) throw e;
+  if (!warm) {
+    await stop();
+    try {
+      Deno.removeSync(work, { recursive: true });
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
+    }
+    Deno.mkdirSync(work);
   }
-  Deno.mkdirSync(work);
+  // A fresh Quarto pass needs the latest text of *all* chapters, including
+  // changes that so far have only reached the running Typst compiler.
   for (const [path, value] of stage) {
+    if (warm && value.text === undefined) continue;
     const parent = path.lastIndexOf("/");
     if (parent >= 0) Deno.mkdirSync(work + "/" + path.slice(0, parent), { recursive: true });
     if (value.text !== undefined) Deno.writeTextFileSync(work + "/" + path, value.text);
@@ -241,8 +290,19 @@ async function rebuild() {
     console.error(decoder.decode(render.stderr), decoder.decode(render.stdout));
     throw Error("Quarto 解析失败，请查看终端，修正后保存。");
   }
-  const src = Deno.readTextFileSync(work + "/_preview/zufe.typ");
-  Deno.writeTextFileSync(work + "/.live.typ", src);
+  const source = Deno.readTextFileSync(work + "/_preview/zufe.typ");
+  if (!warm) return source;
+  // Preserve unchanged lines, including their private revision comments.
+  // Removing a comment at the top would invalidate the layout down to the edit.
+  const old = compiled.split("\n"), lines = source.split("\n");
+  for (let i = 0; i < lines.length && old[i]?.split(marker, 1)[0] === lines[i]; i++) lines[i] = old[i];
+  for (let i = 1; i <= lines.length && old.at(-i)?.split(marker, 1)[0] === lines.at(-i); i++) {
+    lines[lines.length - i] = old.at(-i)!;
+  }
+  return lines.join("\n");
+}
+
+function watch() {
   const fonts = [...stage.keys()].find((p) => p.endsWith("/zufe-thesis/pdf/template.typ"));
   const args = [
     "watch",
@@ -259,7 +319,6 @@ async function rebuild() {
   args.push(".live.typ", ".live.pdf");
   watcher = new Deno.Command(typst, { cwd: work, args, stderr: "piped" }).spawn();
   results = completions(watcher);
-  return src;
 }
 
 async function update() {
@@ -268,10 +327,16 @@ async function update() {
   if (!names.length) return;
   const start = performance.now();
   const partial = await patch(next, names);
+  const warm = !!compiled && names.every((n) => stage.get(n)?.text !== undefined && next.has(n));
   stage = next;
   status = "正在更新…";
-  if (partial) Deno.writeTextFileSync(work + "/.live.typ", partial);
-  const src = partial || await rebuild();
+  const src = partial || await rebuild(warm);
+  if (warm && src === compiled) {
+    status = "";
+    return;
+  }
+  Deno.writeTextFileSync(work + "/.live.typ", src);
+  if (!watcher) watch();
   let timer;
   try {
     await Promise.race([

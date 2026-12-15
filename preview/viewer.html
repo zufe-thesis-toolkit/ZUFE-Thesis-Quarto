@@ -17,10 +17,20 @@ async function followEdit() {
     previousText = [];
     return;
   }
-  const text = await Promise.all(Array.from({length: doc.numPages}, async (_, i) => {
+  const read = async i => {
     const page = await doc.getPage(i + 1);
     return (await page.getTextContent()).items.map(item => item.str).join("");
-  }));
+  };
+  // If the visible page changed, following an edit cannot take us elsewhere.
+  // Reveal it without waiting for the rest of a long thesis to be indexed.
+  const i = app.page - 1;
+  const here = await read(i);
+  if (doc !== app.pdfDocument) return;
+  if (here !== previousText[i] && i === app.page - 1) {
+    positioned = doc;
+    reveal();
+  }
+  const text = await Promise.all(Array.from({length: doc.numPages}, (_, j) => j === i ? here : read(j)));
   if (doc !== app.pdfDocument) return;
   if (previousText.length === text.length) {
     const changed = text.map((s, i) => s !== previousText[i] ? i + 1 : 0).filter(Boolean);
