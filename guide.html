@@ -106,7 +106,7 @@
       <p class="docs-page-kicker">QUICK START</p>
       <h1 class="docs-page-title">快速开始</h1>
       <p class="docs-page-sub">
-        从安装软件到导出第一份论文，跟着示例完成这 7 步。已在写作的同学可直接查看<a href="./docs.html#sec-upgrade">旧稿迁移说明</a>。
+        跟着示例安装软件、填写封面、撰写正文，最后导出 PDF 或 Word。
       </p>
 
       <div id="docs-search-empty" class="note-bar" style="display:none;">
@@ -154,11 +154,11 @@
 
       <!-- STEP 2: Download & Unzip Template -->
       <article class="doc-section" id="guide-step-2">
-        <span class="doc-step-pill">STEP 2 · 安装并应用扩展</span>
+        <span class="doc-step-pill">STEP 2 · 下载论文模板</span>
         <h2>下载论文模板压缩包并用 VS Code 打开</h2>
         <ol>
           <li>
-            下载正式版模板 <span class="template-download"><a target="_blank" rel="noopener noreferrer" href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">点击下载 zufe-thesis.zip</a></span>。
+            <span class="template-download"><a target="_blank" rel="noopener noreferrer" href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">点击下载 zufe-thesis.zip</a></span>。
           </li>
           <li>
             下载完成后，在 <code>zufe-thesis.zip</code> 上<strong>右键选择「全部解压缩」</strong>，解压到桌面或你的文档目录（例如命名为 <code>我的毕业论文</code>）。注意：一定要先解压出来，不要直接在压缩软件窗口里双击文件！
@@ -178,21 +178,14 @@
         </aside>
         <ol>
           <li>安装第 1 步提到的 <code>Dev Containers</code> 插件。按 <kbd>F1</kbd>，执行 <code>Dev Containers: Reopen in Container</code>。</li>
-          <li>首次启动需联网构建镜像、安装字体。等 VS Code 左下角显示 <code>Dev Container</code> 后，打开「终端 → 新建终端」。</li>
-          <li><strong>看一下模板根目录。</strong>有 <code>preview/</code> 文件夹的 3.0 模板可运行下方命令，或选择「运行任务 → ZUFE: 实时预览」。用 2.x 时，打开 <code>index.qmd</code>，点击右上角的 <code>Preview</code>。</li>
+          <li>首次启动时保持联网，等待容器构建完成。左下角显示 <code>Dev Container</code> 后，打开 <code>index.qmd</code>，点击编辑器右上角的 <strong>Preview</strong>，在右侧查看论文 PDF。</li>
+          <li>修改 <code>article/</code> 里的章节后，按 <kbd>Ctrl+S</kbd>（Mac 用 <kbd>⌘S</kbd>）保存，回到 <code>index.qmd</code> 再点 <strong>Preview</strong> 更新 PDF。</li>
         </ol>
-        <div class="code-panel">
-          <div class="code-header">
-            <span class="code-filename">3.0 · 容器终端</span>
-            <button type="button" class="copy-btn" data-copy="quarto run preview/live.ts">复制</button>
-          </div>
-          <pre class="code-body"><code>quarto run preview/live.ts</code></pre>
-        </div>
-        <p>运行命令后，打开终端中的完整链接，保持终端运行。修改一段正文，按 <kbd>Ctrl+S</kbd>（Mac 用 <kbd>⌘S</kbd>），预览页就会刷新。需要提交的 PDF 或 Word 请按<a href="#guide-export">第 7 步导出</a>。</p>
+        <p>想在保存章节后自动刷新，可选择「终端 → 运行任务 → ZUFE: 实时预览」，打开终端中的完整链接。<a href="./docs.html#sec-preview">了解加速预览</a></p>
 
         <div class="pdf-shot-card" style="margin-top:14px;">
           <div class="pdf-shot-bar">
-            <span>2.x 示例图 · 左侧编辑，右侧预览 PDF</span>
+            <span>左侧编辑，右侧预览 PDF</span>
             <span>Dev Containers</span>
           </div>
           <div class="pdf-shot-body" style="padding:16px;">
@@ -212,7 +205,7 @@
                           ./assets/vscode-preview-1400.webp 1400w,
                           ./assets/vscode-preview.webp 2800w"
                   sizes="(max-width: 860px) calc(100vw - 82px), (max-width: 1340px) calc(100vw - 331px), 1009px"
-                  alt="2.x 模板在 VS Code 中编辑 QMD 和预览 PDF 的界面"
+                  alt="在 VS Code 中编辑 QMD 并预览 PDF"
                   width="1400"
                   height="860"
                 />
@@ -268,7 +261,7 @@
 
           <div class="pdf-shot-card pdf-pager" data-pdf-pager>
             <div class="pdf-shot-bar">
-              <span>2.x 示例图 · <b class="pdf-pager-label" data-pager-label>封面</b></span>
+              <span>_output/index.pdf · <b class="pdf-pager-label" data-pager-label>封面</b></span>
               <div class="pdf-pager-tabs" role="tablist" aria-label="切换 PDF 页面">
                 <button type="button" class="pdf-pager-tab is-active" role="tab" aria-selected="true" data-page-go="0">封面</button>
                 <button type="button" class="pdf-pager-tab" role="tab" aria-selected="false" data-page-go="1">摘要页</button>
@@ -325,9 +318,9 @@
       <article class="doc-section" id="guide-step-5">
         <span class="doc-step-pill">STEP 5 · 撰写正文与图表公式</span>
         <h2>如何撰写不同层级的标题、图表与公式</h2>
-        <p>打开 <code>article/</code>，在各章对应的 <code>.qmd</code> 文件里写正文。先试着改一行标题，再看预览中编号的变化。</p>
+        <p>打开 <code>article/</code>，在各章对应的 <code>.qmd</code> 文件里写正文。可添加一个小节，再<a href="#guide-step-3">预览论文</a>查看编号。</p>
         <ul>
-          <li>用 <code>#</code>、<code>##</code>、<code>###</code> 分别表示章、节、小节，井号后空一格。3.0 直接写 <code># 引言</code>，正文和目录会自动留出字间距。</li>
+          <li>用 <code>#</code>、<code>##</code>、<code>###</code> 分别表示章、节、小节，井号后空一格。两字章名如 <code># 引言</code>，正文和目录会自动留出字间距。</li>
           <li>写摘要、结论或致谢时，保留文件中以 <code>:::</code> 开头的两行标记，只替换中间的内容。</li>
           <li>图片放进 <code>assets/</code>。给图片写上 <code>{#fig-workflow}</code>，正文用 <code>@fig-workflow</code> 引用。表格用 <code>tbl-</code>，公式用 <code>eq-</code>。</li>
         </ul>
@@ -380,7 +373,7 @@
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
               <span>_output/index.pdf · 正文</span>
-              <span>2.x 示例图</span>
+              <span>图表与公式</span>
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">

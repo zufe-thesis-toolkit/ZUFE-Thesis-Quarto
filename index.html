@@ -6,7 +6,7 @@
   <title>ZUFE-Thesis-Quarto — 以简单优雅的方式撰写浙江财经大学论文</title>
   <meta
     name="description"
-    content="用 Quarto Markdown 写浙江财经大学论文，自动生成目录、图表编号和参考文献。3.0 支持 Typst 保存后预览，可离线导出 PDF 和可编辑的 Word。"
+    content="用 Quarto Markdown 撰写浙江财经大学论文，自动生成目录、图表编号和参考文献。支持 Typst 排版、PDF 预览和 Word 导出。"
   />
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
@@ -133,7 +133,7 @@
                   sizes="(max-width: 960px) calc(100vw - 70px), 548px"
                   loading="eager"
                   fetchpriority="high"
-                  alt="2.x 示例图，左侧在 VS Code 编辑 QMD，右侧查看论文 PDF"
+                  alt="VS Code 左侧编辑 QMD，右侧预览论文 PDF"
                   width="1400"
                   height="860"
                 />
@@ -283,7 +283,7 @@
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
               <span>_output/index.pdf · 正文</span>
-              <span>2.x 示例图</span>
+              <span>图表与公式</span>
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
@@ -359,7 +359,7 @@
 
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
-              <span>2.x 示例图 · 参考文献</span>
+              <span>_output/index.pdf · 参考文献</span>
               <span>GB/T 7714—2015</span>
             </div>
             <div class="pdf-shot-body">
@@ -385,13 +385,13 @@
         <div class="split-info-showcase">
           <div class="split-info">
             <p class="row-eyebrow">SECTION 03 · 写作环境</p>
-            <h2>用 Docker 排版，保存后看效果</h2>
+            <h2>用 Docker 准备写作环境</h2>
             <p>
-              首次联网构建，容器会准备好 Quarto 和字体。3.0 随模板提供 Typst 版式，在开发容器里<a href="./guide.html#guide-step-3">开启预览</a>后，保存正文就能看到变化。
+              首次联网构建时，Docker 会安装 Quarto 和排版字体。在 VS Code 中打开 <code>index.qmd</code>，点击 <a href="./guide.html#guide-step-3">Preview</a> 查看论文 PDF。
             </p>
             <div class="tag-list">
-              <span class="tag-chip">免装 TeX</span>
-              <span class="tag-chip">保存后预览</span>
+              <span class="tag-chip">内置 Typst</span>
+              <span class="tag-chip">分屏预览</span>
               <span class="tag-chip">离线导出</span>
             </div>
           </div>
