@@ -174,6 +174,11 @@ INDENTED 另起一段。
 {\mystsong First}
 {\mystkaiti Second}
 ```
+
+```{=typst}
+#math.attach([x], b: [1]) <indexed>
+#context assert.eq(query(<indexed>).len(), 1)
+```
 """.lstrip()
 
 

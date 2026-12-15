@@ -7,6 +7,8 @@
 // Latin Modern Math 的一级脚标默认为 70%，12 bp 正文对应旧稿的 8 TeX pt。
 #let script-size(it, display: false) = {
   let args = it.fields()
+  // 标签属于原元素，不能作为 math.attach 的构造参数。
+  let _ = args.remove("label", default: none)
   let base = args.remove("base")
   let keys = ("t", "b", "tl", "tr", "bl", "br").filter(k => args.at(k, default: none) != none)
   let styled = text(size: 1em, [x]).func()
