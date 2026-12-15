@@ -1,4 +1,4 @@
-#import "../styles/fonts.typ": fonts, shaped-latin-line
+#import "../styles/fonts.typ": fonts, shaped-latin-line, sp-per-pt
 #import "../styles/body.typ": heading-title
 #import "../styles/prose.typ": typeset-prose
 #import "fit.typ": wrap-tokens, line-edges
@@ -14,8 +14,7 @@
   if not value.contains("\n") and width <= 160mm {
     // 独立英文摘要页以 TeX 的定点字号计算副标题居中位置。
     if separate {
-      let scale = 1.00375 * 65536
-      width = calc.round(width / text.size * calc.round(text.size / 1pt * scale)) / scale * 1pt
+      width = calc.round(width / text.size * calc.round(text.size / 1pt * sp-per-pt)) / sp-per-pt * 1pt
     }
     box(width: width, height: text.size)[
       #place(top + left, dy: text.size, shaped-latin-line(value))

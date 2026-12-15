@@ -1,4 +1,4 @@
-#import "../styles/fonts.typ": fonts
+#import "../styles/fonts.typ": fonts, spaced
 #import "fit.typ": wrap-tokens, single-line
 
 // 学校 A4 原表的单元格中心和可用宽高，单位为 PDF 点，原点在左上角。
@@ -143,21 +143,6 @@
   rules(rows.first(), rows.at(1), (choose(344.39, split),), vertical: true)
   rules(rows.at(6), bottom, (split,), vertical: true)
 
-  // 评阅书原版将每次字距调整向零取整到 1/1000 em，余量留给下个字。
-  let spaced(chars, size, spacing) = {
-    let rest = 0pt
-    let row = ()
-    for (i, char) in chars.enumerate() {
-      if i > 0 {
-        rest += spacing(i)
-        let extra = calc.trunc(calc.round(rest / size * 1000, digits: 6)) * size / 1000
-        row.push(h(extra))
-        rest -= extra
-      }
-      row.push(char)
-    }
-    row.join()
-  }
   let heading(x, y, value) = {
     label(x, y, spaced(value.clusters(), 22.08pt, _ => 3.005pt), size: 22.08pt, bold: true)
   }

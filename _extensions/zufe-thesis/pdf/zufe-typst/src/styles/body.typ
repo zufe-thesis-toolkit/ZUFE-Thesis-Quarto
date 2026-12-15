@@ -1,4 +1,4 @@
-#import "fonts.typ": fonts
+#import "fonts.typ": fonts, sp-per-pt
 #import "math-layout.typ": display-equation, script-size, math-accent
 #let section-kind = state("zufe-section-kind", "main")
 #let appendix-number = state("zufe-appendix-number", 0)
@@ -90,8 +90,7 @@
     box(width: advances.sum(), height: 0pt)[
       #context {
       let origin = here().position().x
-      let scale = 1.00375 * 65536
-      let font-size = calc.round(layout-size / 1pt * scale)
+      let font-size = calc.round(layout-size / 1pt * sp-per-pt)
       let device = 0
       let written = 0pt
       let previous-family = none
@@ -100,14 +99,14 @@
         let family = chinese(c)
         if family != previous-family {
           written = calc.round(target / 1pt * 1000) / 1000 * 1pt
-          device = calc.round(written / 1pt * scale)
+          device = calc.round(written / 1pt * sp-per-pt)
           previous-family = family
         }
-        let delta = (calc.round(target / 1pt * scale) - device) / font-size * 1000
+        let delta = (calc.round(target / 1pt * sp-per-pt) - device) / font-size * 1000
         // 左括号后不插入额外字距。
         let kern = if i > 0 and letters.at(i - 1) == "（" { 0 }
-          else if delta < 0 { calc.ceil(delta) } else { calc.floor(delta) }
-        device += if kern < 0 { calc.ceil(kern * font-size / 1000) } else { calc.floor(kern * font-size / 1000) }
+          else { calc.trunc(delta) }
+        device += calc.trunc(kern * font-size / 1000)
         written += kern * size / 1000
         // 单独排放时补回左括号的半字宽。
         let opening-inset = if c == "（" { size / 2 } else { 0pt }

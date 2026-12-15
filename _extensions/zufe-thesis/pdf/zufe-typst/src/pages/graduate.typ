@@ -1,5 +1,5 @@
 // 硕博固定页面共用上游的版式。
-#import "../styles/fonts.typ": fonts, fixed-latin-line
+#import "../styles/fonts.typ": fonts, shaped-latin-line, spaced
 #import "bachelor.typ": at-baseline
 #import "fit.typ": fit-block, fit-line, single-line, line-edges
 #import "../styles/paragraph.typ": cjk-paragraph
@@ -16,18 +16,15 @@
   let width = 84mm
   let stretch = (width - 18 * 12pt) / 17
   let ratio(n, prefix) = (width - n * 12pt - prefix) / (2 * width + (n - 1) * stretch)
-  let row(chars, first: false) = {
-    let gap = stretch * ratio(chars.len(), if first { 18pt } else { 0pt })
-    if first { [—–] }
-    text(tracking: gap, chars.join())
-  }
+  let row(chars, prefix: 0pt) = spaced(chars, 12pt, _ => stretch * ratio(chars.len(), prefix))
   let chars = value.clusters()
   let n = chars.len()
-  if n <= 18 { return row(chars, first: true) }
+  [—–]
+  if n <= 18 { row(chars, prefix: 18pt); return }
   let cost(r) = calc.round(100 * calc.pow(r, 3))
   let splits = range(calc.max(1, n - 19), 19).rev()
   let split = splits.sorted(key: i => cost(ratio(i, 18pt)) + cost(ratio(n - i, 0pt))).first()
-  row(chars.slice(0, split), first: true)
+  row(chars.slice(0, split), prefix: 18pt)
   linebreak()
   row(chars.slice(split))
 }
@@ -78,9 +75,9 @@
       place(top + left, dx: 144.679pt, dy: 183.376pt + shift, image("../../../zufe-quarto-assets/InitFile/emblem.png", height: 56.69304pt))
       place(top + left, dx: 226.66pt, dy: 191.92245pt + shift, image("../../../zufe-quarto-assets/InitFile/schoolName.png", width: 223.93755pt))
     }
-    at-baseline(298.415pt + 3 * shift, align(center, text(size: 14pt, weight: "bold", kerning: true, fixed-latin-line(config.school-en))))
+    at-baseline(298.415pt + 3 * shift, align(center, text(size: 14pt, weight: "bold", kerning: true, shaped-latin-line(config.school-en))))
     at-baseline(356.268pt + 5 * shift, align(center, text(font: fonts.li, size: 29.8879pt, weight: "bold", config.degree-name + "学位论文")))
-    at-baseline(403.275pt + 7 * shift, align(center, text(size: 14pt, weight: "bold", kerning: true, fixed-latin-line(config.degree-en))))
+    at-baseline(403.275pt + 7 * shift, align(center, text(size: 14pt, weight: "bold", kerning: true, shaped-latin-line(config.degree-en))))
     let bottom = 519.787pt - shift
     place(top + left, dx: 76mm, dy: bottom - title.depth - title.height, title.body)
     at-baseline(bottom - title.ink / 2 + 4.4825pt, text(font: fonts.hei, size: 16pt, weight: "bold")[论文题目], x: 50mm, width: 26mm)
@@ -136,7 +133,7 @@
       #set par(first-line-indent: 0pt, spacing: 0pt, justify: false)
       #at-baseline(if english { 192.277pt } else { 196.014pt }, align(center, text(font: if english { fonts.song } else { fonts.hei }, size: 24pt,
         weight: if english { "bold" } else { "regular" }, kerning: english,
-        if english { fixed-latin-line(config.degree-en) } else { config.degree-name + "学位论文" })))
+        if english { shaped-latin-line(config.degree-en) } else { config.degree-name + "学位论文" })))
       #context {
         let title = fit-block(160mm, 310pt)[
           #set align(center)

@@ -1,6 +1,6 @@
 // 固定声明和普通正文共用中文断行规则。
 #import "fonts.typ": fonts
-#import "latin.typ": positioned-latin
+#import "latin.typ": positioned-latin, sp-per-pt
 
 #let cjk-paragraph(value, leading: 25.38pt, flow: false, font: fonts.song, english: false, fallback: none) = context {
   set text(font: font, cjk-latin-spacing: none)
@@ -136,13 +136,12 @@
       let device = 0
       let written = 0pt
       let absolute-origin = here().position().x
-      let scale = 1.00375 * 65536
       let positioned = ()
       let inline = ()
       let drawn = 0pt
       for (i, token) in line.enumerate() {
         if i > 0 { x += token.before + ratio * if positive { token.stretch } else { token.shrink } }
-        let tex-size = calc.round(token.size / 1pt * scale)
+        let tex-size = calc.round(token.size / 1pt * sp-per-pt)
         if token.font-key != previous-font {
           run-start = x
           previous-font = token.font-key
@@ -153,16 +152,15 @@
           run-origin = target-origin
           written-origin = written
           // 逻辑坐标与 PDF 位移舍入分别累积，避免标点后跳一个字距单位。
-          device = calc.round(calc.round(target-origin / 1pt * 1000) / 1000 * scale)
+          device = calc.round(calc.round(target-origin / 1pt * 1000) / 1000 * sp-per-pt)
         }
         // 字面内推进按千分之一 em 量化。
         let units = (x - run-start) / (token.size / 1000)
         let quantized = run-start + (if ratio < 0 { calc.ceil(units - .00001) } else { calc.floor(units + .00001) }) * token.size / 1000
         if not token.latin {
-          let target = calc.round((absolute-origin + x) / 1pt * scale)
-          let delta = (target - device) / tex-size * 1000
-          let kern = if delta < 0 { calc.ceil(delta) } else { calc.floor(delta) }
-          device += if kern < 0 { calc.ceil(kern * tex-size / 1000) } else { calc.floor(kern * tex-size / 1000) }
+          let target = calc.round((absolute-origin + x) / 1pt * sp-per-pt)
+          let kern = calc.trunc((target - device) / tex-size * 1000)
+          device += calc.trunc(kern * tex-size / 1000)
           written += kern * token.size / 1000
           quantized = written - absolute-origin
           device += tex-size
