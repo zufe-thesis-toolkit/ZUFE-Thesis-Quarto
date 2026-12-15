@@ -9,7 +9,7 @@ const app = PDFViewerApplication;
 const notice = document.getElementById("notice");
 const follow = document.getElementById("follow");
 document.getElementById("secondaryToolbarButtonContainer").prepend(follow);
-let version = 0, bookmark;
+let version = 0, bookmark, worker, frame, positioned;
 let previousText = [];
 async function followEdit() {
   const doc = app.pdfDocument;
@@ -32,26 +32,70 @@ function message(text) {
   notice.hidden = !text;
   if (notice.textContent !== text) notice.textContent = text;
 }
+// PDF.js clears the old canvases before painting the new ones. Hold only the
+// visible pixels during that gap, even when the user is between two pages.
+function holdView() {
+  positioned = null;
+  if (frame?.isConnected) return;
+  const pane = document.getElementById("viewerContainer");
+  const bounds = pane.getBoundingClientRect();
+  frame = document.createElement("canvas");
+  const scale = window.devicePixelRatio;
+  frame.width = pane.clientWidth * scale;
+  frame.height = pane.clientHeight * scale;
+  frame.style.cssText = "position:fixed;pointer-events:none;z-index:1";
+  Object.assign(frame.style, { left: bounds.x+"px", top: bounds.y+"px",
+    width: pane.clientWidth+"px", height: pane.clientHeight+"px" });
+  const ctx = frame.getContext("2d");
+  ctx.scale(scale, scale);
+  for (const canvas of pane.querySelectorAll(".page canvas")) {
+    const rect = canvas.getBoundingClientRect();
+    if (canvas.width && rect.bottom > bounds.top && rect.top < bounds.bottom) {
+      ctx.drawImage(canvas, rect.x - bounds.x, rect.y - bounds.y, rect.width, rect.height);
+    }
+  }
+  pane.append(frame);
+  setTimeout(frame.remove.bind(frame), 1000);
+}
+function reveal() {
+  if (frame && positioned && positioned === app.pdfDocument &&
+      app.pdfViewer.getPageView(app.page - 1)?.renderingState === 3) {
+    frame.remove();
+    frame = null;
+  }
+}
 async function refresh() {
   try {
-    const response = await fetch("state", { cache: "no-store" });
+    const response = await fetch("state?after=" + version, { cache: "no-store" });
     const { status, generation } = await response.json();
     message(version && status === "正在更新…" ? "" : status);
     if (version !== generation) {
       const previous = bookmark;
+      if (!generation) frame?.remove();
+      else if (version) holdView();
       await app.close();
       app.initialBookmark = previous;
-      if (generation) await app.open("index.pdf");
+      if (generation) await app.open("index.pdf", { worker });
       version = generation;
     }
-    setTimeout(refresh, 60);
+    setTimeout(refresh, version ? 0 : 80);
   } catch {
     message("连接中断，正在重试…");
     setTimeout(refresh, 1000);
   }
 }
 app.initializedPromise.then(() => {
-  app.eventBus.on("pagesloaded", () => followEdit().catch(() => {}));
+  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFViewerApplicationOptions.get("workerSrc");
+  worker = new pdfjsLib.PDFWorker();
+  app.eventBus.on("pagerendered", reveal);
+  app.eventBus.on("pagesloaded", async () => {
+    const doc = app.pdfDocument;
+    await followEdit().catch(() => {});
+    if (doc === app.pdfDocument) {
+      positioned = doc;
+      reveal();
+    }
+  });
   app.eventBus.on("updateviewarea", ({location}) => {
     bookmark = location.pdfOpenParams.slice(1);
   });

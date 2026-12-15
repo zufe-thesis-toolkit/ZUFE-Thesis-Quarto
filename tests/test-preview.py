@@ -130,10 +130,20 @@ zufe-thesis:
             assert updated == [*pages[:-1], expected]
         assert log.read_text(encoding="utf-8").count("增量") >= 5
         entry = project / "index.qmd"
-        entry.write_text(entry.read_text(encoding="utf-8").replace("示例作者", "更新作者"), encoding="utf-8")
+        original = entry.read_text(encoding="utf-8")
+        for author in ("更新作者", "李同学"):
+            entry.write_text(original.replace("示例作者", author), encoding="utf-8")
+            generation = wait(ready)
+            cover = read_pdf()[0]
+            assert author in cover and "示例作者" not in cover
+        assert log.read_text(encoding="utf-8").count("增量") >= 7
+        # A shortcode can use a cover value anywhere in the body.
+        chapter.write_text(source + "\n作者为 {{< meta author >}}。\n", encoding="utf-8")
         generation = wait(ready)
-        cover = read_pdf()[0]
-        assert "更新作者" in cover and "示例作者" not in cover
+        entry.write_text(original.replace("示例作者", "王同学"), encoding="utf-8")
+        generation = wait(ready)
+        cover, *_, body = read_pdf()
+        assert "王同学" in cover and "作者为王同学" in body and "李同学" not in body
         # A structural edit must run Quarto's preflight and clear stale pages.
         chapter.write_text(source + "\n## 重复 {#sec-demo}\n", encoding="utf-8")
         wait(lambda: "失败" in json.loads(get("state"))["status"])

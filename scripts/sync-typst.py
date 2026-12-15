@@ -49,6 +49,10 @@ def adapt(files: dict[str, bytes]) -> None:
 
     for name in ("bachelor", "graduate"):
         replace(f"src/pages/{name}.typ", "../../assets/school/", "../../../zufe-quarto-assets/InitFile/", 3)
+    # Changing document properties invalidates every page in Typst's layout cache.
+    replace("src/document.typ", "set document(title: config.title, author: if config.anonymous",
+            '''let preview = "zufe-preview" in sys.inputs
+  set document(title: if not preview { config.title }, author: if preview or config.anonymous''')
     replace("src/document.typ",
             ' { ("ZUFE-Thesis-Typst", "浙江财经大学学位论文", "https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Typst") }',
             ''' {

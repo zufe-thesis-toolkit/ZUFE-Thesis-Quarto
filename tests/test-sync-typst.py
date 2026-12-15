@@ -25,7 +25,8 @@ class ImportTests(unittest.TestCase):
             "assets/review/sources.json": b"{}",
             "src/pages/bachelor.typ": b"../../assets/school/" * 3,
             "src/pages/graduate.typ": b"../../assets/school/" * 3,
-            "src/document.typ": f' {{ ("ZUFE-Thesis-Typst", "浙江财经大学学位论文", "https://github.com/{sync.REPO}") }}'.encode(),
+            "src/document.typ": b"set document(title: config.title, author: if config.anonymous" +
+                f' {{ ("ZUFE-Thesis-Typst", "浙江财经大学学位论文", "https://github.com/{sync.REPO}") }}'.encode(),
             "src/styles/math-layout.typ": r"请用 \\ 分行".encode(),
         }
         for name in self.raw:

@@ -113,7 +113,8 @@
     assert(type(appendix) == dictionary and "title" in appendix and "body" in appendix,
       message: "ZUFE: each appendix needs title and body")
   }
-  set document(title: config.title, author: if config.anonymous { () } else { config.author },
+  let preview = "zufe-preview" in sys.inputs
+  set document(title: if not preview { config.title }, author: if preview or config.anonymous { () } else { config.author },
     keywords: if config.provenance {
       let version = yaml("../../../_extension.yml").version
       ("ZUFE-Thesis-Quarto v" + str(version), "ZUFE-Thesis-Typst", "https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto")

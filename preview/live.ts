@@ -28,7 +28,14 @@ let revision = 0;
 let pdf: Uint8Array<ArrayBuffer> | undefined;
 let generation = 0;
 let pending = true;
+let wake: (() => void) | undefined;
+let published = Promise.withResolvers<void>();
 let status = "正在准备预览…";
+
+function invalidate() {
+  pending = true;
+  wake?.();
+}
 
 // Snapshot only thesis inputs. Ignore user caches, other projects and symlinks.
 // Read QMD contents even when an editor preserves size and modification time.
@@ -91,8 +98,25 @@ async function equation(before: string, after: string, id: string) {
   return spliceLine(from, math[1] + "<" + id + ">");
 }
 
-// Only patch unambiguous prose or a verified equation. All other changes go
-// through Quarto, including YAML, citations and unmatched Markdown fences.
+// The template puts plain cover values in a JSON string. Keep structured YAML,
+// anonymous papers and references to metadata on the full Quarto path.
+function cover(before: string, after: string, prefix: string[]) {
+  const scalar = /^(author|title|  (?:title-en|subtitle(?:-en)?|department|major|supervisor|class|student-id)): (?:"([\p{L}\p{N} ，。：、（）]+)"|(\p{Script=Han}+))$/u;
+  const a = before.match(scalar), b = after.match(scalar);
+  if (!a || !b || a[1] !== b[1]) return;
+  if (a[1].startsWith(" ") && prefix.findLast((line) => /^\S/.test(line)) !== "zufe-thesis:") return;
+  const key = a[1].trim(), value = b[2] ?? b[3];
+  if (value.trim() !== value || value.includes("  ")) return;
+  for (const file of stage.values()) if (file.text && /{{<\s*meta\b/i.test(file.text)) return;
+  const encoded = compiled.match(/^#show: thesis\.with\(info: json\(bytes\(("(?:\\.|[^"\\])*")\)\)/m)?.[1];
+  if (!encoded) return;
+  const info = JSON.parse(JSON.parse(encoded));
+  if (info.anonymous !== false || info[key] !== (a[2] ?? a[3])) return;
+  info[key] = value;
+  return spliceLine(encoded, JSON.stringify(JSON.stringify(info)));
+}
+
+// Only patch unambiguous values. Quarto handles changes to document structure.
 async function patch(next: Sources, names: string[]): Promise<string | undefined> {
   if (names.length !== 1 || !compiled) return;
   const name = names[0];
@@ -103,7 +127,10 @@ async function patch(next: Sources, names: string[]): Promise<string | undefined
   const i = lines.findIndex((s, n) => s !== edited[n]);
   if (i < 0 || lines.length !== edited.length || lines.some((s, n) => n !== i && s !== edited[n])) return;
   const prefix = lines.slice(0, i);
-  if (prefix[0]?.trim() === "---" && !prefix.slice(1).some((s) => /^(---|\.\.\.)\s*$/.test(s))) return;
+  if (prefix[0]?.trim() === "---" && !prefix.slice(1).some((s) => /^(---|\.\.\.)\s*$/.test(s))) {
+    if (name === entry) return cover(lines[i], edited[i], prefix);
+    return;
+  }
   const id = lines[i + 1]?.match(/^\$\$ +\{#(eq-[\p{L}\p{N}._-]+)\}\s*$/u)?.[1];
   if (id && lines[i - 1] === "$$" && prefix.filter((s) => /^\s*[`~]{3,}/.test(s)).length % 2 === 0) {
     return equation(lines[i], edited[i], id);
@@ -219,6 +246,8 @@ async function rebuild() {
   const fonts = [...stage.keys()].find((p) => p.endsWith("/zufe-thesis/pdf/template.typ"));
   const args = [
     "watch",
+    "--input",
+    "zufe-preview=true",
     "--root",
     ".",
     "--diagnostic-format",
@@ -284,7 +313,7 @@ function control(url: URL) {
   if ((path !== root + entry && !chapter) || (format && format !== "zufe-thesis-pdf")) {
     return new Response("restart", { status: 409 });
   }
-  pending = true;
+  invalidate();
   announce();
   return new Response("rendered");
 }
@@ -324,7 +353,15 @@ const server = Deno.serve({
   }
   const item = url.pathname.slice(route.length);
   const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
-  if (item === "web/state") return Response.json({ status, generation: pdf ? generation : 0 }, { headers });
+  if (item === "web/state") {
+    // Wait for the next frame instead of adding a polling interval to every edit.
+    if (pdf && url.searchParams.get("after") === String(generation)) {
+      let timer;
+      await Promise.race([published.promise, new Promise((r) => timer = setTimeout(r, 5000))]);
+      clearTimeout(timer);
+    }
+    return Response.json({ status, generation: pdf ? generation : 0 }, { headers });
+  }
   if (item === "web/index.pdf" && pdf) {
     return new Response(pdf, { headers: { ...headers, "Content-Type": "application/pdf" } });
   }
@@ -350,7 +387,7 @@ async function listen() {
   try {
     changes = Deno.watchFs(".");
     for await (const event of changes) {
-      if (event.kind !== "access") pending = true;
+      if (event.kind !== "access") invalidate();
     }
   } catch (err) {
     if (!closed) console.warn("将改用轮询检查文件变化。", err);
@@ -361,6 +398,8 @@ async function listen() {
 function shutdown() {
   if (closed) return;
   closed = true;
+  invalidate();
+  published.resolve();
   changes?.close();
   server.shutdown();
 }
@@ -371,14 +410,19 @@ if (!windows) {
 }
 try {
   listen();
-  let nextScan = 0;
   while (!closed) {
-    if (!pending && performance.now() < nextScan) {
-      await new Promise((r) => setTimeout(r, 30));
-      continue;
+    if (!pending) {
+      let timer;
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+        timer = setTimeout(resolve, changes ? 1000 : 100);
+      });
+      clearTimeout(timer);
+      wake = undefined;
+      if (closed) break;
     }
     pending = false;
-    nextScan = performance.now() + (changes ? 1000 : 100);
+    const previous = pdf;
     try {
       await update();
     } catch (err) {
@@ -387,6 +431,10 @@ try {
       status = String(err);
       console.error(status);
       await stop();
+    }
+    if (pdf !== previous) {
+      published.resolve();
+      published = Promise.withResolvers<void>();
     }
   }
 } finally {
