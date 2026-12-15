@@ -34,7 +34,11 @@
   let part = {
     set text(font: fonts.kai, size: size)
     set text(spacing: .264em) if subtitle
-    if subtitle { cover-subtitle(value) } else { value }
+    if subtitle { cover-subtitle(value) } else {
+      // 主标题末尾至少保留两个汉字同排。
+      show regex("\\p{Han}{2}$"): it => box(it)
+      value
+    }
   }
   let edges = line-edges(84mm, part)
   let body = {

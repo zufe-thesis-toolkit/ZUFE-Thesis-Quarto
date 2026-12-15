@@ -221,6 +221,20 @@ class PdfWritingTests(unittest.TestCase):
         for marker in ("OTHERBLOCK", "OTHERSPAN"):
             self.assertNotIn(marker, self.visible)
 
+    def test_graduate_cover_keeps_final_han_pair(self):
+        project = self.pdf.parent.parent
+        # The 84 mm title column fits 14 full-width characters per line.
+        for degree, length in (("master", 15), ("doctor", 29)):
+            with self.subTest(degree=degree):
+                title = "甲" * (length - 2) + "研究"
+                source = f"---\ntitle: {title}\nzufe-thesis:\n  degree: {degree}\n  review-form: none\n---\n\n# 引言\n"
+                (project / "cover.qmd").write_text(source, encoding="utf-8")
+                subprocess.run(["quarto", "render", "cover.qmd", "--to", "zufe-thesis-pdf", "--quiet"],
+                               cwd=project, check=True, timeout=150)
+                cover = subprocess.check_output(["pdftotext", "-layout", "-l", "1",
+                                                  project / "_output/cover.pdf", "-"], text=True)
+                self.assertIn("研究", cover)
+
     def test_unsupported_tex_stops_before_export(self):
         project = self.pdf.parent.parent
         (project / "header.tex").write_text(r"\usepackage{booktabs}", encoding="utf-8")
