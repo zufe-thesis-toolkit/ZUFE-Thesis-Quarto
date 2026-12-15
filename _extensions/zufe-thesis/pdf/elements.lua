@@ -8,6 +8,19 @@ local function markup(blocks)
   return pandoc.write(pandoc.Pandoc(blocks), "typst", {wrap_text = "none"})
 end
 
+-- Pandoc writes escaped TeX source on a failed conversion. Catch that fallback
+-- while the equation is still identifiable, including inline math without an ID.
+local checked = {}
+function M.math(item)
+  if checked[item.text] then return end
+  local output = markup({pandoc.Plain({item})})
+  if output:match("^%s*\\%$") then
+    thesis.fail("cannot convert math: " .. item.text, "PDF-MATH",
+      "请检查公式语法，用标准数学命令替换自定义宏。")
+  end
+  checked[item.text] = true
+end
+
 local function label(id)
   if not id or id == "" then return "" end
   if id:find("[%s<>%[%]%(%)#]") then
@@ -25,24 +38,43 @@ local function listing(block)
   if lang == "c++" then lang = "cpp" end
   local caption = block.attributes.caption
   return raw("#code-listing(" .. quote(block.text) .. ", lang: " .. quote(lang)
-    .. (caption and ", caption: text(" .. quote(caption) .. ")" or "") .. ")" .. label(block.identifier))
+    .. (caption and ", caption: text(" .. quote(caption) .. ")" or "") .. ")" .. label(block.identifier) .. "#parbreak()")
 end
 
 function M.algorithm(id, caption, steps, interval)
-  local args, lines = {}, {}
-  if caption then args[1] = "caption: [" .. markup({pandoc.Plain(caption)}) .. "]" end
-  for _, step in ipairs(steps) do
-    local value = "[" .. markup({pandoc.Plain(step.content)}) .. "]"
-    if step.name == "Require" then args[#args + 1] = "requirements: " .. value
-    elseif step.name == "Ensure" then args[#args + 1] = "ensures: " .. value
-    else lines[#lines + 1] = value end
+  local args, lines, numbers = {}, {}, {}
+  local fields = {Require = {}, Ensure = {}}
+  local current = 0
+  local function content(inlines)
+    inlines:walk({Math = M.math})
+    return "[" .. markup({pandoc.Plain(inlines)}) .. "]"
   end
+  if caption then args[1] = "caption: " .. content(caption) end
+  for _, step in ipairs(steps) do
+    local value = content(step.content)
+    local field = fields[step.name]
+    if field then
+      field[#field + 1] = value
+    else
+      local numbered = step.name ~= "Statex"
+      if numbered then current = current + 1 end
+      local show = numbered and interval > 0 and current % interval == 0
+      numbers[#numbers + 1] = show and tostring(current) or "none"
+      lines[#lines + 1] = value
+    end
+  end
+  local function add_field(key, values)
+    if #values > 0 then args[#args + 1] = key .. ": " .. table.concat(values, " + linebreak() + ") end
+  end
+  add_field("requirements", fields.Require)
+  add_field("ensures", fields.Ensure)
+  if #numbers > 0 then args[#args + 1] = "numbers: (" .. table.concat(numbers, ",") .. ",)" end
   args[#args + 1] = "steps: (" .. table.concat(lines, ",\n") .. (#lines > 0 and "," or "") .. ")"
   return raw("#algorithm(" .. table.concat(args, ", ") .. ")" .. label(id))
 end
 
 local alignments = {AlignRight = "right", AlignCenter = "center", AlignLeft = "left"}
-local function three_rules(tbl)
+local function simple_table(tbl)
   -- Spans, multiple header rows and footers require Pandoc's full table writer.
   if #tbl.head.rows ~= 1 or #tbl.foot.rows > 0 or #tbl.bodies ~= 1 or #tbl.bodies[1].head > 0 then return end
   local rows, widths, align = {tbl.head.rows[1]}, {}, {}
@@ -61,6 +93,14 @@ local function three_rules(tbl)
   end
   return raw("#thesis-table(columns: (" .. table.concat(widths, ",") .. ",), align: ("
     .. table.concat(align, ",") .. ",),\n" .. table.concat(values, ", ") .. ")")
+end
+
+local function three_rules(tbl)
+  local simple = simple_table(tbl)
+  if simple then return simple end
+  -- Keep Pandoc's span coordinates and repeatable headers for complex tables.
+  local source = markup({tbl}):gsub("#table%(", "#thesis-spans(", 1)
+  return raw(source)
 end
 
 local function image_source(block)

@@ -107,7 +107,27 @@ local function convert(doc)
   if FORMAT ~= "typst" then return end
   doc.meta = thesis.configure(doc.meta)
   thesis.warn_deep_headings(doc)
-  return latex.convert(doc)
+  local options = thesis.execution_format().pandoc
+  for _, key in ipairs({"include-in-header", "include-before-body", "include-after-body"}) do
+    for _, file in ipairs(options[key] or {}) do
+      if file:lower():match("%.tex$") then
+        thesis.fail("unsupported TeX include: " .. file, "PDF-RAW",
+          "请把 " .. key .. " 改为 Typst 文件，或用 v2.2.0 排版旧稿。")
+      end
+    end
+  end
+  local defaults = {oneside = true, openany = true, a4paper = true, UTF8 = true, ["zihao=-4"] = true}
+  local legacy = doc.meta.classoption
+  if legacy and pandoc.utils.type(legacy) ~= "List" then legacy = {legacy} end
+  for _, value in ipairs(legacy or {}) do
+    for key in plain(value):gmatch("[^,%s]+") do
+      if not defaults[key] then
+        thesis.fail("unsupported LaTeX classoption: " .. key, "PDF-RAW",
+          "请移除与模板版式不一致的 classoption，或用 v2.2.0 排版旧稿。")
+      end
+    end
+  end
+  return latex.convert(doc):walk({Math = elements.math})
 end
 return {{Meta = function(meta) if FORMAT ~= "typst" then return thesis.configure(meta) end end,
   Strong = thesis.check_reference}, {Pandoc = convert}, elements.filter, {Pandoc = compose}}

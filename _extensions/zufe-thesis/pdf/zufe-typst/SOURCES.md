@@ -4,4 +4,4 @@
 
 固定页面与校徽源于 [ZUFE-Thesis](https://github.com/sqsssq/ZUFE-Thesis)，保留 [MIT 许可](../LICENSE)。[GB/T 7714 样式](src/styles/gb7714-2015-numeric.csl)保留原作者署名和 CC BY-SA 3.0 声明。字体不随扩展分发。
 
-Quarto 适配保留双项目署名，补充长编号断行、多行图注边距与 QMD 公式报错提示。
+Quarto 适配保留双项目署名，补充长编号断行、多行图注边距、算法行号、数学上下标字号与 QMD 公式报错提示。

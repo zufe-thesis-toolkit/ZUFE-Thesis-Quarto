@@ -30,7 +30,7 @@
   )
 }
 
-#let algorithm(caption: none, requirements: none, ensures: none, steps: ()) = {
+#let algorithm(caption: none, requirements: none, ensures: none, steps: (), numbers: auto) = {
   figure(
     block(width: 100%, stroke: (top: if caption == none { .797pt } else { .3985pt }, bottom: .3985pt), inset: (top: 2.389pt, bottom: 7.591pt))[
       #set par(first-line-indent: 0pt)
@@ -38,8 +38,9 @@
       #if ensures != none { [*Ensure:*#h(.5em)#ensures]; parbreak() }
       #v(10.032pt)
       #for (index, step) in steps.enumerate() {
+        let number = if numbers == auto { index + 1 } else { numbers.at(index) }
         block(above: 0pt, below: 10.032pt)[
-          #box(width: 20.4pt, align(right, text(size: 9pt)[#(index + 1):#h(6pt)]))#step
+          #box(width: 20.4pt, align(right, if number != none { text(size: 9pt)[#number:#h(6pt)] }))#step
         ]
       }
     ],

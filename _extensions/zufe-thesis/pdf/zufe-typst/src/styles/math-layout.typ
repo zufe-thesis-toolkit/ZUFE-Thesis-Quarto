@@ -1,3 +1,17 @@
+// 正文 12 bp 的一级上下标原为 8 TeX pt。Latin Modern Math 默认缩为 70%。
+// 只修正普通脚标一次，保留作者显式指定的样式和各类附加参数。
+#let script-size(it) = {
+  let args = it.fields()
+  let base = args.remove("base")
+  let keys = ("t", "b", "tl", "tr", "bl", "br").filter(k => args.at(k, default: none) != none)
+  let styled = text(size: 1em, [x]).func()
+  if keys.len() == 0 or keys.any(k => args.at(k).func() == styled) { return it }
+  for key in keys {
+    args.insert(key, text(size: (8 / 1.00375 / 12 / .7) * 1em, args.at(key)))
+  }
+  math.attach(base, ..args)
+}
+
 // 以原生数学字形的基线分配留白，求和、矩阵等高公式另外保留行间距。
 #let display-equation(it) = context {
   let measure-body(top) = {
