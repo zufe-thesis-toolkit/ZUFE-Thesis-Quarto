@@ -26,12 +26,15 @@ FONT_DIRECTORY = EXTENSION / "pdf/zufe-quarto-assets/fonts"
 FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
 TYPST = EXTENSION / "pdf/zufe-typst"
-PREVIEW_FILES = {"preview/live.ts", "preview/viewer.html"}
+PREVIEW_FILES = {
+    ".vscode/settings.json", "preview/live.ts", "preview/viewer.html",
+    "preview/bin/quarto", "preview/bin/tools/pandoc",
+}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
 RENDER = "--render" in sys.argv
 HIDDEN_SENTINELS = (
     ".env", ".gitignore.local", ".gitignore-private/secret", ".private/secret",
-    ".devcontainer/private.json", ".vscode/extensions.json",
+    ".devcontainer/private.json", ".vscode/extensions.json", ".vscode/settings.json.bak", ".vscode-private/secret",
 )
 CONSUMER_DOCKER_FILES = {
     ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
@@ -159,6 +162,8 @@ class PackagingTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 for name in PREVIEW_FILES:
                     self.assertEqual((project / name).is_file(), mode == "template")
+                    if mode == "template" and os.name == "posix" and name.startswith("preview/bin/"):
+                        self.assertTrue(os.access(project / name, os.X_OK), name)
                 for name in (
                     "scripts", "tests", "docs", ".docker", ".devcontainer", ".github", ".work",
                     ".gitattributes", ".quartoignore", ".dockerignore", *HIDDEN_SENTINELS,
@@ -418,6 +423,9 @@ zufe-thesis:
         baseline = git("ls-files", "-z", directory=project)
         env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
         log_path = self.workspace / "preview.log"
+        # VS Code tails this log by offset. Nested Quarto commands must not replace it.
+        session = self.workspace / "editor.log"
+        env["QUARTO_LOG"] = str(session)
         with log_path.open("w", encoding="utf-8") as log:
             process = subprocess.Popen(
                 ["quarto", "preview", "index.qmd", "--no-browser", "--no-watch-inputs"],
@@ -432,6 +440,10 @@ zufe-thesis:
                     if process.poll() is not None or time.monotonic() >= deadline:
                         self.fail(f"Preview did not become ready:\n{output}")
                     time.sleep(0.2)
+                messages = session.read_text(encoding="utf-8")
+                self.assertIn("Output created: _output/index.pdf", messages)
+                self.assertRegex(messages, r"Browse at\s+http://\S+/web/viewer\.html")
+                self.assertNotIn("SimSun", messages.splitlines())
                 self.assertTrue((project / "_output/index.pdf").is_file())
                 for name in ("index.typ", "index.tex", "zufe-quarto.cls", "zufe-quarto-assets"):
                     self.assertFalse((project / name).exists(), name)

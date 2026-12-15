@@ -1,0 +1,4 @@
+{
+  "quarto.path": "preview/bin/quarto",
+  "quarto.render.previewType": "internal"
+}

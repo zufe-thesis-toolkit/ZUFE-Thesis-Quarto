@@ -51,11 +51,18 @@ zufe-thesis:
         (project / path).write_bytes(b"existing work")
 
     log = project / "preview.log"
-    editor = Path("/opt/quarto/bin/quarto-cli").is_file()
+    editor = os.name == "posix"
     session = project / "quarto.log" if editor else log
     env = dict(os.environ, PWD=str(project))
     command = ["quarto", "run", "preview/live.ts"]
     if editor:
+        settings = json.loads((ROOT / ".vscode/settings.json").read_text(encoding="utf-8"))
+        cli = project / settings["quarto.path"]
+        paths = subprocess.check_output([cli, "--paths"], cwd=project, text=True).splitlines()
+        assert Path(paths[0]) == cli.parent
+        env["PATH"] = paths[0] + os.pathsep + env["PATH"]
+        subprocess.run([cli.parent / "tools/pandoc", "--version"], cwd=project, env=env,
+                       check=True, stdout=subprocess.DEVNULL)
         session.touch()
         token = str(uuid4())
         env.update(QUARTO_LOG=str(session), QUARTO_RENDER_TOKEN=token)
@@ -122,6 +129,11 @@ zufe-thesis:
             expected = pages[-1].replace("甲地", char + "地").replace("1n+", number + "n+")
             assert updated == [*pages[:-1], expected]
         assert log.read_text(encoding="utf-8").count("增量") >= 5
+        entry = project / "index.qmd"
+        entry.write_text(entry.read_text(encoding="utf-8").replace("示例作者", "更新作者"), encoding="utf-8")
+        generation = wait(ready)
+        cover = read_pdf()[0]
+        assert "更新作者" in cover and "示例作者" not in cover
         # A structural edit must run Quarto's preflight and clear stale pages.
         chapter.write_text(source + "\n## 重复 {#sec-demo}\n", encoding="utf-8")
         wait(lambda: "失败" in json.loads(get("state"))["status"])

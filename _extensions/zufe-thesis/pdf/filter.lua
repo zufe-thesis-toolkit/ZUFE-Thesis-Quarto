@@ -65,12 +65,17 @@ local function compose(doc)
   local meta, z = doc.meta, doc.meta.zufe
   local input = path.directory(quarto.doc.input_file)
   local info = options(meta)
-  local notice = check_fonts(directory, input, thesis)
-  if notice then io.stderr:write(notice .. "\n") end
-  if os.getenv("ZUFE_PREVIEW") ~= "1" then
-    local mode, destination = review.resolve(meta, "pdf", thesis.execution_format)
-    if mode == "separate" then standalone(directory, destination, header(".", info, ""), review) end
-  end
+  -- Only the outer Quarto process may write the editor's preview log.
+  local env = pandoc.system.environment()
+  env.QUARTO_LOG, env.QUARTO_RENDER_TOKEN, env.QUARTO_CROSSREF_INDEX_PATH = nil, nil, nil
+  pandoc.system.with_environment(env, function()
+    local notice = check_fonts(directory, input, thesis)
+    if notice then io.stderr:write(notice .. "\n") end
+    if os.getenv("ZUFE_PREVIEW") ~= "1" then
+      local mode, destination = review.resolve(meta, "pdf", thesis.execution_format)
+      if mode == "separate" then standalone(directory, destination, header(".", info, ""), review) end
+    end
+  end)
   if info.anonymous then
     for _, key in ipairs({"author", "department", "major", "student-id", "supervisor", "class"}) do
       info[key] = ""

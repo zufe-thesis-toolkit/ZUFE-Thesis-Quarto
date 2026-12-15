@@ -7,4 +7,6 @@ project:
 format: zufe-thesis-pdf
 
 lang: zh
-editor: source
+editor:
+  mode: source
+  render-on-save: true

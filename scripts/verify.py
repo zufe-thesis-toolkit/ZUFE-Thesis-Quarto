@@ -209,7 +209,8 @@ def installation_archive(repository: Path, destination: Path) -> Path:
     archive = destination / "zufe-thesis.zip"
     starter_files = {
         ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
-        ".vscode/tasks.json", "preview/live.ts", "preview/viewer.html",
+        ".vscode/settings.json", ".vscode/tasks.json", "preview/live.ts", "preview/viewer.html",
+        "preview/bin/quarto", "preview/bin/tools/pandoc",
         ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
         ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
         ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",

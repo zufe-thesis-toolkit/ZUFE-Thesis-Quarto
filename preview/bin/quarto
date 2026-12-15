@@ -1,0 +1,29 @@
+#!/bin/bash
+set -eo pipefail
+
+# VS Code prepends the bin directory from --paths to its terminals.
+# Drop it before invoking the installed CLI, including for nested calls.
+bin=$(cd "$(dirname "$0")" && pwd -P)
+IFS=: read -ra dirs <<< "$PATH"
+PATH=
+for dir in "${dirs[@]}"; do
+    [[ -z $dir || $dir/quarto -ef $0 ]] || PATH+="$dir:"
+done
+PATH+=/Applications/quarto/bin:$HOME/Applications/quarto/bin:/opt/quarto/bin
+if [[ $1 == --paths ]]; then
+    echo "$bin"
+    quarto --paths | tail -n +2
+    exit
+fi
+
+# Match only Quarto's internal editor preview of this thesis.
+if [[ $1 == preview && -n $QUARTO_RENDER_TOKEN && -n $QUARTO_LOG &&
+      -f preview/live.ts && -f _extensions/zufe-thesis/pdf/template.typ &&
+      ( $2 == "$PWD"/index.qmd || $2 == "$PWD"/article/*.qmd ) &&
+      ( $# == 4 && ${*:3} == "--no-browser --no-watch-inputs" ||
+        $# == 6 && ${*:3} == "--to zufe-thesis-pdf --no-browser --no-watch-inputs" ) ]]; then
+    export ZUFE_PREVIEW_LOG=$QUARTO_LOG ZUFE_PREVIEW_TOKEN=$QUARTO_RENDER_TOKEN
+    unset QUARTO_LOG QUARTO_RENDER_TOKEN QUARTO_CROSSREF_INDEX_PATH
+    exec quarto run preview/live.ts
+fi
+exec quarto "$@"
