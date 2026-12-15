@@ -6,7 +6,7 @@
   <title>ZUFE-Thesis-Quarto — 以简单优雅的方式撰写浙江财经大学论文</title>
   <meta
     name="description"
-    content="用 Quarto Markdown 撰写浙江财经大学论文，自动生成目录、图表编号和参考文献。支持 Typst 排版、PDF 预览和 Word 导出。"
+    content="ZUFE-Thesis-Quarto：专注于论证与思考本身，无需为繁琐排版分心，用简洁的 Markdown 一键输出规范优雅的浙江财经大学学位论文 PDF 与可编辑 Word。"
   />
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
@@ -78,7 +78,7 @@
             <span class="hero-kicker">ZUFE-Thesis-Quarto</span>
             <h1 class="hero-title" id="hero-heading">以简单优雅的方式<br />撰写浙江财经大学论文</h1>
             <p class="hero-subtitle">
-              用 Markdown 写正文，目录、图表编号和参考文献自动更新。一份稿件就能导出 PDF 和可编辑的 Word。
+              彻底告别调编号、排目录、配文献的格式内耗。用简约直观的纯文本语法写作，一键输出完美符合格式要求的 PDF 或 Word。
             </p>
 
             <div class="hero-actions">
@@ -133,7 +133,7 @@
                   sizes="(max-width: 960px) calc(100vw - 70px), 548px"
                   loading="eager"
                   fetchpriority="high"
-                  alt="VS Code 左侧编辑 QMD，右侧预览论文 PDF"
+                  alt="左侧 VS Code 编辑 QMD 源文件，右侧实时输出浙江财经大学论文 PDF"
                   width="1400"
                   height="860"
                 />
@@ -384,15 +384,15 @@
       <div class="container">
         <div class="split-info-showcase">
           <div class="split-info">
-            <p class="row-eyebrow">SECTION 03 · 写作环境</p>
-            <h2>用 Docker 准备写作环境</h2>
+            <p class="row-eyebrow">SECTION 03 · 容器化一体化配置</p>
+            <h2>Docker 零配置开箱即写</h2>
             <p>
-              首次构建需联网，之后可离线写作。在开发容器里点击 <a href="./guide.html#guide-step-3">Preview</a>，保存章节即可刷新预览。
+              自动探测可用镜像源并在本地补齐所需字体，导出 PDF 无需在本机安装 Quarto、Typst 或字体。支持离线编译，VS Code 容器内的预览随保存自动刷新。
             </p>
             <div class="tag-list">
-              <span class="tag-chip">内置 Typst</span>
-              <span class="tag-chip">分屏预览</span>
-              <span class="tag-chip">离线导出</span>
+              <span class="tag-chip">免装 Typst 与字体</span>
+              <span class="tag-chip">国内镜像源自动择优</span>
+              <span class="tag-chip">断网离线可复现编译</span>
             </div>
           </div>
 
@@ -404,7 +404,7 @@
               </span>
               <button type="button" class="copy-btn" data-copy="./.docker/build.cmd --render">复制</button>
             </div>
-            <pre class="code-body"><code><span class="tok-comment"># 首次联网构建并导出 PDF</span>
+            <pre class="code-body"><code><span class="tok-comment"># 首次自动选择可用镜像源、构建本地环境并渲染 PDF</span>
 ./.docker/build.cmd --render
 
 <span class="tok-comment"># 日常快速渲染 PDF / 导出可编辑 Word</span>
@@ -494,7 +494,7 @@ docker compose -f .docker/compose.yaml run --rm render \
 
       <div class="footer-bottom">
         <span>非官方开源社区学术排版工具，适配浙江财经大学学位论文与实践报告格式规范。</span>
-        <span>扩展 AGPL-3.0 · <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Typst">Typst 版式</a> Apache-2.0 · 原模板 MIT</span>
+        <span>扩展代码 AGPL-3.0 · Typst 版式 Apache-2.0 · 原模板 MIT</span>
       </div>
     </div>
   </footer>
