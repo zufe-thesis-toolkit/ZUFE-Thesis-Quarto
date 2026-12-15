@@ -2,7 +2,8 @@ name: Sync Typst layout
 
 on:
   schedule:
-    - cron: '23 22 * * *'
+    - cron: '0 6 * * 1-5'
+      timezone: Asia/Shanghai
   workflow_dispatch:
 
 concurrency: sync-typst
@@ -36,7 +37,8 @@ jobs:
           TAG: ${{ steps.import.outputs.tag }}
         run: |
           branch="dev/typst-$TAG"
-          existing=$(gh pr list --head "$branch" --state all --json number --jq 'length')
+          existing=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=all \
+            -f base="$GITHUB_REF_NAME" -f head="$GITHUB_REPOSITORY_OWNER:$branch" --jq length)
           if [ "$existing" != 0 ]; then exit 0; fi
 
           git add -- _extensions/zufe-thesis/pdf/zufe-typst
