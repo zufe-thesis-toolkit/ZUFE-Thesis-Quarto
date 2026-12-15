@@ -258,6 +258,15 @@
         #set align(center)
         #set par(first-line-indent: 0pt, leading: 8pt)
         #set text(font: fonts.hei, size: 16pt, top-edge: "bounds", bottom-edge: "bounds", weight: if it.numbering == none { "regular" } else { "bold" })
+        // 四个不换行空格占一字。TeX 写入 PDF 时第二字向左取整 1/1000 em，
+        // 把余量补在末尾，保持整行居中和目录、书签的原始标题。
+        #show regex("\\p{Han}\u{a0}{4}\\p{Han}"): title => {
+          let chars = title.text.clusters()
+          chars.first()
+          h(.999em)
+          chars.last()
+          h(.001em)
+        }
         // 章标题的下边缘以汉字为准，西文降部不额外推低首段。
         #show regex("[a-zA-Z]+"): set text(bottom-edge: .1em)
         #context { if it.numbering != none { counter(heading).display(it.numbering); h(9pt) }; it.body }
