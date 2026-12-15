@@ -1,6 +1,6 @@
 # 参数参考
 
-在 [`index.qmd`](../index.qmd) 顶部填写 YAML。**只有 `title` 必填。** 文档内的设置优先于 `_quarto.yml`。[查看封面示例](https://quarto.glacia.fun/docs.html#sec-yaml)
+在 `index.qmd` 顶部填写 YAML。**只有 `title` 必填。** 文档内的设置优先于 `_quarto.yml`。
 
 ## 一、Quarto 字段
 
@@ -15,7 +15,7 @@
 | `bibliography` | 相对于论文入口的 `.bib` 路径或路径列表 |
 | `nocite` | 额外列入文献表的引用键，`'@*'` 表示全部条目 |
 | `lang` | 正文语言，示例项目为 `zh` |
-| `format` | `zufe-thesis-pdf` 使用 Quarto 内置的 Typst，`zufe-thesis-docx` 导出[可编辑 Word](docx.md) |
+| `format` | `zufe-thesis-pdf` 使用 Quarto 内置的 Typst，`zufe-thesis-docx` 导出可编辑 Word |
 | `toc` | PDF 是否生成目录，默认 `true`。Word 使用 `docx-toc` |
 | `toc-depth` | 目录收录的标题层数，默认 3，Word 支持 1 至 9 |
 | `number-depth` | Word 标题编号深度，默认 3，与目录深度独立 |

@@ -1,6 +1,6 @@
 # 写作示例
 
-在 [`index.qmd`](../index.qmd) 填写[封面参数](options.md)，在 [`article/`](../article/) 分章写作。[Word 导出](docx.md)共用同一份正文。
+在 `index.qmd` 填写封面参数，在 `article/` 分章写作。PDF 和 Word 共用同一份正文。
 
 ## 一、分章与预览
 
@@ -18,11 +18,11 @@
 
 ### 预览
 
-在 [VS Code 开发容器](docker.md#一vs-code-预览)中打开任一章节或 `index.qmd`，点击右上角的 **Preview**，右侧自动打开 PDF。保存后预览自动刷新。
+用 VS Code 打开模板文件夹，在 `index.qmd` 右上角点击 **Preview**。保存后右侧 PDF 自动刷新。开发容器和本机 macOS、Linux 也可从章节直接预览整篇。
 
-本机也可在完整模板根目录运行 `quarto run preview/live.ts`，打开终端中的链接。
+不用 VS Code 时，在模板根目录运行 `quarto run preview/live.ts`，打开终端中的链接。
 
-预览跳过计算单元和独立评阅表，不覆盖成品。定稿时运行 `quarto render index.qmd`，检查 `_output/index.pdf`。
+增量预览跳过计算单元和独立评阅表，不覆盖成品。定稿时运行 `quarto render index.qmd`，检查 `_output/index.pdf`。
 
 ## 二、图表、公式与文献
 
@@ -44,9 +44,9 @@ $$ {#eq-model}
 变量和模型见 @tbl-variables、@eq-model。相关研究见 [@knuth1984]。
 ```
 
-- [图表和公式](https://quarto.glacia.fun/docs.html#sec-writing)的标识必须唯一。改名时同步修改引用。独立公式前后各留一个空行。
+- 图表和公式的标识必须唯一。改名时同步修改引用。独立公式前后各留一个空行。
 - PDF 图注在下，表题在上。单图用 `fig-pos="b"` 放在页底、`"t"` 放在页顶、`"H"` 放在原处。
-- 将文献放入 [`references.bib`](../references.bib)，用 `[@knuth1984]` [引用](https://quarto.glacia.fun/guide.html#guide-bib)。文献表按 GB/T 7714—2015 生成。要列出全部条目，设置 `nocite: '@*'`。
+- 将文献放入 `references.bib`，用 `[@knuth1984]` 引用。文献表按 GB/T 7714—2015 生成。要列出全部条目，设置 `nocite: '@*'`。
 
 ## 三、摘要、结论、附录与致谢
 

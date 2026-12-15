@@ -1,10 +1,10 @@
 # 本机安装
 
-使用 [Docker](docker.md) 可跳过本机安装。桌面 Word 仍需[安装字体](docx.md#二环境要求)。
+使用 Docker 可跳过本机安装。桌面 Word 仍需安装字体。
 
 ## 一、本机工具
 
-安装 [Quarto 1.10.18+](https://quarto.org/docs/get-started/) 和[下表字体](#二字体与许可)。PDF 使用 [Quarto 内置的 Typst](https://quarto.org/docs/output-formats/typst.html)。
+安装 [Quarto 1.10.18+](https://quarto.org/docs/get-started/) 和下表字体。Quarto 已内置 Typst。
 
 **新建论文**　在空目录运行以下命令，进入含 `index.qmd` 的文件夹。
 
@@ -17,6 +17,8 @@ quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/re
 ```sh
 quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
+
+**预览**　在 VS Code 安装 Quarto 扩展，打开模板文件夹，点击 `index.qmd` 右上角的 **Preview**。保存后右侧 PDF 自动刷新。
 
 **导出 PDF**　在项目根目录运行 `quarto render index.qmd --to zufe-thesis-pdf`。模板输出到 `_output/index.pdf`。
 
