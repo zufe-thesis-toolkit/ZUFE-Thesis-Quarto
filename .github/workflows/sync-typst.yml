@@ -8,7 +8,7 @@ on:
 concurrency: sync-typst
 permissions:
   contents: write
-  pull-requests: write
+  pull-requests: read
 
 jobs:
   sync:
@@ -49,13 +49,15 @@ jobs:
             -e ZUFE_TYPST_REFERENCE=/upstream zufe-quarto:verify bash scripts/check.sh
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
-      - name: Open a reviewable pull request
+      - name: Push the verified layout
         if: steps.verify.outputs.branch
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_TOKEN_READY: ${{ secrets.TYPST_PR_TOKEN != '' }}
           TAG: ${{ steps.import.outputs.tag }}
           BRANCH: ${{ steps.verify.outputs.branch }}
         run: |
+          test "$PR_TOKEN_READY" = true || { echo "::error::Missing TYPST_PR_TOKEN"; exit 1; }
           gh auth setup-git
           git switch -c "$BRANCH"
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
@@ -66,6 +68,15 @@ jobs:
           else
             git push origin "HEAD:refs/heads/$BRANCH"
           fi
-          gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" \
-            --title "同步 Typst 版式 $TAG" \
-            --body "已核对正式版附件摘要并通过离线验收，包括五类稿件逐页对照、Word 导出和保存预览。请审阅版式差异和 SOURCES.md 中的来源记录。"
+
+      - name: Open a draft pull request
+        if: steps.verify.outputs.branch
+        env:
+          GH_TOKEN: ${{ secrets.TYPST_PR_TOKEN }}
+          TAG: ${{ steps.import.outputs.tag }}
+          BRANCH: ${{ steps.verify.outputs.branch }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pulls" --jq .html_url \
+            -f base="$GITHUB_REF_NAME" -f head="$BRANCH" -F draft=true \
+            -f title="同步 Typst 版式 $TAG" \
+            -f body="已核对上游发布包摘要，五类稿件逐页对照、Word 导出和保存预览均通过离线检查。请审阅版式差异和 SOURCES.md 中的来源记录。"

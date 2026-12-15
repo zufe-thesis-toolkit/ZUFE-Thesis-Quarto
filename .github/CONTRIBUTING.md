@@ -26,6 +26,6 @@ docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash sc
 
 ## 三、维护与发布
 
-- [同步 Typst 版式](workflows/sync-typst.yml)会验证上游正式版并创建 PR。首次启用需允许 Actions 创建 PR。上游私有时，配置仅有上游内容读取权限的 `TYPST_READ_TOKEN`。若校验失败，先核对[版式来源与许可](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)。
+- [版式同步](workflows/sync-typst.yml)使用两个单仓库密钥。`TYPST_READ_TOKEN` 只读 Typst 仓库内容，`TYPST_PR_TOKEN` 只读写 Quarto 仓库的拉取请求。
 - 发布前运行[完整 CI](workflows/verify.yml)（`full: true`），用新解压的模板验证预览与导出。改 Docker 依赖时复测首次构建和[离线导出](../docs/docker.md#三离线渲染)。
 - 从同一提交生成 `zufe-thesis.zip`、PDF 和 Word 样稿、五类范文及验收报告，核对 `SHA256SUMS.txt`。勿发布私有字体、含字体的本地镜像或缓存。
