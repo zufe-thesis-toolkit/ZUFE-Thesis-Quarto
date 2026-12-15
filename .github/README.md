@@ -12,7 +12,7 @@
   <a href="../LICENSE"><img src="https://img.shields.io/github/license/zufe-thesis-toolkit/ZUFE-Thesis-Quarto?label=License" alt="License" /></a>
 </p>
 
-<p align="center">用 Quarto Markdown 撰写浙江财经大学论文，导出 PDF 和可编辑的 Word 文档。</p>
+<p align="center">用 Quarto Markdown 撰写浙江财经大学论文，保存后预览 Typst 排版，导出 PDF 和可编辑的 Word 文档。</p>
 
 <p align="center">
   <a href="https://quarto.glacia.fun/">官方网站</a> ·
@@ -29,7 +29,7 @@
 ## 一、快速开始
 
 > [!NOTE]
-> 推荐使用 Docker，无需在本机安装 Quarto、TeX 或排版字体。若已配置本机环境，可直接看 [1.2 节](#12-使用本机-quarto-生成-pdf)。
+> 此分支试用 Typst，发布前请直接使用当前项目或本地打包的 ZIP。下方 `latest` 链接仍指向正式版。
 
 ### 1.1 使用 Docker 生成第一份 PDF
 
@@ -45,14 +45,14 @@
 3. 打开 `_output/index.pdf` 查看示例。修改论文后，用[日常导出命令](../docs/docker.md#22-日常导出)重新生成 PDF，无需重建镜像。
 
 > [!TIP]
-> 想边写边看排版效果，可在 VS Code 中启用[实时预览](https://quarto.glacia.fun/guide.html#guide-step-3)。只需导出文件时，可跳过此步骤。
+> **保存即预览**　在[开发容器](../docs/docker.md#一vs-code-预览)或本机项目根目录运行 `quarto run preview/live.ts`，打开终端中的链接。直接解压 ZIP 时也可在 VS Code 选择「运行任务 → ZUFE: 实时预览」。
 
 > [!CAUTION]
 > 请勿发布或分享含字体的本地镜像、归档和构建缓存。自动安装字体不能替代[字体授权](../docs/dependency.md#二字体与许可)。
 
 ### 1.2 使用本机 Quarto 生成 PDF
 
-按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX 与 Biber、宏包和字体。
+按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+ 和字体。Quarto 已包含 Typst。
 
 #### 1.2.1 新建论文
 
@@ -76,7 +76,7 @@ quarto render index.qmd --to zufe-thesis-pdf
 quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-在论文的 YAML 中设置 `format: zufe-thesis-pdf`，运行 `quarto render index.qmd`。若入口文件名不同，请替换 `index.qmd`。
+设置 `format: zufe-thesis-pdf`，运行 `quarto render index.qmd`。`quarto add` 仅安装扩展。需要增量预览时，把同版模板的 `preview/` 复制到项目根目录。[旧稿兼容范围](../docs/writing.md#62-旧稿与原生排版)。
 
 ### 1.3 导出 Word 文档
 
@@ -136,7 +136,7 @@ quarto render index.qmd --to zufe-thesis-docx
 
 [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [反馈问题](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/issues) · [自动检查](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/actions)
 
-本项目新增代码采用 [AGPL-3.0](../LICENSE)。论文版式基于 [ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89)，上游模板保留 [MIT 许可](../_extensions/zufe-thesis/pdf/LICENSE)。
+本项目新增代码采用 [AGPL-3.0](../LICENSE)。PDF 复用 [ZUFE-Thesis-Typst](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md) 的版式，保留 [Apache-2.0](../_extensions/zufe-thesis/pdf/zufe-typst/LICENSE) 与原模板的 [MIT 许可](../_extensions/zufe-thesis/pdf/LICENSE)。
 
 ---
 

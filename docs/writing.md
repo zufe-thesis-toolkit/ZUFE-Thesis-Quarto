@@ -6,7 +6,7 @@ PDF 与 Word 共用 QMD 正文、[`zufe-thesis` 参数](options.md)和特殊内�
 
 ### 1.1 引入章节
 
-从项目根目录渲染 `index.qmd`。在 YAML 后按阅读顺序引入各章，无需在章节文件中重复填写 YAML。
+在 `index.qmd` 的 YAML 后按阅读顺序引入各章。章节文件无需重复填写 YAML。
 
 ```markdown
 {{< include article/introduction.qmd >}}
@@ -14,6 +14,8 @@ PDF 与 Word 共用 QMD 正文、[`zufe-thesis` 参数](options.md)和特殊内�
 ```
 
 `article/` 是模板的示例目录，可自定文件名和拆分方式。图片等资源路径以入口文档为准。摘要、结论、附录和致谢按[固定页序](options.md#三特殊内容块与页序)排版。
+
+**边写边看**　在项目根目录运行 `quarto run preview/live.ts`，打开终端中的链接。入口改名后可在命令末尾加 `thesis.qmd`。保存时，能定位的正文和单行编号公式增量更新。标题、引用、复杂公式和多处改动会重新解析。预览不运行计算单元，也不覆盖成品。定稿用 `quarto render`。
 
 ### 1.2 标题层级
 
@@ -29,7 +31,7 @@ PDF 与 Word 共用 QMD 正文、[`zufe-thesis` 参数](options.md)和特殊内�
 > 使用四至六级标题时，每种输出格式会提示一次 `[ZUFE-HEADING-DEPTH]`，列出总数与首处标题，渲染继续。引用这些标题时，PDF 可能显示最近的上级编号，Word 可能显示完整层级编号。要让两者一致，可写 `[小节名称](#sec-example)`，或只对前三层使用 `@sec-...`。
 
 > [!TIP]
-> 两字章名可写成 `# 引&nbsp;&nbsp;&nbsp;&nbsp;言`，保留四个不换行空格。普通空格可能合并，LaTeX 的 `~~~~` 不适用于 Markdown 标题。硕博论文使用[长标题换行](options.md#23-日期与长标题)时，检查封面和中英文扉页上的题目、日期是否同页。
+> 两字章名可写成 `# 引&nbsp;&nbsp;&nbsp;&nbsp;言`，保留四个不换行空格。普通空格可能合并。硕博论文使用[长标题换行](options.md#23-日期与长标题)时，检查封面和中英文扉页上的题目、日期是否同页。
 
 ## 二、入口改名、移动与 Git
 
@@ -49,14 +51,14 @@ project:
 模板的 `.gitignore` 已覆盖根目录中 `index.qmd` 的生成文件。入口改名或移动后，在项目根目录的 `.gitignore` 追加对应路径。
 
 ```gitignore
-/papers/thesis.tex
+/papers/thesis.typ
 /papers/thesis.pdf
 /papers/thesis.docx
 /papers/thesis_files/
 ```
 
 - 若入口是 `thesis.qmd`，去掉 `papers/`。若是 `papers/index.qmd`，将 `thesis` 换成 `index`。
-- 模板忽略 `_output/` 及渲染时复制的排版资源，保留 `_extensions/` 内的源码。避免用 `*.tex`、`*.pdf` 隐藏手写源码和参考素材。
+- `.typ` 中间文件仅在设置 `keep-typ: true` 时保留。避免用 `*.typ`、`*.pdf` 隐藏源码和参考素材。
 - `quarto add` 不修改项目根目录的 `.gitignore`，已有项目需自行维护规则。
 
 ## 三、图表与文献引用
@@ -85,15 +87,15 @@ $$ {#eq-model}
 
 ### 3.2 图片和公式位置
 
-图注在图下，表题在表上。PDF 插图默认使用 `fig-pos: htbp`，可排在当前位置、页顶、页底或独立图页。单图设置优先，如 `{#fig-workflow fig-pos="b"}` 指定页底，`fig-pos="H"` 要求就地排版，空间不足时仍会换页。
+PDF 图注在下，表题在上。普通表格使用三线表，`:---` 左对齐，`---:` 右对齐。插图默认随文排版，空间不足时换页。单图可用 `fig-pos="b"` 指定页底、`"t"` 指定页顶、`"H"` 就地排版。
 
-独立公式前后各留一个空行。PDF 自动平衡上下间距并保留下段首行缩进，无需额外空段或 `\vspace`。
+独立公式前后各留一个空行。提示 `ZUFE-MATH-WIDTH` 时，用 `aligned` 分行，`&` 标记对齐点。
 
 ### 3.3 参考文献
 
 将 `bibliography` 指向 [`references.bib`](../references.bib)，在正文中用 `[@knuth1984]` [引用文献](https://quarto.glacia.fun/guide.html#guide-bib)。`nocite: '@*'` 可列出全部条目。
 
-PDF 使用 BibLaTeX/Biber，Word 使用 CSL。两者均按 GB/T 7714—2015 在正文和结论后生成参考文献表，无需再写 `\printbibliography`。
+PDF 由 Typst 处理文献，Word 使用 Citeproc。两者均按 GB/T 7714—2015 在正文和结论后生成参考文献表。
 
 ## 四、结论
 
@@ -136,11 +138,11 @@ Write the English abstract here.
 > [!CAUTION]
 > 请用 `.acknowledgements` 标记致谢。普通的“致谢”标题无法确保[匿名稿](options.md#四匿名输出)自动省略其内容。
 
-## 六、代码与原生 LaTeX
+## 六、代码与旧稿
 
 ### 6.1 代码块
 
-普通代码块只标注 `python`、`java`、`cpp` 或 `c++` 时，PDF 自动应用相应的 `listings` 样式。
+用 `python`、`java`、`cpp` 或 `c++` 标记代码围栏，PDF 会保留语法配色、边框和行号。
 
 ````markdown
 ```python
@@ -150,11 +152,11 @@ print(mean)
 ```
 ````
 
-其他语言或带标识、属性、附加类的代码块沿用 Quarto 默认行为。`{python}` 和 `{r}` 计算单元按 Quarto 规则执行，运行环境由论文项目管理。
+`{python}` 和 `{r}` 是计算单元，正式导出时按项目配置执行。
 
-### 6.2 原生 LaTeX
+### 6.2 旧稿与原生排版
 
-复杂算法、手工表格与 LaTeX 命令可放入原生代码块。
+保留原有 QMD、YAML、`.bib` 和导出命令。[示例附录](../article/appendix.qmd)中的 `breakablealgorithm`、`lstlisting`、`\lstinputlisting` 及分组字体命令仍可用。
 
 ````markdown
 ```{=latex}
@@ -168,7 +170,7 @@ print(mean)
 ```
 ````
 
-局部字体命令 `\mystsong`、`\mystkaiti`、`\xihei`、`\lishu` 用 `{...}` 分组，避免影响后文。具体写法见[示例附录](../article/appendix.qmd)。
+自定义宏包、`.tex` 导言区和更改文档类的 `classoption` 依赖 LaTeX。此类旧稿可继续用 [v2.2.0](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/tag/v2.2.0)，在副本中逐项迁移。PDF 专用内容用 `{=typst}`，需要 Word 时另用 `.content-visible when-format="docx"` 提供对应内容。
 
 ## 七、渲染失败时
 
@@ -180,7 +182,7 @@ print(mean)
   修复  请搜索此引用，补齐对应的 {#标识} 或改正拼写，并检查该对象在当前格式下是否可见。
 ```
 
-首行标明错误码、输出格式和入口文件。在入口及各章中搜索对应标识或字段，修正后重跑原命令。语法、宏包或 LaTeX 错误可能只有原生提示。
+首行标明错误码、输出格式和入口文件。在入口及各章中搜索对应标识或字段，修正后重跑原命令。`ZUFE-PDF-RAW` 和 `ZUFE-PDF-MATH` 分别提示无法转换的原生内容和公式。
 
 > [!WARNING]
 > 用脚本或 Agent 导出时，保留标准错误输出，避免使用 `--quiet`。退出码非零时停止提交或分发。磁盘上可能仍有上次成品或本次中间文件。

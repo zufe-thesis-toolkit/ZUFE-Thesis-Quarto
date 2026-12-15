@@ -1,6 +1,6 @@
 # 学生写作压力测试
 
-在项目根目录运行。没有本机字体和 XeLaTeX 时，使用[项目开发容器](../docs/docker.md)。测试自动创建临时论文，保留自己的 `index.qmd` 和 `article/` 不动。
+在项目根目录运行。没有本机字体时，使用[项目开发容器](../docs/docker.md)。测试自动创建临时论文，保留自己的 `index.qmd` 和 `article/` 不动。
 
 ## 选择检查范围
 
@@ -10,11 +10,12 @@
 | Word 原生域、目录、脚注和分页属性 | `python3 tests/test-docx.py -v` |
 | PDF 文字、右边距、代码、网址和中文引用 | `python3 tests/test-pdf-writing.py -v` |
 | 评阅表、匿名稿、重复标识和错误引用 | `python3 tests/test-review-forms.py -v` |
-| 五类长文各导出 PDF 和 DOCX，本机约 100 秒 | `python3 tests/test-writing-stress.py --seed 20261212` |
+| 五类长文各导出 PDF 和 DOCX | `python3 tests/test-writing-stress.py --seed 20261212` |
+| 保存后内容更新、错误恢复与成品保护 | `python3 tests/test-preview.py` |
 | 容器内快速检查，跳过 PDF | `bash scripts/check.sh --contracts` |
 | 容器内完整检查，含默认种子长文、安装和卸载 | `bash scripts/check.sh` |
 
-本机单项测试需要 Quarto，检查 PDF 还需 Poppler、项目字体及 TeX 环境。Word 测试使用 Poppler 转换示例插图，直接检查 DOCX 内的 XML。真实 Word 刷新目录与分页的验收方法见[开发说明](../.github/CONTRIBUTING.md)。
+本机单项测试需要 Quarto，检查 PDF 还需 Poppler、项目字体和 `pypdf`。完整验收还使用 `pypdfium2` 和 PyYAML。Word 测试使用 Poppler 转换示例插图，直接检查 DOCX 内的 XML。真实 Word 刷新目录与分页的验收方法见[开发说明](../.github/CONTRIBUTING.md)。
 
 ## 复现一次失败
 
@@ -45,12 +46,6 @@
 
 - 选项与字段可按 `ZUFE-OPTION`、`ZUFE-META`、`ZUFE-DATE`、`ZUFE-DEGREE`、`ZUFE-STUDENT-ID` 等代码定位。
 - 正文结构和引用可按 `ZUFE-BLOCK`、`ZUFE-APPENDIX`、`ZUFE-DUPLICATE`、`ZUFE-REFERENCE`、`ZUFE-IMAGE` 定位。
-- Word 不能转换的公式或原生片段会报 `ZUFE-WORD-MATH` 或 `ZUFE-WORD-RAW`。PDF 中的 `ZUFE-MATH-WIDTH` 和 `ZUFE-LIST` 由 XeLaTeX 排版时报告。排版引擎失败后仍可能留下临时文件。
+- Word 不能转换的公式或原生片段会报 `ZUFE-WORD-MATH` 或 `ZUFE-WORD-RAW`。PDF 检查 `ZUFE-PDF-MATH`、`ZUFE-PDF-RAW` 及超宽公式的 `ZUFE-MATH-WIDTH`。
 
-## 已知边界
-
-- 默认 LaTeX 同类列表最多连续嵌套四层。遇到 `Too deeply nested` 时可把外层改为小节。
-- 缺少 `tcolorbox` 或 `fontawesome5` 时，普通 PDF 提示框用保留标题和正文的引用块排版。需专属编号的提示框会提示补齐宏包。
-- 单独成段的公式在 TeX 检测到排版溢出时会提示用 `aligned` 拆行。分页可能重置溢出信息，原生 LaTeX 和复杂嵌套公式仍需检查成品。
-- 纵向长图为题注预留约四行。更长题注或多排组合图应核对页脚。
-- 长串断行测试针对普通段落、Markdown 表格和常规代码围栏。原生 LaTeX、自定宽度的极窄列及自定义代码选项仍需核对成品。
+复杂公式、极窄列、超长图注和组合图仍需核对成品。预览延迟按保存至更新页可读计时，浏览器绘制时间另测。

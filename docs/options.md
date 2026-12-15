@@ -15,14 +15,13 @@
 | `bibliography` | 相对于论文入口的 `.bib` 路径或路径列表 |
 | `nocite` | 额外列入文献表的引用键，`'@*'` 表示全部条目 |
 | `lang` | 正文语言，示例项目为 `zh` |
-| `format` | `zufe-thesis-pdf` 使用 XeLaTeX，`zufe-thesis-docx` 导出[可编辑 Word](docx.md) |
+| `format` | `zufe-thesis-pdf` 使用 Quarto 内置的 Typst，`zufe-thesis-docx` 导出[可编辑 Word](docx.md) |
 | `toc` | PDF 是否生成目录，默认 `true`。Word 使用 `docx-toc` |
 | `toc-depth` | 目录收录的标题层数，默认 3，Word 支持 1 至 9 |
 | `number-depth` | Word 默认给前三层标题编号。可单独调整[编号深度](writing.md#一分章与引用)，不影响目录深度 |
-| `classoption` | 其他 ctexbook 选项，如 `twoside`。不可用 `fontset` 覆盖内置字体映射 |
-| `include-in-header` | LaTeX 导言区的 `.tex` 文件 |
+| `include-in-header` | PDF 可引入 `.typ` 文件，旧稿见[兼容范围](writing.md#62-旧稿与原生排版) |
 
-其他格式选项见 Quarto 的 [PDF 参考](https://quarto.org/docs/reference/formats/pdf.html)和 [Word 参考](https://quarto.org/docs/reference/formats/docx.html)。模板字体见[依赖说明](dependency.md#二字体与许可)。
+其他格式选项见 Quarto 的 [Typst 参考](https://quarto.org/docs/reference/formats/typst.html)和 [Word 参考](https://quarto.org/docs/reference/formats/docx.html)。模板字体见[依赖说明](dependency.md#二字体与许可)。
 
 ## 二、`zufe-thesis` 字段
 
@@ -115,4 +114,4 @@ zufe-thesis:
 - 省略 `review-form` 或设为 `append` 时，扩展会提示并自动按 `separate` 单独生成评阅表。设为 `none` 时不生成评阅表。
 
 > [!CAUTION]
-> **盲审只提交论文主文件。** 独立评阅表保留校名和预填资料。正文、图片、参考文献、原生 LaTeX 及自定义 PDF 元数据需自行检查。源文件中的身份字段和 Git 历史会保留。
+> **盲审只提交论文主文件。** 独立评阅表保留校名和预填资料。正文、图片、参考文献、原生排版内容及自定义 PDF 元数据需自行检查。源文件中的身份字段和 Git 历史会保留。

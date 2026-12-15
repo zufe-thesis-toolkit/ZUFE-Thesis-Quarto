@@ -52,7 +52,7 @@ python3 tests/test-docx.py          # 单独检查 Word
 
 | 改动 | 验收方法 |
 | --- | --- |
-| 标题、图表题、页序、间距 | 五类稿件以 [ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89) 为基准。用相同内容渲染上游 LaTeX 和 Quarto，核对 Word 打印页 |
+| 标题、图表题、页序、间距 | 五类稿件对照旧版 PDF 和 Word 打印页。同步 [Typst 版式](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)时记录上游提交和本地差异 |
 | 封面 | 类别标题按纸面居中。硕博封面六行标签左侧对齐，下划线两端对齐，主副标题逐行按填写栏中线居中 |
 | 评阅表 | 五类表格分别对照[原稿](../tests/fixtures/review-forms/)，确认 Word 表格可编辑。原稿不随包分发 |
 | Word 样式 | 运行 `python3 scripts/build-docx-reference.py`，提交生成的 `_extensions/zufe-thesis/docx/reference.docx` |
@@ -63,7 +63,7 @@ python3 tests/test-docx.py          # 单独检查 Word
 <details>
 <summary>评阅表源码与 Word 测试样例</summary>
 
-- [PDF 评阅表](../_extensions/zufe-thesis/pdf/zufe-quarto-assets/review/)共用 `forms.tex` 处理页面、字体和预填。`undergraduate.tex`、`graduate.tex` 分别定义本科与硕博布局。
+- [PDF 评阅表](../_extensions/zufe-thesis/pdf/zufe-typst/src/pages/review.typ)负责五类稿件的版式及预填。
 - 用[公式样例](../tests/fixtures/docx-math.qmd)和[分页样例](../tests/fixtures/docx-pagination.qmd)检查 Word 导出。分页样例中的 `figure.png` 取自[校徽原图](../_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/schoolLogo.png)。
 
 </details>
@@ -108,7 +108,13 @@ CI 上传检查报告。维护者整理附件，定稿后生成校验清单，�
 
 ### 4.3 基础镜像
 
-依赖变化时同步 `scripts/verify.py.lock`。推送 `docker-base-*` 标签触发[镜像发布](workflows/base-image.yml)。确认 `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base` 的 amd64 和 arm64 版本均可匿名拉取后，在 `.docker/Dockerfile.local` 固定多架构摘要。
+依赖变化时更新 `scripts/verify.py.lock`，再同步镜像依赖。
+
+```sh
+uv export --offline --script scripts/verify.py --locked --format requirements.txt --no-header --no-annotate > .docker/requirements.txt
+```
+
+推送 `docker-base-*` 标签触发[镜像发布](workflows/base-image.yml)。确认 `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base` 的 amd64 和 arm64 版本均可匿名拉取后，在 `.docker/Dockerfile.local` 将 `ARG BASE_IMAGE=base` 替换为带 `ghcr.io/` 前缀和 `@sha256:…` 的完整镜像引用。
 
 字体来源变化时复测首次构建和[离线渲染](../docs/docker.md#三离线渲染)。仅改本地镜像标签时，同步两平台启动脚本、测试和文档即可。论文、文档或本地标签改动无需重发基础镜像或更改摘要。
 
