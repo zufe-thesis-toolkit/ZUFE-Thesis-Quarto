@@ -8,8 +8,8 @@
 ## 一、VS Code 预览
 
 1. 启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)，在 VS Code 安装 [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)。
-2. 打开解压后的模板根目录，确认有 `index.qmd`、`.devcontainer/` 和 `.docker/`。执行 **Dev Containers: Reopen in Container**，等待镜像与 Quarto 扩展就绪。
-3. 在容器终端运行 `quarto run preview/live.ts`，打开终端中的完整链接。保存 QMD 后预览自动更新。需要正式 PDF 时运行 `quarto render index.qmd`。
+2. 打开解压后的模板根目录，确认有 `index.qmd`、`.devcontainer/` 和 `.docker/`。执行 **Dev Containers: Reopen in Container**。如提示脚本无执行权限，按[首次构建](#21-首次构建)处理后重试。
+3. 在容器终端运行 `quarto run preview/live.ts`，或选择「运行任务 → ZUFE: 实时预览」。打开终端中的完整链接，保存 QMD 后[网页预览](writing.md#13-保存后预览)自动更新。另开终端运行 `quarto render index.qmd` 生成正式 PDF。
 
 再次打开容器时，脚本会离线校验镜像架构和构建文件，匹配即可复用。只需导出文件可以直接用[命令行](#二命令行)。
 
@@ -48,7 +48,7 @@ docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd -
 
 ## 三、离线渲染
 
-本地镜像建好后，可断网生成 PDF。
+首次构建完成后，可在系统终端断网生成 PDF。若只建过开发容器，将命令末尾的 `zufe-quarto:local` 换成 `zufe-quarto:editor`。
 
 ```sh
 docker run --rm --init --pull never --network none --mount "type=bind,source=$PWD,target=/work" zufe-quarto:local
@@ -58,7 +58,7 @@ docker run --rm --init --pull never --network none --mount "type=bind,source=$PW
 
 ## 四、镜像与选源
 
-首次构建从 Debian、GitHub 获取基础环境并[下载字体](dependency.md#二字体与许可)。命令行使用 `zufe-quarto:local`，VS Code 使用 `zufe-quarto:editor`，两者共享排版环境。只有编辑器额外安装 Git 和进程工具。日常写作无需下载测试依赖。
+首次构建从 Debian、GitHub 获取基础环境并[下载字体](dependency.md#二字体与许可)。命令行使用 `zufe-quarto:local`，VS Code 使用 `zufe-quarto:editor`，后者多装 Git 和进程工具。版式随项目挂载，预览和导出都从本地读取。日常写作无需下载测试依赖。
 
 固定公共基础镜像摘要的版本才会自动选源。脚本优先复用平台和摘要匹配的本地镜像，否则按 GHCR → 南大 → DaoCloud 的顺序尝试同一摘要。每站 6 秒的限制只用于连接探测。可用 `ZUFE_BASE_REGISTRY` 指定 `ghcr.io`、`ghcr.nju.edu.cn` 或 `m.daocloud.io/ghcr.io`。
 

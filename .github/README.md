@@ -12,14 +12,14 @@
   <a href="../LICENSE"><img src="https://img.shields.io/github/license/zufe-thesis-toolkit/ZUFE-Thesis-Quarto?label=License" alt="License" /></a>
 </p>
 
-<p align="center">用 Quarto Markdown 撰写浙江财经大学论文，保存后预览 Typst 排版，导出 PDF 和可编辑的 Word 文档。</p>
+<p align="center">用 Quarto Markdown 写浙江财经大学论文，保存后预览排版，同一份稿件可导出 PDF 和可编辑的 Word。</p>
 
 <p align="center">
   <a href="https://quarto.glacia.fun/">官方网站</a> ·
   <a href="https://quarto.glacia.fun/guide.html">小白教程</a> ·
   <a href="https://quarto.glacia.fun/docs.html">参考文档</a> ·
-  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">下载模板</a> ·
-  <a href="https://quarto.glacia.fun/preview/" target="_blank" rel="noopener noreferrer">预览 PDF</a>
+  <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip">下载正式版</a> ·
+  <a href="https://quarto.glacia.fun/preview/" target="_blank" rel="noopener noreferrer">预览正式版 PDF</a>
 </p>
 
 <p align="center">
@@ -28,12 +28,14 @@
 
 ## 一、快速开始
 
+**3.0 使用 Quarto 内置的 Typst。** [论文版式](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)随扩展安装，备好环境即可离线写作。PDF 和 Word 导出命令不变。[从 2.x 迁移旧稿](../docs/writing.md#62-旧稿与原生排版)。
+
 > [!NOTE]
-> 此分支试用 Typst，发布前请直接使用当前项目或本地打包的 ZIP。下方 `latest` 链接仍指向正式版。
+> 试用本分支时，直接在仓库根目录操作，或解压[本地打包](CONTRIBUTING.md#42-发行包与附件)的 `zufe-thesis.zip`。下方 `latest` 指向正式版。用本地包安装时，将命令中的网址换成 ZIP 的完整路径。
 
 ### 1.1 使用 Docker 生成第一份 PDF
 
-1. 启动 [Docker Desktop](https://quarto.glacia.fun/guide.html#guide-step-1)，下载并解压 [zufe-thesis.zip](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)（[国内加速下载](https://gh-proxy.org/https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)）。
+1. 启动 [Docker Desktop](https://quarto.glacia.fun/guide.html#guide-step-1)。已有完整模板可跳到第 2 步。使用正式版请下载并解压 [zufe-thesis.zip](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)（[国内加速下载](https://gh-proxy.org/https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip)）。
 2. 在包含 `index.qmd` 的目录打开系统终端，运行以下命令。首次构建需要联网。
 
    ```sh
@@ -45,14 +47,14 @@
 3. 打开 `_output/index.pdf` 查看示例。修改论文后，用[日常导出命令](../docs/docker.md#22-日常导出)重新生成 PDF，无需重建镜像。
 
 > [!TIP]
-> **保存即预览**　在[开发容器](../docs/docker.md#一vs-code-预览)或本机项目根目录运行 `quarto run preview/live.ts`，打开终端中的链接。直接解压 ZIP 时也可在 VS Code 选择「运行任务 → ZUFE: 实时预览」。
+> **保存后预览（3.0）**　在[开发容器](../docs/docker.md#一vs-code-预览)或装有 Quarto 的本机终端，进入项目根目录运行 `quarto run preview/live.ts`。打开终端中的完整链接，保存 QMD 即可查看变化。[网页预览](../docs/writing.md#13-保存后预览)不会改写成品 PDF。
 
 > [!CAUTION]
 > 请勿发布或分享含字体的本地镜像、归档和构建缓存。自动安装字体不能替代[字体授权](../docs/dependency.md#二字体与许可)。
 
 ### 1.2 使用本机 Quarto 生成 PDF
 
-按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+ 和字体。Quarto 已包含 Typst。
+3.0 按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+ 和字体，无需安装 TeX。使用 2.x 请看[旧版依赖](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/blob/v2.2.0/docs/dependency.md)。
 
 #### 1.2.1 新建论文
 
@@ -76,7 +78,7 @@ quarto render index.qmd --to zufe-thesis-pdf
 quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-设置 `format: zufe-thesis-pdf`，运行 `quarto render index.qmd`。`quarto add` 仅安装扩展。需要增量预览时，把同版模板的 `preview/` 复制到项目根目录。[旧稿兼容范围](../docs/writing.md#62-旧稿与原生排版)。
+设置 `format: zufe-thesis-pdf`，运行 `quarto render index.qmd`。`quarto add` 仅安装扩展。需要预览时，把同版模板的 [`preview/`](../preview/) 复制到项目根目录。
 
 ### 1.3 导出 Word 文档
 
@@ -113,7 +115,7 @@ quarto render index.qmd --to zufe-thesis-docx
 ### 2.2 编写正文与引用文献
 
 - 在 [`article/`](../article/) 中[分章写作](https://quarto.glacia.fun/docs.html#sec-structure)，在 `index.qmd` 中用 `include` 排列正文。摘要、结论、附录和致谢由模板自动定位。
-- 用 `#`、`##`、`###` 标记章、节、小节。为[图表和公式](https://quarto.glacia.fun/docs.html#sec-writing)添加标识后即可引用，如用 `@fig-workflow` 引用标有 `{#fig-workflow}` 的图片。
+- 用 `#`、`##`、`###` 标记章、节、小节。两字章名直接写 `# 引言`，正文和目录自动调整字间距。为[图表和公式](https://quarto.glacia.fun/docs.html#sec-writing)添加标识，如用 `@fig-workflow` 引用标有 `{#fig-workflow}` 的图片。
 - 将文献存入 [`references.bib`](../references.bib)，在正文中用 `[@knuth1984]` [引用文献](https://quarto.glacia.fun/guide.html#guide-bib)。参考文献表自动生成。
 
 ### 2.3 生成匿名稿

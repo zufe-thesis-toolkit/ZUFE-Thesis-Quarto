@@ -17,7 +17,7 @@
 
 ### 2.1 准备环境
 
-用 VS Code 打开完整仓库，进入 [Docker 开发容器](../docs/docker.md#一vs-code-预览)。发行包不含测试脚本。
+用 VS Code 打开完整仓库。排版预览可用[开发容器](../docs/docker.md#一vs-code-预览)，测试和打包使用[验收镜像](#31-自动检查)。发行包不含测试脚本。
 
 | 路径 | 用途 |
 | --- | --- |
@@ -25,8 +25,7 @@
 | [`docs/`](../docs/) · [`article/`](../article/) | 使用指南与示例章节 |
 | [`scripts/`](../scripts/) · [`tests/`](../tests/) | 打包、检查与验收样例 |
 
-> [!TIP]
-> 试用默认分支的开发版，可将 [Quarto 安装命令](README.md#12-使用本机-quarto-生成-pdf)中的 ZIP 地址替换为 `zufe-thesis-toolkit/ZUFE-Thesis-Quarto`。
+共用的排版问题优先在 [ZUFE-Thesis-Typst](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Typst) 修复。同步时从同一版本复制 `.zufe/lib.typ`、`.zufe/src/`、评阅表来源及仓库许可，更新[上游提交和本地适配记录](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)。QMD 转换、预览和 Word 逻辑留在本仓库。
 
 ### 2.2 提交 Pull Request
 
@@ -38,7 +37,7 @@
 
 ### 3.1 自动检查
 
-在仓库根目录构建验收镜像。日常写作镜像不含测试工具。
+在宿主机终端进入仓库根目录。以下 Docker 命令均在此执行。运行单项测试时，把 `bash scripts/check.sh` 换成相应的测试命令。
 
 ```sh
 docker build --target verify -f .docker/Dockerfile.local -t zufe-quarto:verify .
@@ -51,7 +50,7 @@ docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash sc
 
 | 改动 | 验收方法 |
 | --- | --- |
-| 标题、图表题、页序、间距 | 五类稿件对照旧版 PDF 和 Word 打印页。同步 [Typst 版式](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)时记录上游提交和本地差异 |
+| 标题、图表题、页序、间距 | 五类稿件对照旧版 PDF 和 Word 打印页。同步版式时另用同一份 Typst 输入分别加载上游和内置版式，逐页对照 |
 | 封面 | 类别标题按纸面居中。硕博封面六行标签左侧对齐，下划线两端对齐，主副标题逐行按填写栏中线居中 |
 | 评阅表 | 五类表格分别对照[原稿](../tests/fixtures/review-forms/)，确认 Word 表格可编辑。原稿不随包分发 |
 | Word 样式 | 运行 `python3 scripts/build-docx-reference.py`，提交生成的 `_extensions/zufe-thesis/docx/reference.docx` |
@@ -83,10 +82,10 @@ docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash sc
 
 ### 4.2 发行包与附件
 
-发布前手动运行[完整 CI](workflows/verify.yml)（`full: true`）。普通 PR 检查未覆盖完整 PDF 验收。打包时请指定尚不存在的目录。
+发布前手动运行[完整 CI](workflows/verify.yml)（`full: true`）。普通 PR 检查未覆盖完整 PDF 验收。本地打包时指定尚不存在的目录，生成 `.work/release/zufe-thesis.zip`。
 
 ```sh
-python3 scripts/verify.py --package-only --work-dir .work/release
+docker run --rm --network none -v "$PWD:/work" zufe-quarto:verify python3 scripts/verify.py --package-only --work-dir .work/release
 ```
 
 附件须来自同一提交。`<版本>` 含前缀 `v`，如 [v2.2.0](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/tag/v2.2.0)。
@@ -107,7 +106,7 @@ CI 上传检查报告。维护者整理附件，定稿后生成校验清单，�
 
 ### 4.3 基础镜像
 
-依赖变化时更新 `scripts/verify.py.lock`，再同步验收镜像依赖。
+依赖变化时，在装有 `uv` 的本机更新 `scripts/verify.py.lock`，再同步验收镜像依赖。
 
 ```sh
 uv export --offline --script scripts/verify.py --locked --format requirements.txt --no-header --no-annotate > .docker/requirements.txt

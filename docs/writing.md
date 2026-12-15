@@ -15,8 +15,6 @@ PDF 与 Word 共用 QMD 正文、[`zufe-thesis` 参数](options.md)和特殊内�
 
 `article/` 是模板的示例目录，可自定文件名和拆分方式。图片等资源路径以入口文档为准。摘要、结论、附录和致谢按[固定页序](options.md#三特殊内容块与页序)排版。
 
-**边写边看**　在项目根目录运行 `quarto run preview/live.ts`，打开终端中的链接。入口改名后可在命令末尾加 `thesis.qmd`。保存时，能定位的正文和单行编号公式增量更新。标题、引用、复杂公式和多处改动会重新解析。预览不运行计算单元，也不覆盖成品。定稿用 `quarto render`。
-
 ### 1.2 标题层级
 
 | 写法 | 排版 |
@@ -33,11 +31,21 @@ PDF 与 Word 共用 QMD 正文、[`zufe-thesis` 参数](options.md)和特殊内�
 > [!TIP]
 > 两字章名直接写 `# 引言`，正文和目录自动空一字。小节、较长章名和已有间距保持原样。硕博论文使用[长标题换行](options.md#23-日期与长标题)时，检查封面和中英文扉页上的题目、日期是否同页。
 
+### 1.3 保存后预览
+
+在本机或开发容器的项目根目录运行 `quarto run preview/live.ts`，打开终端中的完整链接。保持终端运行，保存任一章节即可查看变化。按 `Ctrl+C` 停止。
+
+- **快速更新**适用于能定位的正文和单行编号公式。修改标题、引用、复杂公式或多处内容时，Quarto 会重新解析全文。
+- **正式导出**另开终端运行 `quarto render index.qmd`。网页预览跳过计算单元和独立评阅表，保留已有成品。
+- **找不到脚本**时，检查项目根目录是否有 `preview/`。用 `quarto add` 安装的项目需从同版模板复制整个目录。
+
 ## 二、入口改名、移动与 Git
 
 ### 2.1 调整项目路径
 
-将入口改为 `papers/thesis.qmd` 时，更新 `_quarto.yml` 中的 `project.render`，保留其余格式设置。同步调整章节、图片和文献的相对路径。
+预览脚本只接受项目根目录中的入口。改名后运行 `quarto run preview/live.ts thesis.qmd`。章节可放在 `article/` 等子目录。预览跳过隐藏目录、符号链接和根目录的 `docs/`、`tests/`、`scripts/` 等开发目录。
+
+只需正式导出时，可将入口移到 `papers/thesis.qmd`。更新 `_quarto.yml` 中的 `project.render`，保留其余格式设置。同步调整章节、图片和文献的相对路径。
 
 ```yaml
 project:
@@ -152,11 +160,15 @@ print(mean)
 ```
 ````
 
-`{python}` 和 `{r}` 是计算单元，正式导出时按项目配置执行。
+`{python}` 和 `{r}` 是计算单元，正式导出时按项目配置执行。写作镜像不含 Python 或 R 执行环境，需自行准备。
 
 ### 6.2 旧稿与原生排版
 
-从 2.x 升级时，把 QMD、插图和文献复制到新版模板，合并自定义配置。Docker 用户重新[构建容器](docker.md)，日常导出命令不变。
+从 2.x 升到 3.0 时，保留原项目，在新版模板的副本中迁移。
+
+1. 复制 `index.qmd`、章节、插图和文献，合并 `_quarto.yml` 中的自定义设置。保留新版的 `_extensions/`、`preview/` 和容器配置。
+2. 重新[构建容器](docker.md)或核对[本机字体](dependency.md#22-本机字体)。若字体在旧扩展目录中，先备份再迁入新版。
+3. 沿用原命令导出 PDF 和 Word，核对封面、目录、公式和分页。
 
 [示例附录](../article/appendix.qmd)中的 `breakablealgorithm`、`lstlisting`、`\lstinputlisting` 及分组字体命令仍可用。
 
