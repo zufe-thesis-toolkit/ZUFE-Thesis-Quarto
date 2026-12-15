@@ -27,7 +27,7 @@ FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
 TYPST = EXTENSION / "pdf/zufe-typst"
 PREVIEW_FILES = {
-    ".vscode/settings.json", "preview/live.ts", "preview/viewer.html",
+    ".vscode/settings.json", "preview/live.ts", "preview/tinymist.ts", "preview/viewer.html",
     "preview/bin/quarto", "preview/bin/tools/pandoc",
 }
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}

@@ -18,7 +18,7 @@ quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/re
 quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
 ```
 
-**预览**　在 VS Code 安装 Quarto 扩展，打开模板文件夹，点击 `index.qmd` 右上角的 **Preview**。保存后右侧 PDF 自动刷新。
+**预览**　在 VS Code 安装 Quarto 扩展，打开模板文件夹，点击 `index.qmd` 右上角的 **Preview**。保存后右侧 PDF 自动刷新。若 VS Code 已装 Tinymist 且其 Typst 版本与 Quarto 一致，预览会自动加速。
 
 **导出 PDF**　在项目根目录运行 `quarto render index.qmd --to zufe-thesis-pdf`。模板输出到 `_output/index.pdf`。
 

@@ -113,7 +113,7 @@ class RunnerTests(unittest.TestCase):
         # A mounted worktree or a source archive must work without .git metadata.
         keep = {
             ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
-            ".vscode/settings.json", ".vscode/tasks.json", "preview/live.ts", "preview/viewer.html",
+            ".vscode/settings.json", ".vscode/tasks.json", "preview/live.ts", "preview/tinymist.ts", "preview/viewer.html",
             "preview/bin/quarto", "preview/bin/tools/pandoc",
             "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.typ",
             "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/pdf/LICENSE",

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Run from the thesis root with "quarto run preview/live.ts". All generated
 // sources and pages are private to this process, including the Quarto build.
+import { connect, installed } from "./tinymist.ts";
+
 const windows = Deno.build.os === "windows";
 const bin = Deno.env.get("QUARTO_BIN_PATH");
 if (!bin) throw Error("请从论文根目录运行 quarto run preview/live.ts");
@@ -216,8 +218,8 @@ function spliceLine(from: string, text: string) {
   return compiled.slice(0, start) + text + tail + marker + (++revision) + "*/" + compiled.slice(end);
 }
 
-let watcher: Deno.ChildProcess | undefined;
-let results: AsyncGenerator<void> | undefined;
+let tinymist = installed(typst);
+let compiler: ReturnType<typeof connect> | undefined;
 async function* completions(proc: Deno.ChildProcess) {
   let pending = "";
   for await (const chunk of proc.stderr.pipeThrough(new TextDecoderStream())) {
@@ -235,16 +237,15 @@ async function* completions(proc: Deno.ChildProcess) {
 }
 
 async function stop() {
-  if (!watcher) return;
-  const proc = watcher;
-  watcher = undefined;
+  if (!compiler) return;
+  const { proc } = compiler;
+  compiler = undefined;
   try {
     proc.kill();
   } catch (e) {
     if (!(e instanceof Deno.errors.NotFound)) throw e;
   }
   await proc.status;
-  await results?.return(undefined);
 }
 
 async function rebuild(warm: boolean) {
@@ -302,8 +303,7 @@ async function rebuild(warm: boolean) {
   return lines.join("\n");
 }
 
-function watch() {
-  const fonts = [...stage.keys()].find((p) => p.endsWith("/zufe-thesis/pdf/template.typ"));
+function watch(paths: string[]) {
   const args = [
     "watch",
     "--input",
@@ -312,13 +312,48 @@ function watch() {
     ".",
     "--diagnostic-format",
     "short",
-    "--font-path",
-    Deno.env.get("QUARTO_SHARE_PATH") + "/formats/typst/fonts",
+    ...paths.flatMap((path) => ["--font-path", path]),
+    ".live.typ",
+    ".live.pdf",
   ];
-  if (fonts) args.push("--font-path", fonts.replace(/template\.typ$/, "zufe-quarto-assets/fonts"));
-  args.push(".live.typ", ".live.pdf");
-  watcher = new Deno.Command(typst, { cwd: work, args, stderr: "piped" }).spawn();
-  results = completions(watcher);
+  const proc = new Deno.Command(typst, { cwd: work, args, stderr: "piped" }).spawn();
+  const results = completions(proc);
+  return {
+    proc,
+    async render() {
+      await results.next();
+    },
+  };
+}
+
+async function compile(src: string): Promise<Uint8Array<ArrayBuffer>> {
+  const exe = await tinymist;
+  // A missing entry keeps Tinymist polling and invalidating its layout cache.
+  if (!compiler || !exe) Deno.writeTextFileSync(work + "/.live.typ", src);
+  let timer;
+  try {
+    if (!compiler) {
+      const fonts = [...stage.keys()].find((p) => p.endsWith("/zufe-thesis/pdf/template.typ"));
+      const paths = [Deno.env.get("QUARTO_SHARE_PATH") + "/formats/typst/fonts"];
+      if (fonts) paths.push(work + "/" + fonts.replace(/template\.typ$/, "zufe-quarto-assets/fonts"));
+      compiler = exe ? connect(exe, work, paths) : watch(paths);
+    }
+    await Promise.race([
+      compiler.render(src),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error("预览超时，请重新保存。")), exe ? 5000 : 60000);
+      }),
+    ]);
+    return Deno.readFileSync(work + "/.live.pdf");
+  } catch (error) {
+    if (!exe) throw error;
+    console.warn("切换到 Quarto 内置 Typst。", String(error));
+    tinymist = Promise.resolve(undefined);
+    await stop();
+    return compile(src);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function update() {
@@ -335,21 +370,8 @@ async function update() {
     status = "";
     return;
   }
-  Deno.writeTextFileSync(work + "/.live.typ", src);
-  if (!watcher) watch();
-  let timer;
-  try {
-    await Promise.race([
-      results!.next(),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(Error("预览超时，请重新保存。")), 60000);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+  pdf = await compile(src);
   compiled = src;
-  pdf = Deno.readFileSync(work + "/.live.pdf");
   generation++;
   status = "";
   console.log((partial ? "增量" : "整篇") + " · " + Math.round(performance.now() - start) + " ms");
