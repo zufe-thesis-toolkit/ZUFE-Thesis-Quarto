@@ -149,6 +149,15 @@ zufe-thesis:
             body = read_pdf()[-1]
             assert ("新段落" in body) == (content == extended)
         assert log.read_text(encoding="utf-8").count("增量") >= 10
+        inline = extended.replace("新段落用于测试。", "新段落包含 $x + 2$。")
+        for content in (inline, inline.replace("x + 2", "x + 3"), heading):
+            chapter.write_text(content, encoding="utf-8")
+            generation = wait(ready)
+            body = read_pdf()[-1]
+            assert ("新段落包含" in body) == (content != heading)
+            if content != heading:
+                assert ("x+2" if "x + 2" in content else "x+3") in body
+        assert log.read_text(encoding="utf-8").count("增量") >= 13
         # A fresh Quarto pass must see previous edits and resolve metadata in the body.
         chapter.write_text(heading + "\n作者为 {{< meta author >}}。\n", encoding="utf-8")
         generation = wait(ready)

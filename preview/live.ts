@@ -74,14 +74,11 @@ function changed(next: Sources) {
   );
 }
 
-// A single equation with an unchanged ID can use the bundled Pandoc writer.
-// Verify the old conversion against the full Quarto output before replacing
-// anything. Unknown commands, extensions or a non-standard installation fall
-// back to the full render, which also provides the author's error message.
-async function equation(before: string, after: string, id: string) {
-  if (/[$%#@]|{{<|\\(def|newcommand|label|tag|input|include)\b/.test(before + "\n" + after)) return;
-  const file = temp + "/equations.md";
-  Deno.writeTextFileSync(file, [before, after].map((s) => `$$\n${s}\n$$`).join("\n\n"));
+// Convert both revisions together. Only splice a fragment if the old one
+// matches Quarto's output exactly. Unknown constructs go through Quarto.
+async function convert(blocks: string[]) {
+  const file = temp + "/fragments.md";
+  Deno.writeTextFileSync(file, blocks.join("\n\n"));
   const pandoc = Deno.execPath().replace(/deno(\.exe)?$/i, "pandoc$1");
   let result;
   try {
@@ -93,8 +90,14 @@ async function equation(before: string, after: string, id: string) {
     throw err;
   }
   if (!result.success || result.stderr.length) return;
-  const math = decoder.decode(result.stdout).trim().split(/\r?\n\r?\n/);
-  if (math.length !== 2 || !math.every((s) => /^\$ [^$\n]+ \$$/.test(s))) return;
+  const output = decoder.decode(result.stdout).trim().split(/\r?\n\r?\n/);
+  if (output.length === blocks.length) return output;
+}
+
+async function equation(before: string, after: string, id: string) {
+  if (/[$%#@]|{{<|\\(def|newcommand|label|tag|input|include)\b/.test(before + "\n" + after)) return;
+  const math = await convert([before, after].map((s) => `$$\n${s}\n$$`));
+  if (!math?.every((s) => /^\$ [^$\n]+ \$$/.test(s))) return;
   const from = math[0] + "<" + id + ">";
   if (!compiled.includes("\n" + from) || compiled.indexOf(from) !== compiled.lastIndexOf(from)) return;
   return spliceLine(from, math[1] + "<" + id + ">");
@@ -119,9 +122,9 @@ function cover(before: string, after: string, prefix: string[]) {
   return spliceLine(encoded, JSON.stringify(JSON.stringify(info)));
 }
 
-// Plain paragraphs can split or join. Include the preceding paragraph as
+// Paragraphs can split or join. Include the preceding paragraph as
 // an anchor when a complete paragraph is inserted or deleted.
-function paragraphs(old: string, current: string) {
+async function paragraphs(old: string, current: string) {
   const a = old.trimEnd().split(/\r?\n\r?\n/), b = current.trimEnd().split(/\r?\n\r?\n/);
   const limit = Math.min(a.length, b.length);
   let i = 0, tail = 0;
@@ -130,17 +133,21 @@ function paragraphs(old: string, current: string) {
   if (i + tail === limit) i--;
   if (i < 0) return;
   const from = a.slice(i, a.length - tail), to = b.slice(i, b.length - tail);
-  if (
-    ![...from, ...to].every((s) =>
-      /^[\p{L}\p{N}][\p{L}\p{N}，。：；、？！“”‘’（）《》… ]*$/u.test(s) &&
-      !s.endsWith(" ") && !s.includes("  ")
-    )
-  ) return;
-  const text = from.join("\n\n");
-  if (!unambiguous(old, text) || !compiled.includes("\n" + text)) return;
+  const blocks = [...from, ...to];
+  // Keep cross-references, custom commands and structural Markdown on the
+  // full path. Pandoc handles simple inline math and bibliography citations.
+  const plain = /^[\p{L}\p{N}][\p{L}\p{N}，。：；、？！“”‘’（）《》… ]*$/u;
+  const inline = /\$[a-zA-Z0-9 +*/^_().=-]+\$|\[@[a-zA-Z][a-zA-Z0-9]*\]/g;
+  if (!blocks.every((s) => plain.test(s.replace(inline, "x")) && !s.endsWith(" ") && !s.includes("  "))) {
+    return;
+  }
+  const output = blocks.every((s) => plain.test(s)) ? blocks : await convert(blocks);
+  if (!output) return;
+  const text = output.slice(0, from.length).join("\n\n");
+  if (!unambiguous(old, from.join("\n\n"), text) || !compiled.includes("\n" + text)) return;
   const end = compiled.slice(compiled.indexOf(text) + text.length);
   if (!end.startsWith("\n") && !end.startsWith(marker)) return;
-  return spliceLine(text, to.join("\n\n"));
+  return spliceLine(text, output.slice(from.length).join("\n\n"));
 }
 
 function unambiguous(old: string, text: string, output = text) {
@@ -176,6 +183,10 @@ async function patch(next: Sources, names: string[]): Promise<string | undefined
   }
   if (prefix.filter((s) => /^\s*([`~]{3,}|\$\$)/.test(s)).length % 2) return;
   if (!single) return paragraphs(old, current);
+  if (!lines[i - 1] && !lines[i + 1] && /\$|\[@/.test(lines[i] + edited[i])) {
+    const fragment = await paragraphs(old, current);
+    if (fragment) return fragment;
+  }
   if (lines[i].match(/\s*$/)?.[0] !== edited[i].match(/\s*$/)?.[0]) return;
   const before = lines[i].trimEnd(), after = edited[i].trimEnd();
   if (before.startsWith("#")) {
