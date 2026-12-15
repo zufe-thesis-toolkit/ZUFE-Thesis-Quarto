@@ -1,0 +1,33 @@
+%YAML 1.2
+---
+# Token categories follow the upstream listings [AspectJ]Java style.
+name: ZUFE Java
+file_extensions: [java]
+scope: source.zufe-java
+contexts:
+  main:
+    - match: '//.*$'
+      scope: comment.line
+    - match: '/\*'
+      push: comment
+    - match: '"'
+      push: double
+    - match: "'"
+      push: single
+    - match: '\.\s*[A-Za-z_$][\w$]*'
+    - match: '\b(abstract|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|extends|false|final|finally|float|for|goto|if|implements|import|instanceof|int|interface|label|long|native|new|null|package|private|protected|public|return|short|static|super|switch|synchronized|this|throw|throws|transient|true|try|void|volatile|while|adviceexecution|after|args|around|aspect|aspectOf|before|call|cflow|cflowbelow|execution|get|handler|initialization|issingleton|pointcut|percflow|percflowbelow|perthis|pertarget|preinitialization|privileged|proceed|returning|set|staticinitialization|strictfp|target|thisEnclosingJoinPoint|thisJoinPoint|throwing|within|withincode)\b'
+      scope: keyword.control
+  comment:
+    - meta_scope: comment.block
+    - match: '\*/'
+      pop: true
+  single:
+    - meta_scope: string.quoted.single
+    - match: '\\.'
+    - match: "'"
+      pop: true
+  double:
+    - meta_scope: string.quoted.double
+    - match: '\\.'
+    - match: '"'
+      pop: true

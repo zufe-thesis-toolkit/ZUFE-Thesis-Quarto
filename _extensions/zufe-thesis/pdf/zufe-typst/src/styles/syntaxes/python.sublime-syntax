@@ -1,0 +1,41 @@
+%YAML 1.2
+---
+# Listings' default Python dialect is Python 2, including blue print/exec.
+# Keep its keyword categories when migrating an existing thesis.
+name: ZUFE Python
+file_extensions: [python, py]
+scope: source.zufe-python
+contexts:
+  main:
+    - match: '#.*$'
+      scope: comment.line
+    - match: "'''"
+      push: triple-single
+    - match: '"""'
+      push: triple-double
+    - match: "'"
+      push: single
+    - match: '"'
+      push: double
+    - match: '\b(and|as|assert|break|class|continue|def|del|elif|else|except|exec|finally|for|from|global|if|import|in|is|lambda|not|or|pass|print|raise|return|try|while|with|yield)\b'
+      scope: keyword.control
+    - match: '\b(abs|all|any|basestring|bin|bool|bytearray|callable|chr|classmethod|cmp|compile|complex|delattr|dict|dir|divmod|enumerate|eval|execfile|file|filter|float|format|frozenset|getattr|globals|hasattr|hash|help|hex|id|input|int|isinstance|issubclass|iter|len|list|locals|long|map|max|memoryview|min|next|object|oct|open|ord|pow|property|range|raw_input|reduce|reload|repr|reversed|round|set|setattr|slice|sorted|staticmethod|str|sum|super|tuple|type|unichr|unicode|vars|xrange|zip|__import__|apply|buffer|coerce|intern)\b'
+      scope: support.function
+  single:
+    - meta_scope: string.quoted.single
+    - match: '\\.'
+    - match: "'"
+      pop: true
+  double:
+    - meta_scope: string.quoted.double
+    - match: '\\.'
+    - match: '"'
+      pop: true
+  triple-single:
+    - meta_scope: string.quoted.triple
+    - match: "'''"
+      pop: true
+  triple-double:
+    - meta_scope: string.quoted.triple
+    - match: '"""'
+      pop: true

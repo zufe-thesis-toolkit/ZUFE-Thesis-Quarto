@@ -1,0 +1,37 @@
+[
+  {
+    "kind": "专业实践1",
+    "file": "浙江财经大学本科生专业实践1评阅单.doc",
+    "official_page": "https://ds.zufe.edu.cn/info/1030/15498.htm",
+    "attachment": "附件5",
+    "sha256": "76f7a36fe5694ecf2f2ce05bb809cb090e24caff7e3a66ec0cb3a359ac83d8c3"
+  },
+  {
+    "kind": "专业实践2",
+    "file": "浙江财经大学本科专业实践2评阅单.doc",
+    "official_page": "https://ds.zufe.edu.cn/info/1030/15498.htm",
+    "attachment": "附件5",
+    "sha256": "736c44086fd28df327b7dd94d4627f9203437a94e6b9bcf378a4957281326c07"
+  },
+  {
+    "kind": "本科毕业论文（设计）",
+    "file": "本科毕业论文（设计）评阅单.doc",
+    "official_page": "https://jm.zufe.edu.cn/info/1340/23842.htm",
+    "attachment": "附件2 / 4-评阅单.doc",
+    "sha256": "6f2e1f3ff07c39b42ccb5a4698efe66db61b2370938723c75dd7ca96630ed18b"
+  },
+  {
+    "kind": "硕士校内评审",
+    "file": "浙江财经大学硕士学位论文评阅书（校内评审）.doc",
+    "official_page": "https://gs.zufe.edu.cn/info/1051/10346.htm",
+    "attachment": "附件1-1",
+    "sha256": "b2cfc3e4f61a7e818e22de49ed2a54a7c89bbf2b2ea8bda6e53658cf6c5ed09d"
+  },
+  {
+    "kind": "博士校内评审",
+    "file": "浙江财经大学博士学位论文评阅书（校内评审）.doc",
+    "official_page": "https://gs.zufe.edu.cn/info/1051/10346.htm",
+    "attachment": "附件1-1",
+    "sha256": "c2f8c86c99778cb6df291f22a8b723756d6ae8e58b8f23fa0ded58d1be71386a"
+  }
+]
