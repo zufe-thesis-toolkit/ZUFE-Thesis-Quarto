@@ -2,8 +2,12 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 set "render="
+set "target=local"
 if "%~1"=="--render" set "render=1"
-if "%~1"=="--editor" set "ZUFE_QUARTO_IMAGE=zufe-quarto:local"
+if "%~1"=="--editor" (
+  set "target=editor"
+  set "ZUFE_QUARTO_IMAGE=zufe-quarto:editor"
+)
 if not "%~1"=="" if not "%~1"=="--render" if not "%~1"=="--editor" goto usage
 if not "%~2"=="" goto usage
 pushd "%~dp0.." || exit /b 1
@@ -100,7 +104,7 @@ echo Using verified base: zufe-quarto-base:local for %platform%.
 :runtime
 rem Keep the build on the current daemon, where the verified base is stored.
 set "BUILDX_BUILDER="
-call docker build --platform "%platform%" --build-arg "BASE_REF=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
+call docker build --platform "%platform%" --target "%target%" --build-arg "BASE_REF=%selected%" --file .docker/Dockerfile.local --tag "%image%" .
 set "status=%errorlevel%"
 if not "%status%"=="0" goto done
 if not defined render goto done

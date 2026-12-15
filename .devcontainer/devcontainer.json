@@ -1,6 +1,6 @@
 {
   "name": "ZUFE Thesis",
-  "image": "zufe-quarto:local",
+  "image": "zufe-quarto:editor",
   "initializeCommand": "\"${localWorkspaceFolder}/.docker/build.cmd\" --editor",
   "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
   "workspaceFolder": "/work",

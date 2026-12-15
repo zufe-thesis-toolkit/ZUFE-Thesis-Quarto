@@ -4,10 +4,11 @@ set -eu
 set -f
 trap 'exit 130' INT
 trap 'exit 143' TERM
+target=local
 case "${1:-}" in
     '') [ "$#" -eq 0 ] || exit 2 ;;
     --render) [ "$#" -eq 1 ] || exit 2 ;;
-    --editor) [ "$#" -eq 1 ] || exit 2; export ZUFE_QUARTO_IMAGE=zufe-quarto:local ;;
+    --editor) [ "$#" -eq 1 ] || exit 2; target=editor; export ZUFE_QUARTO_IMAGE=zufe-quarto:editor ;;
     *) echo 'Usage: .docker/build.cmd [--render]' >&2; exit 2 ;;
 esac
 cd "$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
@@ -46,7 +47,7 @@ fi
 build_runtime() {
     # Use the current daemon, where any verified base is stored.
     unset BUILDX_BUILDER
-    docker build --platform "$platform" --build-arg "BASE_REF=$1" \
+    docker build --platform "$platform" --target "$target" --build-arg "BASE_REF=$1" \
         --file .docker/Dockerfile.local --tag "${ZUFE_QUARTO_IMAGE:-zufe-quarto:local}" .
     if [ "$2" = --render ]; then
         exec docker compose -f .docker/compose.yaml run --rm render

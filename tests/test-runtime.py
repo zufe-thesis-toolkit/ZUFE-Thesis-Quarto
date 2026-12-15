@@ -22,13 +22,13 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-@unittest.skipUnless(RUNTIME.is_dir(), "Requires the Quarto runtime image")
+@unittest.skipUnless(RUNTIME.is_dir(), "Requires the Quarto verification image")
 class RuntimeMetadataTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         metadata = RUNTIME / "runtime.json"
         if not metadata.is_file():
-            raise RuntimeError("Runtime build metadata is missing; rebuild the project image")
+            raise RuntimeError("Runtime build metadata is missing; rebuild the verification image")
         cls.receipt = json.loads(metadata.read_text())
 
     def test_recorded_tool_versions_match_executables(self):
@@ -62,7 +62,7 @@ class RuntimeMetadataTests(unittest.TestCase):
         manifest = RUNTIME / f"inputs-{base}.sha256"
         self.assertIn(str(manifest), self.receipt["files_sha256"])
         entries = {line.split("  ", 1)[1] for line in manifest.read_text().splitlines()}
-        self.assertEqual(entries, {"Dockerfile.local", "requirements.txt", "fonts.conf", "fonts/setup.py", "fonts/sources.json",
+        self.assertEqual(entries, {"Dockerfile.local", "fonts.conf", "fonts/setup.py", "fonts/sources.json",
                                    "fonts/README.md", "fonts/licenses/corefonts.txt"})
         subprocess.run(["sha256sum", "--check", "--status", str(manifest)], cwd=folder, check=True)
 
@@ -81,7 +81,7 @@ class RuntimeMetadataTests(unittest.TestCase):
                 self.assertEqual(digest(Path(name)), expected)
         self.assertEqual(json.loads((RUNTIME / "tool-downloads.json").read_text()), self.receipt["tools"])
 
-    def test_verification_dependencies_match_published_base(self):
+    def test_verification_dependencies_match_lock(self):
         expected = subprocess.check_output([
             "uv", "export", "--offline", "--script", "scripts/verify.py", "--locked",
             "--format", "requirements.txt", "--no-header", "--no-annotate",
@@ -91,7 +91,7 @@ class RuntimeMetadataTests(unittest.TestCase):
         for package in lock["package"]:
             with self.subTest(package=package["name"]):
                 self.assertEqual(importlib.metadata.version(package["name"]), package["version"],
-                                 "Verification dependencies changed; publish and pin a new base image")
+                                 "Verification dependencies changed; rebuild the verification image")
 
     def test_fontconfig_finds_original_and_latin_modern_faces(self):
         listing = subprocess.check_output(
@@ -150,6 +150,7 @@ class ComposeBoundaryTests(unittest.TestCase):
     def test_compose_builds_locally_and_mounts_only_the_workspace(self):
         self.assertEqual(set(self.services), {"render"})
         render = self.services["render"]
+        self.assertEqual(render["image"], "${ZUFE_QUARTO_IMAGE:-zufe-quarto:local}")
         self.assertEqual(render["pull_policy"], "never")
         context = ROOT / ".docker" / render["build"]["context"]
         self.assertEqual((context / render["build"]["dockerfile"]).resolve(), ROOT / ".docker/Dockerfile.local")
@@ -166,7 +167,7 @@ class ComposeBoundaryTests(unittest.TestCase):
     def test_editor_builds_local_image_and_uses_its_installed_fonts(self):
         editor = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text())
         self.assertEqual(editor["initializeCommand"], '"${localWorkspaceFolder}/.docker/build.cmd" --editor')
-        self.assertEqual(editor["image"], "zufe-quarto:local")
+        self.assertEqual(editor["image"], "zufe-quarto:editor")
         self.assertFalse(editor.get("mounts"), "Image fonts must not be hidden by a volume")
         self.assertEqual(editor["workspaceMount"], "source=${localWorkspaceFolder},target=/work,type=bind")
         self.assertEqual(editor["workspaceFolder"], "/work")
@@ -293,6 +294,8 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         expected_base = f"{registry}/{self.base}" if keep_reference else self.local_base
         self.assertEqual(args[args.index("--build-arg") + 1], f"BASE_REF={expected_base}")
         self.assertEqual(args[args.index("--tag") + 1], image)
+        target = "editor" if image == "zufe-quarto:editor" else "local"
+        self.assertEqual(args[args.index("--target") + 1], target)
         self.assertEqual(args[args.index("--file") + 1], ".docker/Dockerfile.local")
         self.assertEqual(args[args.index("--platform") + 1], "linux/arm64")
         selected = f"{registry}/{self.base}" if registry else self.local_base
@@ -315,14 +318,25 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([call["args"][0] for call in self.calls], ["version", "compose", "build", "compose"])
         self.assertIn("BASE_REF=base", self.commands("build")[0])
+        args = self.commands("build")[0]
+        self.assertEqual(args[args.index("--target") + 1], "local")
         self.assertEqual(self.commands("compose")[-1], ["compose", "-f", ".docker/compose.yaml", "run", "--rm", "render"])
 
     def test_source_stage_reuses_verified_editor(self):
         self.select_base("base")
-        result = self.run_bootstrap({"cached": {"zufe-quarto:local": "linux/arm64"}}, arguments=("--editor",))
+        result = self.run_bootstrap({"cached": {"zufe-quarto:editor": "linux/arm64"}}, arguments=("--editor",))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([call["args"][0] for call in self.calls], ["version", "image", "run"])
         self.assertEqual(self.commands("run")[0][-1], "/opt/zufe/inputs-base.sha256")
+
+    def test_editor_does_not_reuse_or_replace_the_render_image(self):
+        self.select_base("base")
+        result = self.run_bootstrap({"cached": {"zufe-quarto:local": "linux/arm64"}}, arguments=("--editor",))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.commands("run"), [])
+        args, = self.commands("build")
+        self.assertEqual(args[args.index("--target") + 1], "editor")
+        self.assertEqual(args[args.index("--tag") + 1], "zufe-quarto:editor")
 
     def test_unpinned_remote_reference_is_rejected_before_download(self):
         self.select_base("zufe-thesis-toolkit/zufe-quarto-base:latest")
@@ -468,7 +482,7 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         self.assertEqual(self.calls[-1]["image"], "zufe-custom:preview")
 
     def test_verified_editor_needs_no_base_or_network(self):
-        image = "zufe-quarto:local"
+        image = "zufe-quarto:editor"
         result = self.run_bootstrap({"cached": {image: "linux/arm64"}}, arguments=("--editor",))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([c["args"][0] for c in self.calls], ["version", "image", "run"])
@@ -482,17 +496,17 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
     def test_editor_rebuilds_after_changed_inputs_or_wrong_architecture(self):
         for arch in ("linux/arm64", "linux/amd64"):
             with self.subTest(arch=arch):
-                result = self.run_bootstrap({"cached": {"zufe-quarto:local": arch, self.local_base: "linux/arm64"},
+                result = self.run_bootstrap({"cached": {"zufe-quarto:editor": arch, self.local_base: "linux/arm64"},
                                              "verify_exit": 1}, arguments=("--editor",))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(len(self.commands("run")), int(arch == "linux/arm64"))
-                self.assert_selected(None)
+                self.assert_selected(None, "zufe-quarto:editor")
 
     def test_editor_keeps_its_configured_image_when_cli_override_is_set(self):
         result = self.run_bootstrap({"probes": {"ghcr.io": 200}}, arguments=("--editor",),
                                     environment={"ZUFE_QUARTO_IMAGE": "zufe-custom:preview"})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assert_selected("ghcr.io")
+        self.assert_selected("ghcr.io", "zufe-quarto:editor")
         self.assertEqual(self.commands("compose"), [])
 
 

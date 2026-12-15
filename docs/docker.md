@@ -58,7 +58,7 @@ docker run --rm --init --pull never --network none --mount "type=bind,source=$PW
 
 ## 四、镜像与选源
 
-当前实验版从 `.docker/Dockerfile.local` 的 `base` 阶段构建基础环境，再[下载字体](dependency.md#二字体与许可)，生成 `zufe-quarto:local`。首次构建需访问 Debian、GitHub、PyPI 和字体下载站。
+首次构建从 Debian、GitHub 获取基础环境并[下载字体](dependency.md#二字体与许可)。命令行使用 `zufe-quarto:local`，VS Code 使用 `zufe-quarto:editor`，两者共享排版环境。只有编辑器额外安装 Git 和进程工具。日常写作无需下载测试依赖。
 
 固定公共基础镜像摘要的版本才会自动选源。脚本优先复用平台和摘要匹配的本地镜像，否则按 GHCR → 南大 → DaoCloud 的顺序尝试同一摘要。每站 6 秒的限制只用于连接探测。可用 `ZUFE_BASE_REGISTRY` 指定 `ghcr.io`、`ghcr.nju.edu.cn` 或 `m.daocloud.io/ghcr.io`。
 

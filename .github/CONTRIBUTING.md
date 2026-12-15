@@ -38,15 +38,14 @@
 
 ### 3.1 自动检查
 
-在容器内的仓库根目录按需运行。
+在仓库根目录构建验收镜像。日常写作镜像不含测试工具。
 
 ```sh
-bash scripts/check.sh --contracts  # 快速检查，跳过 PDF 编译
-bash scripts/check.sh              # 完整验收
-python3 tests/test-docx.py          # 单独检查 Word
+docker build --target verify -f .docker/Dockerfile.local -t zufe-quarto:verify .
+docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash scripts/check.sh
 ```
 
-`check.sh` 报告位于 `.work/checks/run.*/artifacts/`。单项命令、长文种子与预期结果见[测试说明](../tests/README.md)。
+快速检查可在末尾加 `--contracts`。报告位于 `.work/checks/run.*/artifacts/`。单项命令、长文种子与预期结果见[测试说明](../tests/README.md)。
 
 ### 3.2 排版与样式
 
@@ -78,7 +77,7 @@ python3 tests/test-docx.py          # 单独检查 Word
 目录、渲染链、依赖或 Docker 有重大调整时，先提交留档，再复测。
 
 1. 停止本项目的 Compose 服务和开发容器。用临时 builder 和新镜像名，按固定摘要无缓存重建 `.docker/Dockerfile.local`（`docker buildx build --pull --no-cache --load`）。
-2. 新镜像断网运行 `bash scripts/check.sh`。解压新 ZIP，执行 `./.docker/build.cmd`，验证 `quarto use template`、`quarto add` 和 Compose 的 PDF、Word 导出。
+2. 用 `verify` 镜像断网运行 `bash scripts/check.sh`。解压新 ZIP，执行 `./.docker/build.cmd`，验证 `quarto use template`、`quarto add` 和 Compose 的 PDF、Word 导出。
 3. 对照字体、分页、目录与间距，记录平台和差异。改动目录时另查文档链接、CI 路径、ZIP 内容与排除规则。
 4. 保留报告，仅清理本次创建的临时容器、镜像和 builder。
 
@@ -108,7 +107,7 @@ CI 上传检查报告。维护者整理附件，定稿后生成校验清单，�
 
 ### 4.3 基础镜像
 
-依赖变化时更新 `scripts/verify.py.lock`，再同步镜像依赖。
+依赖变化时更新 `scripts/verify.py.lock`，再同步验收镜像依赖。
 
 ```sh
 uv export --offline --script scripts/verify.py --locked --format requirements.txt --no-header --no-annotate > .docker/requirements.txt

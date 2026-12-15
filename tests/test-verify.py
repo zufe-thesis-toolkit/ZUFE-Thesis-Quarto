@@ -123,7 +123,7 @@ class RunnerTests(unittest.TestCase):
             "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/school.png",
             ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/requirements.txt",
+            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
             ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
             ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
         }
@@ -138,7 +138,7 @@ class RunnerTests(unittest.TestCase):
             "docs/media/demo.mp4", "docs/media/demo.gif", "docs/media/nested/poster.png",
             ".github/README.md", ".github/CONTRIBUTING.md", "SECURITY.md", ".gitattributes", ".github/workflows/check.yml",
             "scripts/check.sh", "docs/options.md", "tests/fixture.qmd", "notes/experiment.qmd",
-            ".docker/Dockerfile", ".docker/private.env", ".docker/fonts/private.ttf", "zufe",
+            ".docker/Dockerfile", ".docker/requirements.txt", ".docker/private.env", ".docker/fonts/private.ttf", "zufe",
             ".devcontainer/private.json", ".vscode/extensions.json",
             "assets/.env", "_extensions/zufe-thesis/.env", "article/.quarto/cache.txt",
         }

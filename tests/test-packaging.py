@@ -35,7 +35,7 @@ HIDDEN_SENTINELS = (
 )
 CONSUMER_DOCKER_FILES = {
     ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-    ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/requirements.txt",
+    ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
     ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
     ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
 }
