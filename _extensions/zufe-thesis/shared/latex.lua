@@ -150,6 +150,33 @@ local function listing(block)
   }, pandoc.Attr(identifier, {}, {["zufe-listing"] = caption}))
 end
 
+-- In a TeX paragraph a source newline between two Chinese font groups
+-- does not add a Latin word space. Preserve explicit spaces and Latin words.
+local function font_edge(item, last)
+  if item.t ~= "Span" then return false end
+  local command = item.content[1]
+  if not command or command.t ~= "RawInline" or not font_styles[command.text:match("^\\(%a+)%s*$")] then return false end
+  local text = pandoc.utils.stringify(item.content)
+  if text == "" then return false end
+  local cp = utf8.codepoint(text, last and utf8.offset(text, -1) or 1)
+  return cp >= 0x3000 and cp <= 0x303F or cp >= 0x3400 and cp <= 0x9FFF
+    or cp >= 0xF900 and cp <= 0xFAFF or cp >= 0xFF01 and cp <= 0xFF60 or cp >= 0x20000 and cp <= 0x323AF
+end
+
+local function tex_paragraph(block, continuation)
+  local parts = block.content
+  for i = #parts - 1, 2, -1 do
+    if parts[i].t == "SoftBreak" and font_edge(parts[i - 1], true) and font_edge(parts[i + 1], false) then
+      parts:remove(i)
+    end
+  end
+  if continuation then
+    parts:insert(1, pandoc.RawInline("typst", "#par(first-line-indent: 0pt)["))
+    parts:insert(pandoc.RawInline("typst", "]"))
+  end
+  block.content = parts
+end
+
 local function raw_block(item)
   if item.format == "openxml" or pdf and item.format == "typst" then return nil end
   if item.format ~= "latex" and item.format ~= "tex" then
@@ -165,12 +192,23 @@ local function raw_block(item)
   end
   local parsed = pandoc.read(item.text, "latex+raw_tex")
   local result = pandoc.Blocks({})
+  local cursor, continuation = 1, false
   for _, block in ipairs(parsed.blocks) do
     if block.t == "RawBlock" then
       if block.text:match("^\\begin{breakablealgorithm}") or block.text:match("^\\begin{algorithm}") then
         result:extend(algorithm(block.text))
+        -- Without a blank line the following text continues the same paragraph.
+        if pdf then
+          local _, stop = item.text:find(block.text, cursor, true)
+          continuation = stop and item.text:sub(stop + 1):match("^[ \t]*\r?\n?[ \t]*%S")
+          if stop then cursor = stop + 1 end
+        end
       else fail(block.text) end
-    else result:insert(block) end
+    else
+      if pdf and block.t == "Para" then tex_paragraph(block, continuation) end
+      continuation = false
+      result:insert(block)
+    end
   end
   if pdf then return result end
   local doc = pandoc.Pandoc(result):walk({Span = font_span})

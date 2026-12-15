@@ -155,6 +155,25 @@ y = ax+b.
 $$
 
 *BOLDEND 整段斜体说明。*
+
+```{=latex}
+\begin{breakablealgorithm}
+  \caption{续段测试}
+  \begin{algorithmic}
+    \State $a=1$
+  \end{algorithmic}
+\end{breakablealgorithm}
+RESUMED 原段接排。
+
+INDENTED 另起一段。
+
+{\mystsong 字体甲。}
+{\mystkaiti 字体乙。}
+{\xihei 字体丙。}
+
+{\mystsong First}
+{\mystkaiti Second}
+```
 """.lstrip()
 
 
@@ -336,6 +355,14 @@ class PdfWritingTests(unittest.TestCase):
         destinations = {link.get_object().get("/A", {}).get("/URI")
                         for page in PdfReader(self.pdf).pages for link in page.get("/Annots", [])}
         self.assertIn(URL, destinations)
+
+    def test_legacy_paragraph_spacing(self):
+        boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
+        words = {w.text: float(w.get("xMin")) for w in ElementTree.fromstring(boxes).iterfind(".//{*}word")}
+        self.assertAlmostEqual(words["RESUMED"], 2.5 * 72 / 2.54, delta=.1)
+        self.assertAlmostEqual(words["INDENTED"] - words["RESUMED"], 24, delta=.1)
+        self.assertAlmostEqual(words["Second"] - words["First"], 24.3, delta=1)
+        self.assertIn("字体甲。字体乙。字体丙。", words)
 
     def test_tall_figures_leave_room_for_captions(self):
         boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
