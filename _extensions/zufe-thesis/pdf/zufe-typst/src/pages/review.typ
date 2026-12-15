@@ -60,10 +60,10 @@
   rules(y, bottom, (x, right), vertical: true)
 }
 
-#let label(x, y, body, size: 12pt, font: "SimSun", bold: false, tracking: 0pt) = {
+#let label(x, y, body, size: 12pt, font: "SimSun", bold: false) = {
   place(top + left, dx: x * 1pt, dy: y * 1pt, box[
     #set text(font: font, size: size, weight: if bold { "bold" } else { "regular" },
-      top-edge: 0pt, bottom-edge: 0pt, tracking: tracking, cjk-latin-spacing: none)
+      top-edge: 0pt, bottom-edge: 0pt, tracking: 0pt, cjk-latin-spacing: none)
     #if bold { set text(stroke: size * .04015); body } else { body }
   ])
 }
@@ -143,7 +143,24 @@
   rules(rows.first(), rows.at(1), (choose(344.39, split),), vertical: true)
   rules(rows.at(6), bottom, (split,), vertical: true)
 
-  let heading = label.with(size: 22.08pt, tracking: 3.005pt, bold: true)
+  // 评阅书原版将每次字距调整向零取整到 1/1000 em，余量留给下个字。
+  let spaced(chars, size, spacing) = {
+    let rest = 0pt
+    let row = ()
+    for (i, char) in chars.enumerate() {
+      if i > 0 {
+        rest += spacing(i)
+        let extra = calc.trunc(calc.round(rest / size * 1000, digits: 6)) * size / 1000
+        row.push(h(extra))
+        rest -= extra
+      }
+      row.push(char)
+    }
+    row.join()
+  }
+  let heading(x, y, value) = {
+    label(x, y, spaced(value.clusters(), 22.08pt, _ => 3.005pt), size: 22.08pt, bold: true)
+  }
   heading(choose(223.29, 220.44), 102.92, "浙江财经大学")
   heading(choose(110.41, 107.56), 141.80, choose("硕士", "博士") + "学位论文评阅书（校内评审）")
   let first = choose(80.51, 77.63)
@@ -171,6 +188,8 @@
   }
 
   // 原表评价栏中的标点按半字宽排，非末行将空白分配到字间及标点后。
+  // 原稿半角标点额外伸展半个字，按硕博原表各自的汉字伸展量折算（TeX pt）。
+  let stretch = 1 + 6.0225 / choose(1.29485, 1.17009)
   let paragraph(y, ..lines) = {
     let width = choose(211.35, 196.32)
     for (i, value) in lines.pos().enumerate() {
@@ -181,19 +200,15 @@
       let spaces = chars.len() - 1 - count - inner
       let slack = width - 12 * chars.len() + 6 * count
       // 行末的逗号、顿号只保留右侧可见笔画。
-      if chars.last() == "，" { slack += 2.67 }
-      if chars.last() == "、" { slack += 1.735 }
-      let stretch = choose(5.7, 6.15)
+      if chars.last() == "，" { slack += 2.672 }
+      if chars.last() == "、" { slack += 1.734 }
       let gap = if i + 1 == lines.pos().len() { 0 } else { slack / (spaces + stretch * inner) }
-      let row = ()
-      for (j, c) in chars.enumerate() {
-        if j > 0 {
-          if punct(chars.at(j - 1)) { row.push(h((-6 + gap * stretch) * 1pt)) }
-          else if gap > 0 and not punct(c) { row.push(h(gap * 1pt)) }
-        }
-        row.push(c)
-      }
-      label(choose(205.67, 202.79), y + i * 15.6, row.join())
+      let row = spaced(chars, 12pt, j => {
+        if punct(chars.at(j - 1)) { (-6 + gap * stretch) * 1pt }
+        else if not punct(chars.at(j)) { gap * 1pt }
+        else { 0pt }
+      })
+      label(choose(205.67, 202.79), y + i * 15.6, row)
     }
   }
   if doctor {
@@ -229,7 +244,7 @@
     let y = choose(685.91, 665.75) + i * 15.6
     let x = choose(305.13, 302.25)
     place(top + left, dx: (x + .24) * 1pt, dy: (y - 8.4) * 1pt, square(size: 8.16pt, stroke: .48pt))
-    label(x + 12.63, y, [#rank#h(-5.05pt)（#condition）])
+    label(x + 12.63, y, [#rank#h(-.421em)（#condition）])
   }
   page-count(choose(269.27, 266.39), 1)
 }
