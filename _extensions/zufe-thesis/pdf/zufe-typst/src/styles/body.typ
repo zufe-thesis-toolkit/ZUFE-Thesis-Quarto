@@ -9,7 +9,11 @@
     numbering("A", appendix-number.get()) + str(numbers.pos().last())
   } else { str(chapter) + "." + str(numbers.pos().last()) }
 }
-#let equation-number(..numbers) = text(font: fonts.song, size: 12pt)[(#object-number(..numbers))]
+// Latin Modern Math 的常用公式比旧稿的分字号 Computer Modern 约宽 1%。
+// 只校正水平宽度，编号仍使用原尺寸的 Times New Roman。
+#let math-width = 99%
+#let equation-number(..numbers) = scale(x: 100% / math-width * 100%, y: 100%, reflow: true,
+  text(font: fonts.song, size: 12pt)[(#object-number(..numbers))])
 
 #let number-at(target) = {
   let loc = target.location()
@@ -175,10 +179,15 @@
   show math.attach: script-size
   show math.accent: math-accent
   show math.equation: set text(font: ("Latin Modern Math", ..fonts.song))
-  show math.equation: it => {
+  show math.equation: it => context {
     // 数学省略号使用三个点和细空格，保持推进宽度。
     show "…": math.class("normal", [.#h(1em / 6).#h(1em / 6).#h(1em / 6)])
-    it
+    if it.block {
+      scale(x: math-width, y: 100%, reflow: true, it)
+    } else if measure(it).width <= 6 * text.size {
+      // 短公式和上下文接排，长行内公式保留原生换行机会。
+      box(scale(x: math-width, y: 100%, reflow: true, it))
+    } else { it }
   }
   show math.equation.where(block: true): display-equation
   show figure: set block(above: 15.2137pt, below: 36pt)
