@@ -36,6 +36,7 @@ zufe-thesis:
     chapter = project / "article/body.qmd"
     source = "# 第一章 {#sec-demo}\n\n甲地的样本来自多轮调查。\n"
     source += "\n```{=latex}\n\\lstinputlisting[style=Python]{external.py}\n```\n"
+    source += "\n$$\n\\frac{1}{n} + x^2\n$$ {#eq-test}\n"
     (project / "external.py").write_text("raise RuntimeError('do not execute')\n", encoding="utf-8")
     chapter.write_text(source, encoding="utf-8")
     (project / "_output").mkdir()
@@ -90,6 +91,14 @@ zufe-thesis:
             assert b"<svg" in svg and images.setdefault(char, svg) == svg
             pages = updated
         assert images["乙"] != images["丙"]
+        baseline = pages
+        for number in ("2", "1"):
+            start = time.monotonic()
+            chapter.write_text(source.replace("甲", "乙").replace("{1}", "{" + number + "}"), encoding="utf-8")
+            pages = wait(ready)
+            print(f"单行公式保存至更新用时 {round(1000 * (time.monotonic() - start))} ms")
+            assert (baseline == pages) == (number == "1")
+        assert log.read_text(encoding="utf-8").count("增量") >= 5
         # A structural edit must run Quarto's preflight and clear stale pages.
         chapter.write_text(source + "\n## 重复 {#sec-demo}\n", encoding="utf-8")
         wait(lambda: "失败" in json.loads(get("state"))["status"])

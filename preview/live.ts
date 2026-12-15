@@ -61,10 +61,35 @@ function changed(next: Sources) {
   );
 }
 
-// Patch literal prose only. All Markdown syntax, IDs, math, YAML, repeated text
-// and ambiguous source mappings go through the real extension. Never insert
-// author-supplied Typst syntax, even if an unmatched fence is still being typed.
-function patch(next: Sources, names: string[]): string | undefined {
+// A single equation with an unchanged ID can use the bundled Pandoc writer.
+// Verify the old conversion against the full Quarto output before replacing
+// anything. Unknown commands, extensions or a non-standard installation fall
+// back to the full render, which also provides the author's error message.
+async function equation(before: string, after: string, id: string) {
+  if (/[$%#@]|{{<|\\(def|newcommand|label|tag|input|include)\b/.test(before + "\n" + after)) return;
+  const file = temp + "/equations.md";
+  Deno.writeTextFileSync(file, [before, after].map((s) => `$$\n${s}\n$$`).join("\n\n"));
+  const pandoc = Deno.execPath().replace(/deno(\.exe)?$/i, "pandoc$1");
+  let result;
+  try {
+    result = await new Deno.Command(pandoc, {
+      args: ["--sandbox", "--from=markdown", "--to=typst", "--wrap=none", file],
+    }).output();
+  } catch (err) {
+    if (err instanceof Deno.errors.NotFound) return;
+    throw err;
+  }
+  if (!result.success || result.stderr.length) return;
+  const math = decoder.decode(result.stdout).trim().split(/\r?\n\r?\n/);
+  if (math.length !== 2 || !math.every((s) => /^\$ [^$\n]+ \$$/.test(s))) return;
+  const from = math[0] + "<" + id + ">";
+  if (!compiled.includes("\n" + from) || compiled.indexOf(from) !== compiled.lastIndexOf(from)) return;
+  return spliceLine(from, math[1] + "<" + id + ">");
+}
+
+// Only patch unambiguous prose or a verified equation. All other changes go
+// through Quarto, including YAML, citations and unmatched Markdown fences.
+async function patch(next: Sources, names: string[]): Promise<string | undefined> {
   if (names.length !== 1 || !compiled) return;
   const name = names[0];
   const old = stage.get(name)?.text;
@@ -75,6 +100,10 @@ function patch(next: Sources, names: string[]): string | undefined {
   if (i < 0 || lines.length !== edited.length || lines.some((s, n) => n !== i && s !== edited[n])) return;
   const prefix = lines.slice(0, i);
   if (prefix[0]?.trim() === "---" && !prefix.slice(1).some((s) => /^(---|\.\.\.)\s*$/.test(s))) return;
+  const id = lines[i + 1]?.match(/^\$\$ +\{#(eq-[\p{L}\p{N}._-]+)\}\s*$/u)?.[1];
+  if (id && lines[i - 1] === "$$" && prefix.filter((s) => /^\s*[`~]{3,}/.test(s)).length % 2 === 0) {
+    return equation(lines[i], edited[i], id);
+  }
   if (prefix.filter((s) => /^\s*([`~]{3,}|\$\$)/.test(s)).length % 2) return;
   if (lines[i].match(/\s*$/)?.[0] !== edited[i].match(/\s*$/)?.[0]) return;
   const before = lines[i].trimEnd(), after = edited[i].trimEnd();
@@ -97,13 +126,17 @@ function patch(next: Sources, names: string[]): string | undefined {
   const unique = (s: string) => s.includes(run[0]) && s.indexOf(run[0]) === s.lastIndexOf(run[0]);
   if (!unique(compiled) || !unique(old)) return;
   for (const [path, v] of stage) if (path !== name && v.text?.includes(run[0])) return;
+  return spliceLine(run[0], text);
+}
+
+function spliceLine(from: string, text: string) {
   // Force a fresh parse for equal-length substitutions (乙 → 丙) while
   // keeping the invalidated region local to the edited line. The marker
   // lives in our private .typ file and is replaced on the next edit.
-  const start = compiled.indexOf(run[0]);
+  const start = compiled.indexOf(from);
   const end = compiled.indexOf("\n", start);
   if (end < 0) return;
-  const tail = compiled.slice(start + run[0].length, end).split(marker, 1)[0];
+  const tail = compiled.slice(start + from.length, end).split(marker, 1)[0];
   return compiled.slice(0, start) + text + tail + marker + (++revision) + "*/" + compiled.slice(end);
 }
 
@@ -236,10 +269,10 @@ async function update() {
     }
     return;
   }
-  const partial = patch(next, names);
+  const start = performance.now();
+  const partial = await patch(next, names);
   stage = next;
   status = "正在更新…";
-  const start = performance.now();
   if (partial) {
     Deno.removeSync(work + "/.pages.json");
     Deno.writeTextFileSync(work + "/.live.typ", partial);
@@ -266,7 +299,8 @@ async function update() {
   pages = ready;
   status = "";
   console.log(
-    (partial ? "增量" : "整篇") + " · " + pages.length + " 页 · " + Math.round(performance.now() - start) + " ms",
+    (partial ? "增量" : "整篇") + " · " + pages.length + " 页 · " + Math.round(performance.now() - start) +
+      " ms",
   );
 }
 
