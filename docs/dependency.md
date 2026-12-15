@@ -6,21 +6,7 @@
 
 安装 [Quarto 1.10.18+](https://quarto.org/docs/get-started/) 和下表字体。Quarto 已内置 Typst。
 
-**新建论文**　在空目录运行以下命令，进入含 `index.qmd` 的文件夹。
-
-```sh
-quarto use template https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
-```
-
-**已有项目**　在项目根目录安装扩展，设置 `format: zufe-thesis-pdf`。
-
-```sh
-quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/latest/download/zufe-thesis.zip
-```
-
-**预览**　在 VS Code 安装 Quarto 扩展，打开模板文件夹，点击 `index.qmd` 右上角的 **Preview**。保存后右侧 PDF 自动刷新。若 VS Code 已装 Tinymist 且其 Typst 版本与 Quarto 一致，预览会自动加速。
-
-**导出 PDF**　在项目根目录运行 `quarto render index.qmd --to zufe-thesis-pdf`。模板输出到 `_output/index.pdf`。
+按[快速开始](../.github/README.md#12-使用本机-quarto-生成-pdf)新建论文或安装扩展。需要[分章预览](writing.md#预览)时，请使用完整模板。
 
 ## 二、字体与许可
 
@@ -33,7 +19,7 @@ quarto add https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/la
 | 公式、无衬线、代码 | [Latin Modern Math](https://ctan.org/pkg/lm-math)、[Latin Modern Sans、Mono 9 和 Mono 12](https://ctan.org/pkg/lm) | Debian `fonts-lmodern` |
 
 > [!CAUTION]
-> 中文字体和 Times New Roman 不随模板分发。Docker 自动安装仅供个人学习，请确认[字体来源](../.docker/fonts/sources.json)与[许可](../.docker/fonts/README.md#license-notice)。请勿分享含字体的本地镜像、归档和构建缓存。
+> 中文字体和 Times New Roman 不随模板分发。Docker 自动安装仅供个人学习，请确认[字体来源](../.docker/fonts/sources.json)与[历史 Times 许可](../.docker/fonts/README.md#license-notice)。请勿分享含字体的本地镜像、归档和构建缓存。
 
 将获授权的字体安装到系统，或放入 `_extensions/zufe-thesis/pdf/zufe-quarto-assets/fonts/`。项目字体优先，更新扩展前请备份。
 

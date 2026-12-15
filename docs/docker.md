@@ -21,7 +21,7 @@
 ./.docker/build.cmd --render
 ```
 
-- macOS 或 Linux 提示无执行权限时，运行 `chmod u+x .docker/build.cmd` 后重试。Windows 可用 `.\.docker\build.cmd --render`。
+- macOS 或 Linux 解压后若提示无执行权限，运行 `chmod u+x .docker/build.cmd preview/bin/quarto preview/bin/tools/pandoc`，再重试构建或重开容器。Windows 可用 `.\.docker\build.cmd --render`。
 - 启动失败时，用 `docker version` 检查服务是否运行，用 `docker compose version` 检查 [Compose](https://docs.docker.com/compose/install/linux/)。
 
 ### 2.2 日常导出

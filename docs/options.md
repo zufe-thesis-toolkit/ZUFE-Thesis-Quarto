@@ -19,7 +19,7 @@
 | `toc` | PDF 是否生成目录，默认 `true`。Word 使用 `docx-toc` |
 | `toc-depth` | 目录收录的标题层数，默认 3，Word 支持 1 至 9 |
 | `number-depth` | Word 标题编号深度，默认 3，与目录深度独立 |
-| `include-in-header` | 在 PDF 中引入 `.typ` 文件，见[原生排版](writing.md#四代码与算法) |
+| `include-in-header` | 在 PDF 中引入 `.typ` 文件 |
 
 其他选项见 Quarto 的 [Typst 参考](https://quarto.org/docs/reference/formats/typst.html)和 [Word 参考](https://quarto.org/docs/reference/formats/docx.html)。
 
@@ -66,7 +66,7 @@ zufe-thesis:
 
 `date: "2026-06-01"` 在中文页显示为“2026年6月”，在硕博英文扉页显示为“June 2026”。若分别填写 `date-cn` 和 `date-en`，可省略 `date`。
 
-硕博封面主标题自动换行时保留末尾两字。手动断行可在行尾加反斜杠，并用 `abstract-title` 给摘要页指定单行题目。
+硕博 PDF 封面主标题自动换行时，末尾两个汉字保持同行。手动断行可在行尾加反斜杠，并用 `abstract-title` 给摘要页指定单行题目。
 
 ```yaml
 title: |

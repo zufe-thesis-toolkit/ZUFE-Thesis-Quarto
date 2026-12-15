@@ -28,4 +28,4 @@ docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash sc
 
 - [版式同步](workflows/sync-typst.yml)使用两个单仓库密钥。`TYPST_READ_TOKEN` 只读 Typst 仓库内容，`TYPST_PR_TOKEN` 只读写 Quarto 仓库的拉取请求。
 - 发布前运行[完整 CI](workflows/verify.yml)（`full: true`），用新解压的模板验证预览与导出。改 Docker 依赖时复测首次构建和[离线导出](../docs/docker.md#三离线渲染)。
-- 从同一提交生成 `zufe-thesis.zip`、PDF 和 Word 样稿、五类范文及验收报告，核对 `SHA256SUMS.txt`。勿发布私有字体、含字体的本地镜像或缓存。
+- 从同一提交生成 `zufe-thesis.zip`、官网预览用的 `zufe-thesis-example-<tag>.pdf`、Word 样稿、五类范文及验收报告，核对 `SHA256SUMS.txt`。勿发布私有字体、含字体的本地镜像或缓存。

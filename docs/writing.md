@@ -18,9 +18,9 @@
 
 ### 预览
 
-用 VS Code 打开模板文件夹，在 `index.qmd` 右上角点击 **Preview**。保存后右侧 PDF 自动刷新。开发容器和本机 macOS、Linux 也可从章节直接预览整篇。
+在开发容器或本机 macOS、Linux 中，用 VS Code 打开完整模板，安装 Quarto 扩展。在 `index.qmd` 或任一章节点击 **Preview**，保存后右侧 PDF 自动刷新。若同一环境已安装匹配的 Tinymist，预览会自动加速。
 
-不用 VS Code 时，在模板根目录运行 `quarto run preview/live.ts`，打开终端中的链接。
+Windows 本机或其他编辑器可在模板根目录运行 `quarto run preview/live.ts`，打开终端中的链接。
 
 增量预览跳过计算单元和独立评阅表，不覆盖成品。定稿时运行 `quarto render index.qmd`，检查 `_output/index.pdf`。
 
