@@ -229,7 +229,8 @@ function spliceLine(from: string, text: string) {
   return compiled.slice(0, start) + text + tail + marker + (++revision) + "*/" + compiled.slice(end);
 }
 
-let tinymist = installed(typst);
+const tinymist = installed(typst);
+let fallback = false;
 let compiler: ReturnType<typeof connect> | undefined;
 async function* completions(proc: Deno.ChildProcess) {
   let pending = "";
@@ -248,6 +249,7 @@ async function* completions(proc: Deno.ChildProcess) {
 }
 
 async function stop() {
+  fallback = false;
   if (!compiler) return;
   const { proc } = compiler;
   compiler = undefined;
@@ -338,7 +340,7 @@ function watch(paths: string[]) {
 }
 
 async function compile(src: string): Promise<Uint8Array<ArrayBuffer>> {
-  const exe = await tinymist;
+  const exe = fallback ? undefined : await tinymist;
   // A missing entry keeps Tinymist polling and invalidating its layout cache.
   if (!compiler || !exe) Deno.writeTextFileSync(work + "/.live.typ", src);
   let timer;
@@ -359,8 +361,9 @@ async function compile(src: string): Promise<Uint8Array<ArrayBuffer>> {
   } catch (error) {
     if (!exe) throw error;
     console.warn("切换到 Quarto 内置 Typst。", String(error));
-    tinymist = Promise.resolve(undefined);
     await stop();
+    // If both engines reject a draft, retry Tinymist on the next valid save.
+    fallback = true;
     return compile(src);
   } finally {
     clearTimeout(timer);

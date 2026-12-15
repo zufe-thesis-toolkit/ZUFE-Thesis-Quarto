@@ -167,14 +167,18 @@ zufe-thesis:
         cover, *_, body = read_pdf()
         assert "王同学" in cover and "作者为王同学" in body and "李同学" not in body
         assert "研究引言" in body and "乙地" in body
-        # A structural edit must run Quarto's preflight and clear stale pages.
-        chapter.write_text(source + "\n## 重复 {#sec-demo}\n", encoding="utf-8")
-        wait(lambda: "失败" in json.loads(get("state"))["status"])
-        assert json.loads(get("state"))["generation"] == 0
-        get("index.pdf", 404)
-        chapter.write_text(source + "\n## 下一节\n", encoding="utf-8")
-        generation = wait(ready)
-        assert "下一节" in read_pdf()[-1]
+        # Recover from preflight errors and two separate broken Typst drafts.
+        broken = "```{=typst}\n#missingVariable\n```"
+        for i, invalid in enumerate(("## 重复 {#sec-demo}", broken, broken)):
+            chapter.write_text(source + f"\n{invalid}\n", encoding="utf-8")
+            wait(lambda: "失败" in json.loads(get("state"))["status"])
+            assert json.loads(get("state"))["generation"] == 0
+            get("index.pdf", 404)
+            chapter.write_text(source + f"\n## 下一节{i}\n", encoding="utf-8")
+            generation = wait(ready)
+            assert f"下一节{i}" in read_pdf()[-1]
+        # If Tinymist was available, both broken drafts must reach it.
+        assert log.read_text(encoding="utf-8").count("切换到 Quarto 内置 Typst") in (0, 2)
         if editor:
             assert get("/4231F431-58D3-4320-9713-994558E4CC45") == b"stopped"
             assert process.wait(timeout=15) == 0
