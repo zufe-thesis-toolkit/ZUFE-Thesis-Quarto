@@ -102,6 +102,15 @@
 
   if (searchInput) {
     searchInput.addEventListener("input", applySearch);
+    // Reveal a filtered section before the browser follows its anchor.
+    document.addEventListener("click", function (e) {
+      const link = e.target.closest('a[href^="#"]');
+      if (!link || !searchInput.value || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = document.getElementById(link.hash.slice(1));
+      if (!target || !target.closest(".is-hidden-by-search")) return;
+      searchInput.value = "";
+      applySearch();
+    });
     document.addEventListener("keydown", function (e) {
       const tag = document.activeElement ? document.activeElement.tagName : "";
       if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (tag !== "INPUT" && e.key === "/")) {
