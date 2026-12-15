@@ -98,7 +98,7 @@
           newN: "6",
           type: "ctx",
           sign: " ",
-          html: "Quarto 提供 Markdown 入口，LaTeX 承担最终排版 [@quarto]。",
+          html: "Quarto 解析 Markdown，Typst 生成 PDF [@quarto]。",
         },
       ],
     },

@@ -205,7 +205,7 @@
   font-size: 0.94rem;
 }
 
-#guide-export .code-panel + p {
+.doc-section .code-panel + p {
   margin-top: 16px;
 }
 
@@ -345,8 +345,9 @@
 
 @media (max-width: 860px) {
   /* Leave room for the sticky drawer bar above anchored headings. */
-  .doc-section {
-    scroll-margin-top: 32px;
+  .doc-section,
+  .doc-section h3[id] {
+    scroll-margin-top: 48px;
   }
 
   .docs-mobile-bar {

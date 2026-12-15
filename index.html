@@ -6,7 +6,7 @@
   <title>ZUFE-Thesis-Quarto — 以简单优雅的方式撰写浙江财经大学论文</title>
   <meta
     name="description"
-    content="ZUFE-Thesis-Quarto：专注于论证与思考本身，无需为繁琐排版分心，用简洁的 Markdown 一键输出规范优雅的浙江财经大学学位论文 PDF 与可编辑 Word。"
+    content="用 Quarto Markdown 写浙江财经大学论文，自动生成目录、图表编号和参考文献。3.0 支持 Typst 保存后预览，可离线导出 PDF 和可编辑的 Word。"
   />
   <link rel="icon" href="./assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
@@ -78,7 +78,7 @@
             <span class="hero-kicker">ZUFE-Thesis-Quarto</span>
             <h1 class="hero-title" id="hero-heading">以简单优雅的方式<br />撰写浙江财经大学论文</h1>
             <p class="hero-subtitle">
-              彻底告别调编号、排目录、配文献的格式内耗。用简约直观的纯文本语法写作，一键输出完美符合格式要求的 PDF 或 Word。
+              用 Markdown 写正文，目录、图表编号和参考文献自动更新。一份稿件就能导出 PDF 和可编辑的 Word。
             </p>
 
             <div class="hero-actions">
@@ -133,7 +133,7 @@
                   sizes="(max-width: 960px) calc(100vw - 70px), 548px"
                   loading="eager"
                   fetchpriority="high"
-                  alt="左侧 VS Code 编辑 QMD 源文件，右侧实时输出浙江财经大学论文 PDF"
+                  alt="2.x 示例图，左侧在 VS Code 编辑 QMD，右侧查看论文 PDF"
                   width="1400"
                   height="860"
                 />
@@ -250,7 +250,7 @@
               <div class="code-line"><span class="code-line-content"></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-tag" data-sync="h2-1" data-tip-code="## 二级标题（节）" data-tip-desc="两个 ## 声明“节”（三级小节用 ###），自动继承当前章号生成 2.1 并收入目录。">## 从源文件到成品</span></span></div>
               <div class="code-line"><span class="code-line-content"></span></div>
-              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-ref" data-sync="fig-ref" data-tip-code="@fig-... 正文插图引用" data-tip-desc="使用 @ 加图片标签在正文中引用，编译时自动按所在章替换为“图 2.1”；增删前图后序号自动重算。">@fig-workflow</span> 展示最小工作流程。QMD 文件保存正文与结构，Quarto 解析元数据、引用和交叉引用，XeLaTeX 按模板生成 PDF。插图为本项目原创的简化流程示意图。</span></div>
+              <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot tok-ref" data-sync="fig-ref" data-tip-code="@fig-... 正文插图引用" data-tip-desc="使用 @ 加图片标签在正文中引用，编译时自动按所在章替换为“图 2.1”；增删前图后序号自动重算。">@fig-workflow</span> 展示最小工作流程。QMD 文件保存正文与结构，Quarto 解析元数据、引用和交叉引用，Typst 按模板生成 PDF。插图为本项目原创的简化流程示意图。</span></div>
               <div class="code-line"><span class="code-line-content"></span></div>
               <div class="code-line"><span class="code-line-content"><span class="qmd-hotspot" data-sync="fig-img" data-tip-code="![图注](路径) Markdown 插图" data-tip-desc="标准 Markdown 插图语法，支持引入矢量 PDF 与高清 PNG 图像文件。">![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf)</span><span class="qmd-hotspot tok-ref" data-sync="fig-tag" data-tip-code="{#fig-...} 井号插图标签" data-tip-desc="花括号内以 #fig- 声明插图标签，自动生成“图 2.1”编号并将图注排在图片正下方。">{#fig-workflow width=90%}</span></span></div>
               <div class="code-line"><span class="code-line-content"></span></div>
@@ -283,7 +283,7 @@
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
               <span>_output/index.pdf · 正文</span>
-              <span>XeLaTeX</span>
+              <span>2.x 示例图</span>
             </div>
             <div class="pdf-shot-body">
               <div class="pdf-paper-wrap">
@@ -359,7 +359,7 @@
 
           <div class="pdf-shot-card">
             <div class="pdf-shot-bar">
-              <span>_output/index.pdf · 参考文献</span>
+              <span>2.x 示例图 · 参考文献</span>
               <span>GB/T 7714—2015</span>
             </div>
             <div class="pdf-shot-body">
@@ -384,15 +384,15 @@
       <div class="container">
         <div class="split-info-showcase">
           <div class="split-info">
-            <p class="row-eyebrow">SECTION 03 · 容器化一体化配置</p>
-            <h2>Docker 零配置开箱即写</h2>
+            <p class="row-eyebrow">SECTION 03 · 写作环境</p>
+            <h2>用 Docker 排版，保存后看效果</h2>
             <p>
-              自动探测可用镜像源并在本地补齐所需字体，宿主机无需安装 Quarto、TeX 或字体。支持 VS Code 容器内实时预览与断网离线编译。
+              首次联网构建，容器会准备好 Quarto 和字体。3.0 随模板提供 Typst 版式，在开发容器里<a href="./guide.html#guide-step-3">开启预览</a>后，保存正文就能看到变化。
             </p>
             <div class="tag-list">
-              <span class="tag-chip">免装 TeX Live 与字体</span>
-              <span class="tag-chip">国内镜像源自动择优</span>
-              <span class="tag-chip">断网离线可复现编译</span>
+              <span class="tag-chip">免装 TeX</span>
+              <span class="tag-chip">保存后预览</span>
+              <span class="tag-chip">离线导出</span>
             </div>
           </div>
 
@@ -404,7 +404,7 @@
               </span>
               <button type="button" class="copy-btn" data-copy="./.docker/build.cmd --render">复制</button>
             </div>
-            <pre class="code-body"><code><span class="tok-comment"># 首次自动选择可用镜像源、构建本地环境并渲染 PDF</span>
+            <pre class="code-body"><code><span class="tok-comment"># 首次联网构建并导出 PDF</span>
 ./.docker/build.cmd --render
 
 <span class="tok-comment"># 日常快速渲染 PDF / 导出可编辑 Word</span>
@@ -494,12 +494,12 @@ docker compose -f .docker/compose.yaml run --rm render \
 
       <div class="footer-bottom">
         <span>非官方开源社区学术排版工具，适配浙江财经大学学位论文与实践报告格式规范。</span>
-        <span>扩展代码遵循 AGPL-3.0 许可 · 上游 LaTeX 模板保留 MIT 许可</span>
+        <span>扩展 AGPL-3.0 · <a href="https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Typst">Typst 版式</a> Apache-2.0 · 原模板 MIT</span>
       </div>
     </div>
   </footer>
 
   <script src="./js/main.js?v=20261214c"></script>
-  <script src="./js/home.js?v=20261214b"></script>
+  <script src="./js/home.js?v=20261216a"></script>
 </body>
 </html>
