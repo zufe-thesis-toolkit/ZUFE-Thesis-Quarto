@@ -224,6 +224,26 @@ class PdfWritingTests(unittest.TestCase):
                 for suffix in (".pdf", "-review.pdf"):
                     self.assertFalse((project / f"_output/{stem}{suffix}").exists())
 
+    def test_mean_equation_script_baselines(self):
+        page = next(p for p in PdfReader(self.pdf).pages if "MEANLEAD" in p.extract_text())
+        glyphs = []
+
+        def record(text, cm, tm, font, size):
+            if text.strip() and font and "Math" in font.get("/BaseFont", ""):
+                y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+                glyphs.append((text.strip(), y, size))
+
+        page.extract_text(visitor_text=record)
+        center, = (y for text, y, _ in glyphs if text == "∑")
+        # 以求和号为原点，向上为正。旧稿的下限、单下标、上限分处三条基线。
+        scripts = [(y - center, size) for _, y, size in glyphs if size < 10 and abs(y - center) < 20]
+        rows = sorted({round(y, 2) for y, _ in scripts})
+        self.assertEqual(len(rows), 3, rows)
+        for actual, expected in zip(rows, (-13.86, -1.80, 15.00)):
+            self.assertAlmostEqual(actual, expected, delta=.15)
+        for _, size in scripts:
+            self.assertAlmostEqual(size, 7.97, delta=.05)
+
     def test_display_math_balances_visible_gaps(self):
         boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
         scale = 2  # 每个 PDF 磅对应两个像素

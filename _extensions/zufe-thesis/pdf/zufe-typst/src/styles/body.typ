@@ -1,5 +1,5 @@
 #import "fonts.typ": fonts
-#import "math-layout.typ": display-equation, script-size
+#import "math-layout.typ": display-equation, script-size, math-accent
 #let section-kind = state("zufe-section-kind", "main")
 #let appendix-number = state("zufe-appendix-number", 0)
 
@@ -173,6 +173,7 @@
   set figure.caption(separator: h(1em))
   set math.equation(numbering: equation-number, supplement: [式])
   show math.attach: script-size
+  show math.accent: math-accent
   show math.equation: set text(font: ("Latin Modern Math", ..fonts.song))
   show math.equation: it => {
     // 数学省略号使用三个点和细空格，保持推进宽度。
