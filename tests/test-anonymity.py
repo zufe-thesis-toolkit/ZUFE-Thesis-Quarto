@@ -77,6 +77,7 @@ AcknowledgementSentinel
             self.assertNotIn("Sentinel", text + str(info) + xmp)
         else:
             self.assertEqual(info.get("/Author"), "AuthorSentinel")
+            self.assertRegex(info.get("/Keywords", ""), r"ZUFE-Thesis-Quarto v\d+\.\d+\.\d+")
             for field in ("Author", "Department", "Major", "Supervisor"):
                 self.assertIn(field + "Sentinel", text)
             for field in ("Student", "Class"):

@@ -124,7 +124,10 @@
       message: "ZUFE: each appendix needs title and body")
   }
   set document(title: config.title, author: if config.anonymous { () } else { config.author },
-    keywords: if config.provenance { ("ZUFE-Thesis-Quarto", "ZUFE-Thesis-Typst", "https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto") } else { () }, date: none)
+    keywords: if config.provenance {
+      let version = yaml("../../../_extension.yml").version
+      ("ZUFE-Thesis-Quarto v" + str(version), "ZUFE-Thesis-Typst", "https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto")
+    } else { () }, date: none)
   show: body => {
     body
     if config.review-form == "append" and not config.anonymous { review-form(config) }
