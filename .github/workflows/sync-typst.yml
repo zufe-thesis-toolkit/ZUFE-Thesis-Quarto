@@ -1,0 +1,71 @@
+name: Sync Typst layout
+
+on:
+  schedule:
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+
+concurrency: sync-typst
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    if: github.repository == 'zufe-thesis-toolkit/ZUFE-Thesis-Quarto' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Import the latest stable layout
+        id: import
+        env:
+          GH_TOKEN: ${{ secrets.TYPST_READ_TOKEN || github.token }}
+        run: |
+          tag=$(python3 scripts/sync-typst.py --reference "$RUNNER_TEMP/upstream")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Test the proposed snapshot offline
+        if: steps.import.outputs.tag
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.import.outputs.tag }}
+        run: |
+          branch="dev/typst-$TAG"
+          existing=$(gh pr list --head "$branch" --state all --json number --jq 'length')
+          if [ "$existing" != 0 ]; then exit 0; fi
+
+          git add -- _extensions/zufe-thesis/pdf/zufe-typst
+          git diff --cached --check
+          # Test only the staged files. Keep credentials and Git metadata outside the container.
+          git checkout-index --all --prefix="$RUNNER_TEMP/project/"
+          docker build --target verify -f .docker/Dockerfile.local -t zufe-quarto:verify .
+          docker run --rm --init --network none --user "$(id -u):$(id -g)" \
+            -v "$RUNNER_TEMP/project:/work" -v "$RUNNER_TEMP/upstream:/upstream:ro" \
+            -e ZUFE_TYPST_REFERENCE=/upstream zufe-quarto:verify bash scripts/check.sh
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Open a reviewable pull request
+        if: steps.verify.outputs.branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.import.outputs.tag }}
+          BRANCH: ${{ steps.verify.outputs.branch }}
+        run: |
+          gh auth setup-git
+          git switch -c "$BRANCH"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "chore(pdf): sync Typst layout $TAG"
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH"; then
+            git fetch origin "refs/heads/$BRANCH"
+            git diff --exit-code HEAD FETCH_HEAD
+          else
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+          gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" \
+            --title "同步 Typst 版式 $TAG" \
+            --body "已核对正式版附件摘要并通过离线验收，包括五类稿件逐页对照、Word 导出和保存预览。请审阅版式差异和 SOURCES.md 中的来源记录。"

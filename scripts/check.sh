@@ -87,6 +87,7 @@ run_step font-setup python3 tests/test-font-setup.py
 run_step script-lock uv export --offline --locked --script scripts/verify.py --format requirements.txt \
     --output-file "$artifacts/environment/verification-requirements.txt"
 run_step verifier-mocks python3 tests/test-verify.py
+run_step typst-sync python3 tests/test-sync-typst.py
 run_step metadata quarto pandoc lua tests/test-metadata.lua
 run_step docx python3 tests/test-docx.py
 if [ "$contracts_only" = true ]; then

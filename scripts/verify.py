@@ -970,10 +970,34 @@ def inspect_pdf(case: RenderCase, paper: Path, metadata: dict, artifacts: Path, 
             "pdf_sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()}
 
 
+def compare_upstream(paper: Path, extension: Path, reference: Path, logs: Path) -> None:
+    """Compile the same input with the release layout and compare pages without PDF metadata."""
+    project = paper.parents[1]
+    shutil.copytree(reference, project / "upstream")
+    original = paper.with_suffix(".typ").read_text(encoding="utf-8")
+    prefix = f'#import "../{extension.relative_to(project).as_posix()}/pdf/zufe-typst/'
+    require(original.count(prefix) == 2, "Unexpected Typst imports")
+    other = paper.with_name("upstream.typ")
+    other.write_text(original.replace(prefix, '#import "../upstream/'), encoding="utf-8")
+    run(["quarto", "typst", "compile", "--root", str(project), "--font-path",
+         str(extension / "pdf/zufe-quarto-assets/fonts"), str(other)], project, logs / "upstream.log")
+
+    def pixels(page):
+        with closing(page), closing(page.render(scale=2)) as bitmap:
+            return bitmap.width, bitmap.height, hashlib.sha256(bitmap.buffer).digest()
+
+    with pdfium.PdfDocument(paper.with_suffix(".pdf")) as local, pdfium.PdfDocument(other.with_suffix(".pdf")) as upstream:
+        require(len(local) == len(upstream), f"Upstream page count differs: {paper}")
+        for i in range(len(local)):
+            require(pixels(local[i]) == pixels(upstream[i]), f"Upstream differs on page {i + 1}: {paper}")
+        print(f"Matched upstream on all {len(local)} pages at 144 dpi", flush=True)
+
+
 def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict | None = None, alternate_layout: bool = False, long_frontmatter: bool = False) -> dict:
     project = work_dir / case.name / "project with spaces"
     logs = work_dir / case.name / "logs"
-    provide_local_fonts(install(source, project, logs))
+    extension = install(source, project, logs)
+    provide_local_fonts(extension)
     metadata = case_metadata(case)
     if options:
         for key, value in options.items():
@@ -1003,6 +1027,8 @@ def render_case(case: RenderCase, source: str, work_dir: Path, *, options: dict 
         require(hashlib.sha256(path.read_bytes()).hexdigest() == digest, f"Rendering rewrote source: {path}")
     result = inspect_pdf(case, paper, metadata, work_dir / "artifacts", omit_appendices=alternate_layout,
                          long_frontmatter=long_frontmatter)
+    if reference := os.environ.get("ZUFE_TYPST_REFERENCE"):
+        compare_upstream(paper, extension, Path(reference), logs)
     shutil.copy2(logs / "render.log", work_dir / "artifacts" / f"{case.name}.log")
     print(f"PASS {case.name}: {result['pages']} pages", flush=True)
     return result

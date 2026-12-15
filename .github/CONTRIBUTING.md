@@ -25,7 +25,7 @@
 | [`docs/`](../docs/) · [`article/`](../article/) | 使用指南与示例章节 |
 | [`scripts/`](../scripts/) · [`tests/`](../tests/) | 打包、检查与验收样例 |
 
-共用的排版问题优先在 [ZUFE-Thesis-Typst](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Typst) 修复。同步时从同一版本复制 `.zufe/lib.typ`、`.zufe/src/`、评阅表来源及仓库许可，更新[上游提交和本地适配记录](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)。QMD 转换、预览和 Word 逻辑留在本仓库。
+共用版式在 [ZUFE-Thesis-Typst](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Typst) 修复，随正式版[自动同步](#44-同步-typst-版式)。QMD 转换、预览和 Word 逻辑留在本仓库。
 
 ### 2.2 提交 Pull Request
 
@@ -50,7 +50,7 @@ docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash sc
 
 | 改动 | 验收方法 |
 | --- | --- |
-| 标题、图表题、页序、间距 | 五类稿件对照旧版 PDF 和 Word 打印页。同步版式时另用同一份 Typst 输入分别加载上游和内置版式，逐页对照 |
+| 标题、图表题、页序、间距 | 五类稿件对照基准 PDF 和 Word 打印页。同步版式时另用同一份 Typst 输入分别加载上游和内置版式，逐页对照 |
 | 封面 | 类别标题按纸面居中。硕博封面六行标签左侧对齐，下划线两端对齐，主副标题逐行按填写栏中线居中 |
 | 评阅表 | 五类表格分别对照[原稿](../tests/fixtures/review-forms/)，确认 Word 表格可编辑。原稿不随包分发 |
 | Word 样式 | 运行 `python3 scripts/build-docx-reference.py`，提交生成的 `_extensions/zufe-thesis/docx/reference.docx` |
@@ -69,7 +69,7 @@ docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash sc
 ## 四、维护与发布
 
 <details>
-<summary>架构复测、发行附件与基础镜像</summary>
+<summary>架构复测、发行附件、基础镜像与版式同步</summary>
 
 ### 4.1 架构与环境复测
 
@@ -88,7 +88,7 @@ docker run --init --rm --network none -v "$PWD:/work" zufe-quarto:verify bash sc
 docker run --rm --network none -v "$PWD:/work" zufe-quarto:verify python3 scripts/verify.py --package-only --work-dir .work/release
 ```
 
-附件须来自同一提交。`<版本>` 含前缀 `v`，如 [v2.2.0](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/releases/tag/v2.2.0)。
+附件须来自同一提交。`<版本>` 含前缀 `v`，如 `v3.0.0`。
 
 | 附件 | 验收要求 |
 | --- | --- |
@@ -115,5 +115,13 @@ uv export --offline --script scripts/verify.py --locked --format requirements.tx
 推送 `docker-base-*` 标签触发[镜像发布](workflows/base-image.yml)。确认 `ghcr.io/zufe-thesis-toolkit/zufe-quarto-base` 的 amd64 和 arm64 版本均可匿名拉取后，在 `.docker/Dockerfile.local` 将 `ARG BASE_IMAGE=base` 替换为带 `ghcr.io/` 前缀和 `@sha256:…` 的完整镜像引用。
 
 字体来源变化时复测首次构建和[离线渲染](../docs/docker.md#三离线渲染)。仅改本地镜像标签时，同步两平台启动脚本、测试和文档即可。论文、文档或本地标签改动无需重发基础镜像或更改摘要。
+
+### 4.4 同步 Typst 版式
+
+[Sync Typst layout](workflows/sync-typst.yml) 每天北京时间 06:23 检查上游最新正式版，也可在默认分支手动运行。发现新版后核验附件、许可和校徽，应用[三项适配](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)，通过离线验收后创建 PR。同一版本只提一次，合并和发布由维护者决定。
+
+- **首次启用**　在 Quarto 仓库的 Actions 设置中允许创建 PR。上游为私有时，添加 Actions 密钥 `TYPST_READ_TOKEN`，只授予上游仓库 `Contents: Read`。
+- **本地核对**　运行 `python3 scripts/sync-typst.py --check /path/to/zufe-thesis-typst.zip`，断网核对已记录的发布包。省略 `--check` 和路径可用已登录的 `gh` 导入最新正式版。
+- **同步中止**　检查文件清单、校徽、许可和[适配规则](../scripts/sync-typst.py)。同标签的提交或附件摘要发生变化时，先向上游核实。
 
 </details>
