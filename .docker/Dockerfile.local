@@ -119,7 +119,27 @@ USER root
 RUN --mount=type=bind,from=installer,source=/install,target=/tmp/install \
     --mount=type=cache,id=zufe-apt-archives-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=zufe-apt-lists-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/lib/apt/lists,sharing=locked \
-    /tmp/install git procps
+    /tmp/install git procps \
+    && mv /opt/quarto/bin/quarto /opt/quarto/bin/quarto-cli
+# Only the Quarto extension's internal PDF preview in this workspace.
+COPY --chmod=755 <<'PREVIEW' /opt/quarto/bin/quarto
+#!/bin/sh
+cli=/opt/quarto/bin/quarto-cli
+if [ "$1" = preview ] && [ -n "$QUARTO_RENDER_TOKEN" ] && [ -n "$QUARTO_LOG" ] &&
+   [ -f preview/live.ts ] && [ -f _extensions/zufe-thesis/pdf/template.typ ]; then
+    case "$2" in
+        "$PWD"/index.qmd|"$PWD"/article/*.qmd)
+            if { [ "$#" = 4 ] && [ "$3" = --no-browser ] && [ "$4" = --no-watch-inputs ]; } ||
+               { [ "$#" = 6 ] && [ "$3" = --to ] && [ "$4" = zufe-thesis-pdf ] &&
+                 [ "$5" = --no-browser ] && [ "$6" = --no-watch-inputs ]; }; then
+                export ZUFE_PREVIEW_LOG="$QUARTO_LOG" ZUFE_PREVIEW_TOKEN="$QUARTO_RENDER_TOKEN"
+                unset QUARTO_LOG QUARTO_RENDER_TOKEN QUARTO_CROSSREF_INDEX_PATH
+                exec "$cli" run preview/live.ts
+            fi ;;
+    esac
+fi
+exec "$cli" "$@"
+PREVIEW
 USER vscode
 
 # Maintainers only. Neither normal builds nor the editor request this stage.

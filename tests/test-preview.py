@@ -9,9 +9,15 @@ import signal
 import subprocess
 import tempfile
 import time
+from io import BytesIO
 from pathlib import Path
+from unicodedata import normalize
 from urllib.error import HTTPError
+from urllib.parse import urlencode, urljoin
 from urllib.request import ProxyHandler, build_opener
+from uuid import uuid4
+
+from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 http = build_opener(ProxyHandler({}))
@@ -45,6 +51,15 @@ zufe-thesis:
         (project / path).write_bytes(b"existing work")
 
     log = project / "preview.log"
+    editor = Path("/opt/quarto/bin/quarto-cli").is_file()
+    session = project / "quarto.log" if editor else log
+    env = dict(os.environ, PWD=str(project))
+    command = ["quarto", "run", "preview/live.ts"]
+    if editor:
+        session.touch()
+        token = str(uuid4())
+        env.update(QUARTO_LOG=str(session), QUARTO_RENDER_TOKEN=token)
+        command = ["quarto", "preview", str(chapter), "--no-browser", "--no-watch-inputs"]
 
     def wait(read):
         deadline = time.monotonic() + 45
@@ -55,56 +70,69 @@ zufe-thesis:
             time.sleep(.02)
         raise AssertionError(log.read_text(encoding="utf-8"))
 
-    def get(path):
-        with http.open(url + path, timeout=5) as response:
+    def get(path, expected=200):
+        try:
+            response = http.open(urljoin(url, path), timeout=5)
+        except HTTPError as error:
+            response = error
+        with response:
+            assert response.status == expected, (path, response.status)
             return response.read()
 
     def ready():
         current = json.loads(get("state"))
-        if not current["status"] and current["pages"] != pages:
-            return current["pages"]
+        if not current["status"] and current["generation"] > generation:
+            return current["generation"]
+
+    def read_pdf():
+        pdf = PdfReader(BytesIO(get("index.pdf")))
+        return [normalize("NFKC", "".join(page.extract_text().split())) for page in pdf.pages]
 
     with log.open("wb") as output:
-        process = subprocess.Popen(["quarto", "run", "preview/live.ts"], cwd=project,
+        process = subprocess.Popen(command, cwd=project, env=env,
                                    start_new_session=True, stdout=output, stderr=subprocess.STDOUT)
     try:
-        url = wait(lambda: re.search(r"http://127\.0\.0\.1:\d+/[a-f0-9-]+/", log.read_text(encoding="utf-8")))[0]
-        assert b"<main>" in get("")
-        for path in ("../state", "index.qmd", "article/body.qmd"):
-            try:
-                get(path)
-            except HTTPError as exc:
-                assert exc.code == 404
-            else:
-                raise AssertionError(path)
-        pages = []
-        pages = wait(ready)
-        images = {}
-        for char in "乙丙乙":
+        pattern = r"http://127\.0\.0\.1:\d+/[a-f0-9-]+/web/viewer\.html"
+        url = wait(lambda: re.search(pattern, session.read_text(encoding="utf-8")))[0]
+        assert b"PDFViewerApplication" in get("") and get("../build/pdf.js")
+        for path in ("/web/state", "../state", "index.qmd", "../index.qmd", "../article/body.qmd", "external.py"):
+            get(path, 404)
+        generation = 0
+        generation = wait(ready)
+        pages = read_pdf()
+        assert len(pages) > 1 and "甲地" in pages[-1] and "1n+" in pages[-1]
+        if editor:
+            def request(path, fmt="zufe-thesis-pdf"):
+                return "/" + token + "?" + urlencode({"path": path, "format": fmt})
+
+            assert get(request(project / "index.qmd")) == get(request(chapter)) == b"rendered"
+            assert session.read_text(encoding="utf-8").count("Output created: index.pdf") == 3
+            get(request(project.parent / "other.qmd"), 409)
+            get(request(chapter, "html"), 409)
+
+        # Change one glyph at a time and then restore it. Compare the extracted
+        # formula and prose, as a new PDF generation alone can still be stale.
+        for char, number in [("乙", "1"), ("丙", "1"), ("乙", "1"), ("乙", "2"), ("乙", "1")]:
             start = time.monotonic()
-            chapter.write_text(source.replace("甲", char), encoding="utf-8")
-            updated = wait(ready)
-            changed = [key for key in updated if key not in pages]
-            assert len(updated) == len(pages) > 1 and len(changed) == 1, updated
-            svg = get(updated[-1])
-            print(f"预览保存至读到更新的 SVG 用时 {round(1000 * (time.monotonic() - start))} ms")
-            assert b"<svg" in svg and images.setdefault(char, svg) == svg
-            pages = updated
-        assert images["乙"] != images["丙"]
-        baseline = pages
-        for number in ("2", "1"):
-            start = time.monotonic()
-            chapter.write_text(source.replace("甲", "乙").replace("{1}", "{" + number + "}"), encoding="utf-8")
-            pages = wait(ready)
-            print(f"单行公式保存至更新用时 {round(1000 * (time.monotonic() - start))} ms")
-            assert (baseline == pages) == (number == "1")
+            text = source.replace("甲", char).replace("{1}", "{" + number + "}")
+            chapter.write_text(text, encoding="utf-8")
+            generation = wait(ready)
+            updated = read_pdf()
+            print(f"正文 {char}、分子 {number} 保存至读到 PDF 用时 {round(1000 * (time.monotonic() - start))} ms")
+            expected = pages[-1].replace("甲地", char + "地").replace("1n+", number + "n+")
+            assert updated == [*pages[:-1], expected]
         assert log.read_text(encoding="utf-8").count("增量") >= 5
         # A structural edit must run Quarto's preflight and clear stale pages.
         chapter.write_text(source + "\n## 重复 {#sec-demo}\n", encoding="utf-8")
         wait(lambda: "失败" in json.loads(get("state"))["status"])
-        assert not json.loads(get("state"))["pages"]
+        assert json.loads(get("state"))["generation"] == 0
+        get("index.pdf", 404)
         chapter.write_text(source + "\n## 下一节\n", encoding="utf-8")
-        assert wait(ready)
+        generation = wait(ready)
+        assert "下一节" in read_pdf()[-1]
+        if editor:
+            assert get("/4231F431-58D3-4320-9713-994558E4CC45") == b"stopped"
+            assert process.wait(timeout=15) == 0
         for path in protected:
             assert (project / path).read_bytes() == b"existing work"
     finally:
@@ -118,4 +146,4 @@ zufe-thesis:
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
-        check(Path(temp))
+        check(Path(temp).resolve())

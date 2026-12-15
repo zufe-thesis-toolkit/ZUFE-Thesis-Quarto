@@ -13,16 +13,20 @@ if (!/^[^./\\-][^/\\]*\.qmd$/i.test(entry) || !Deno.lstatSync(entry).isFile) {
 
 type Source = { stamp: string; text?: string };
 type Sources = Map<string, Source>;
-type Page = { stamp: string; key: string; data: Uint8Array<ArrayBuffer> };
 const decoder = new TextDecoder();
-const viewer = Deno.readTextFileSync(new URL("viewer.html", import.meta.url));
+const pdfjs = Deno.env.get("QUARTO_SHARE_PATH") + "/formats/pdf/pdfjs/";
+const viewer = Deno.readTextFileSync(pdfjs + "web/viewer.html").replace(
+  "</body>",
+  () => Deno.readTextFileSync(new URL("viewer.html", import.meta.url)) + "</body>",
+);
 const temp = Deno.makeTempDirSync({ prefix: "zufe-preview-" });
 const work = temp + "/project";
 let stage: Sources = new Map();
 let compiled = "";
 const marker = "/*zufe-" + crypto.randomUUID() + ":";
 let revision = 0;
-let pages: Page[] = [];
+let pdf: Uint8Array<ArrayBuffer> | undefined;
+let generation = 0;
 let pending = true;
 let status = "正在准备预览…";
 
@@ -219,64 +223,25 @@ async function rebuild() {
     ".",
     "--diagnostic-format",
     "short",
-    "--deps",
-    ".pages.json",
     "--font-path",
     Deno.env.get("QUARTO_SHARE_PATH") + "/formats/typst/fonts",
   ];
   if (fonts) args.push("--font-path", fonts.replace(/template\.typ$/, "zufe-quarto-assets/fonts"));
-  args.push(".live.typ", ".page-{p}.svg");
+  args.push(".live.typ", ".live.pdf");
   watcher = new Deno.Command(typst, { cwd: work, args, stderr: "piped" }).spawn();
   results = completions(watcher);
   return src;
 }
 
-async function readPages(): Promise<Page[]> {
-  // Typst flushes dependencies slightly after its status line. Wait for this
-  // generation's complete manifest, which also handles shrinking page counts.
-  let outputs;
-  for (let n = 0; n < 100; n++) {
-    try {
-      outputs = JSON.parse(Deno.readTextFileSync(work + "/.pages.json")).outputs;
-      break;
-    } catch (e) {
-      if (!(e instanceof Deno.errors.NotFound || e instanceof SyntaxError)) throw e;
-      await new Promise((r) => setTimeout(r, 10));
-    }
-  }
-  if (!outputs?.length) throw Error("未收到排版页面");
-  return Promise.all(outputs.map(async (path: string, index: number) => {
-    if (path !== ".page-" + (index + 1) + ".svg") throw Error("预览页面编号无效");
-    const file = work + "/" + path;
-    const { mtime, size } = Deno.statSync(file);
-    const stamp = mtime?.getTime() + "-" + size;
-    if (pages[index]?.stamp === stamp && compiled) return pages[index];
-    // Typst can rewrite untouched pages. Reuse the URL by content so the
-    // browser only decodes the pages that actually changed.
-    const data = Deno.readFileSync(file);
-    const key = new Uint8Array(await crypto.subtle.digest("SHA-256", data)).toHex();
-    return { stamp, key, data };
-  }));
-}
-
 async function update() {
   const next = snapshot();
   const names = changed(next);
-  if (!names.length) {
-    if (compiled && status) {
-      pages = await readPages();
-      status = "";
-    }
-    return;
-  }
+  if (!names.length) return;
   const start = performance.now();
   const partial = await patch(next, names);
   stage = next;
   status = "正在更新…";
-  if (partial) {
-    Deno.removeSync(work + "/.pages.json");
-    Deno.writeTextFileSync(work + "/.live.typ", partial);
-  }
+  if (partial) Deno.writeTextFileSync(work + "/.live.typ", partial);
   const src = partial || await rebuild();
   let timer;
   try {
@@ -289,50 +254,92 @@ async function update() {
   } finally {
     clearTimeout(timer);
   }
-  const ready = await readPages();
   compiled = src;
-  // Skip superseded results, retaining the last good view during rapid saves.
-  if (changed(snapshot()).length) {
-    pending = true;
-    return;
-  }
-  pages = ready;
+  pdf = Deno.readFileSync(work + "/.live.pdf");
+  generation++;
   status = "";
-  console.log(
-    (partial ? "增量" : "整篇") + " · " + pages.length + " 页 · " + Math.round(performance.now() - start) +
-      " ms",
-  );
+  console.log((partial ? "增量" : "整篇") + " · " + Math.round(performance.now() - start) + " ms");
 }
 
-// A random capability URL serves the current pages only, never project files.
+// VS Code tails the Quarto log to discover the PDF viewer and to reveal it
+// again on Preview. Never pass the editor's session to a child render.
+const log = Deno.env.get("ZUFE_PREVIEW_LOG");
+const token = Deno.env.get("ZUFE_PREVIEW_TOKEN");
+Deno.env.delete("ZUFE_PREVIEW_LOG");
+Deno.env.delete("ZUFE_PREVIEW_TOKEN");
+function announce(url = "") {
+  if (log) Deno.writeTextFileSync(log, "Output created: index.pdf\n" + url, { append: true });
+}
+
+function control(url: URL) {
+  if (url.pathname === "/4231F431-58D3-4320-9713-994558E4CC45") {
+    setTimeout(shutdown, 0);
+    return new Response("stopped");
+  }
+  if (url.pathname !== "/" + token) return;
+  const path = url.searchParams.get("path") ?? "";
+  const format = url.searchParams.get("format");
+  const root = Deno.cwd() + "/";
+  const chapter = path.startsWith(root + "article/") && path.endsWith(".qmd") && !path.includes("/../");
+  if ((path !== root + entry && !chapter) || (format && format !== "zufe-thesis-pdf")) {
+    return new Response("restart", { status: 409 });
+  }
+  pending = true;
+  announce();
+  return new Response("rendered");
+}
+
+// Serve only Quarto's bundled PDF.js and the current in-memory PDF.
 const route = "/" + crypto.randomUUID() + "/";
+const mime: Record<string, string> = {
+  js: "text/javascript",
+  css: "text/css",
+  svg: "image/svg+xml",
+  gif: "image/gif",
+  png: "image/png",
+  properties: "text/plain",
+  bcmap: "application/octet-stream",
+  cur: "image/x-icon",
+};
 const server = Deno.serve({
   hostname: "127.0.0.1",
   port: 0,
   onListen({ port }) {
-    console.log("预览链接（在浏览器中打开）\nhttp://127.0.0.1:" + port + route);
+    const url = "http://127.0.0.1:" + port + route + "web/viewer.html";
+    if (log) announce("Browse at " + url + "\n");
+    else console.log("预览链接（在浏览器中打开）\n" + url);
   },
-}, (req) => {
-  const path = new URL(req.url).pathname;
-  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
-  if (req.method === "GET" && path.startsWith(route)) {
-    const item = path.slice(route.length);
-    if (!item) {
-      return new Response(viewer, { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+}, async (req) => {
+  const url = new URL(req.url);
+  const missing = () => new Response(null, { status: 404 });
+  if (req.method !== "GET") return missing();
+  if (!url.pathname.startsWith(route)) {
+    if (
+      token && !req.headers.has("origin") && !req.headers.has("sec-fetch-site") &&
+      url.hostname === "127.0.0.1"
+    ) {
+      return control(url) ?? missing();
     }
-    if (item === "state") return Response.json({ status, pages: pages.map((p) => p.key) }, { headers });
-    const page = pages.find((p) => p.key === item);
-    if (page) {
-      return new Response(page.data, {
-        headers: {
-          ...headers,
-          "Content-Type": "image/svg+xml",
-          "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
-        },
-      });
+    return missing();
+  }
+  const item = url.pathname.slice(route.length);
+  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+  if (item === "web/state") return Response.json({ status, generation: pdf ? generation : 0 }, { headers });
+  if (item === "web/index.pdf" && pdf) {
+    return new Response(pdf, { headers: { ...headers, "Content-Type": "application/pdf" } });
+  }
+  if (item === "web/viewer.html") {
+    return new Response(viewer, { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+  }
+  const type = mime[item.split(".").pop()!];
+  if (type && /^(web|build)\/[\w./-]+$/.test(item) && !item.includes("..")) {
+    try {
+      return new Response(await Deno.readFile(pdfjs + item), { headers: { "Content-Type": type } });
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
     }
   }
-  return new Response(null, { status: 404 });
+  return missing();
 });
 
 // React to saves immediately. A slow scan also covers file systems that do
@@ -356,10 +363,6 @@ function shutdown() {
   closed = true;
   changes?.close();
   server.shutdown();
-  try {
-    watcher?.kill();
-  } catch { /* terminal already stopped the process */ }
-  Deno.removeSync(temp, { recursive: true });
 }
 Deno.addSignalListener("SIGINT", shutdown);
 if (!windows) {
@@ -379,7 +382,7 @@ try {
     try {
       await update();
     } catch (err) {
-      pages = [];
+      pdf = undefined;
       compiled = "";
       status = String(err);
       console.error(status);
@@ -388,5 +391,5 @@ try {
   }
 } finally {
   await stop();
-  if (!closed) Deno.removeSync(temp, { recursive: true });
+  Deno.removeSync(temp, { recursive: true });
 }
