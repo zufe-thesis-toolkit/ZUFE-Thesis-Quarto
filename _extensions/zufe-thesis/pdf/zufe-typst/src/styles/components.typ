@@ -1,5 +1,5 @@
 #import "fonts.typ": fonts
-#import "code-layout.typ": code-token
+#import "code-layout.typ": code-token, mono-advance
 #import "body.typ": section-kind, appendix-number
 
 #let thesis-table(columns: 1, align: left, ..cells) = {
@@ -67,28 +67,34 @@
   ))
   show raw.where(block: false): set text(font: fonts.code, size: 9pt, tracking: 0pt,
     spacing: 4.5pt, kerning: false, ligatures: false)
-  show linebreak: it => v(7.524pt, weak: true)
-  show raw.line: it => block(width: 100%, breakable: true, spacing: 0pt)[
+  let rule = (thickness: .3985pt, cap: "square")
+  // 跨页时保留基线以下的高度，让边框包住最后一行。
+  let depth = 16.524pt * .3
+  show linebreak: it => v(7.524pt - depth, weak: true)
+  // 与原稿一致，代码和行号共同内移一个等宽字符，边框仍按版心对齐。
+  show raw.line: it => block(width: 100%, breakable: true, spacing: 0pt,
+    inset: (left: mono-advance, bottom: depth))[
     #context {
       let number = str(it.number)
       place(top + left, dx: -9.962pt - measure(text(number)).width, text(number))
     }
     #if it.number == 1 {
-      place(top + left, dx: -3.188pt, dy: -5.756pt, line(length: 100% + 6.376pt, stroke: .3985pt))
+      place(top + left, dx: -3.188pt - mono-advance, dy: -5.756pt,
+        line(length: 100% + 6.376pt + mono-advance, stroke: rule))
     }
     #if it.text == "" { [~] } else {
-      show regex("[a-zA-Z_][a-zA-Z_0-9]*|[\\x22\\x27\\x5c]|[^a-zA-Z_\\s\\x22\\x27\\x5c)]*\\)|[^a-zA-Z_\\s\\x22\\x27\\x5c)]+"): code-token
+      show regex("[a-zA-Z_][a-zA-Z_0-9]*[<>,\\x60-]?|[\\x22\\x27\\x5c]|[^a-zA-Z_\\s\\x22\\x27\\x5c)]*\\)|[^a-zA-Z_\\s\\x22\\x27\\x5c)]+"): code-token
       it.body
     }
   ]
-  // 代码与正文左缘对齐，边框向外扩展；跨页处不补横线。
+  // 边框向两侧扩展，跨页处不补横线。
   pad(x: -3.188pt, block(width: 100%, breakable: true,
     stroke: (left: .3985pt, right: .3985pt),
     inset: (x: 3.188pt, top: 2.9254pt, bottom: 0pt), [
       #v(2.8526pt, weak: false)
       #raw(source.trim("\n"), lang: lang, block: false)
-      #v(8.144pt, weak: false)
-      #place(bottom + left, dx: -3.188pt, line(length: 100% + 6.376pt, stroke: .3985pt))
+      #v(8.144pt - depth, weak: false)
+      #place(bottom + left, dx: -3.188pt, line(length: 100% + 6.376pt, stroke: rule))
     ]))
 }
 

@@ -1324,10 +1324,11 @@ def code_style_checks(source: str, work_dir: Path) -> None:
     checks["all-code-lines-preserved"] = all(len(pages) == 1 for pages in line_pages.values())
     checks["long-code-crosses-pages"] = len({page for pages in line_pages.values() for page in pages}) >= 2
     # Verify the listings palette in the final PDF, independent of the conversion path.
+    # PDFium converts the original listings CMYK magenta (0, 1, 0, 0) to RGB (237, 2, 140).
     for name, rgb, markers in (("keyword", (0, 0, 255), ("def", "public", "int")),
                                ("builtin", (0, 128, 128), ("len",)),
                                ("comment", (255, 0, 0), ("PYTHONMARK", "JAVAMARK", "CPPMARK")),
-                               ("string", (255, 0, 255), ("Java", "LONGSTART", "LONGEND"))):
+                               ("string", (237, 2, 140), ("Java", "LONGSTART", "LONGEND"))):
         matching = "".join(colors.get(rgb, []))
         checks[f"color-{name}"] = all(marker in matching for marker in markers)
     checks["code-shown-literally"] = any("ZUFE-UNSAFE-EXECUTION" in text for text in page_texts)
