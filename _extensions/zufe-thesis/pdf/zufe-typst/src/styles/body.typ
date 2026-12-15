@@ -55,6 +55,18 @@
   values.map(str).join([.#h(if values.len() == 2 { 4pt } else { 3pt })])
 }
 
+// 保留旧稿的显式写法。仅字距随字号变化，两个字都能进入 PDF 书签。
+#let special-title(first, last) = [#first#context h(if text.size == 16pt { 15.984pt } else { 1em })#last]
+
+// 正文和目录共用显示规则，不改标题原文、已有空格或自定义内容块。
+#let heading-title(it) = {
+  let title = it.body
+  if (it.level == 1 and title.func() == text and title.text.contains(regex("^\\p{Han}{2}$"))
+    and section-kind.at(it.location()) == "main") {
+    special-title(..title.text.clusters())
+  } else { title }
+}
+
 #let page-furniture(config) = {
   let title = if config.degree == "bachelor" {
     if config.report-style == 0 { config.school + "本科生毕业论文（设计）" }
@@ -278,7 +290,7 @@
         }
         // 章标题的下边缘以汉字为准，西文降部不额外推低首段。
         #show regex("[a-zA-Z]+"): set text(bottom-edge: .1em)
-        #context { if it.numbering != none { counter(heading).display(it.numbering); h(9pt) }; it.body }
+        #context { if it.numbering != none { counter(heading).display(it.numbering); h(9pt) }; heading-title(it) }
       ]
     } else if level == 4 {
       block(above: 27.475pt, below: 18.083pt, sticky: true)[

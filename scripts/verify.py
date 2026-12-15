@@ -560,7 +560,9 @@ def check_section_geometry(pdf: Path) -> None:
                 _, before_y = glyph_origin(text, "编号前的正文行")
                 require(abs(indent_x - (2.5 * 72 / 2.54 + 24)) < .1, "Expected a two-character first-line indent")
                 require(abs(before_y - leading_y - 22.032) < .1, "Unexpected body baseline spacing")
-                _, chapter_y = glyph_origin(text, "引言")
+                first_x, chapter_y = glyph_origin(text, "引")
+                last_x, _ = glyph_origin(text, "言")
+                require(abs(last_x - first_x - 31.984) < .05, "Missing two-character chapter spacing")
                 require(abs(chapter_y - 152.25) < 1, f"Unexpected chapter baseline: {chapter_y:.2f}")
                 check_numbered_objects(text)
                 title_x, title_y = glyph_origin(text, "二级标题基准")
@@ -604,6 +606,9 @@ def check_contents_layout(pdf: Path, pages: list[str]) -> None:
         require(abs(left - 275.73) < .6 and abs(right - 307.60) < .6,
                 f"Unexpected contents title position: {left:.2f}, {right:.2f} bp")
         page_column = page.get_width() - 2.5 * 72 / 2.54 - 20
+        first_x, _ = glyph_origin(text, "引")
+        last_x, _ = glyph_origin(text, "言")
+        require(abs(last_x - first_x - 24) < .05, "Missing two-character chapter spacing in contents")
         numbers, leaders = {}, []
         for i in range(text.count_chars()):
             char = chr(pdfium.raw.FPDFText_GetUnicode(text, i))
@@ -617,7 +622,7 @@ def check_contents_layout(pdf: Path, pages: list[str]) -> None:
             if char == "." and x < page_column:
                 leaders.append(middle)
             elif x > page_column and char != ".":
-                numbers[round(y, 1)] = middle
+                numbers.setdefault(round(y, 1), []).append((char, x, middle))
         entries = sorted(numbers)
         expected_gap = 39.32
         require(len(entries) >= 3 and abs(entries[0] - title_y - expected_gap) < 1,
@@ -626,7 +631,13 @@ def check_contents_layout(pdf: Path, pages: list[str]) -> None:
             require(abs(second - first - 19.44) < .6, "Incorrect spacing between contents entries")
         # Compare visible glyph centres, not the period's baseline. The fixtures
         # have short headings with leaders on every row, including Roman pages.
-        for baseline, middle in numbers.items():
+        for baseline, glyphs in numbers.items():
+            char, x, middle = glyphs[-1]
+            # Times New Roman at 12 bp advances by 3.996 bp for I, 6 bp per digit.
+            inset = 1.002 if len(glyphs) == 1 and char == "I" else 0
+            advance = 3.996 if char == "I" else 6
+            require(abs(x + advance + inset - (page_column + 20)) < .06,
+                    f"Contents page number misaligned at row {baseline:.1f} bp")
             dots = [y for y in leaders if abs(y - middle) < .5]
             require(len(dots) >= 4, f"Contents leaders not centred at row {baseline:.1f} bp")
 

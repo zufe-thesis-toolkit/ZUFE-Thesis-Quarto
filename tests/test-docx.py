@@ -483,6 +483,26 @@ BODYSECOND 参见""")
             if relationship.get("TargetMode") != "External":
                 self.assertIn("word/" + relationship.get("Target"), self.files)
 
+    def test_two_han_character_chapters_in_body_and_contents(self):
+        doc, _, _ = self.render("short-chapters", METADATA + """
+# 引言 {#sec-intro}
+
+## 背景
+
+# 方法论
+
+# A股
+
+# 旧&nbsp;&nbsp;稿
+
+::: {.thesis-conclusion title="结语"}
+正文。
+:::
+""")
+        text = self.text(doc)
+        for title in ("引" + "\u00a0" * 4 + "言", "背景", "方法论", "A股", "旧\u00a0\u00a0稿", "结语"):
+            self.assertEqual(text.count(title), 2, title)
+
     def test_toc_has_cached_links_to_real_headings(self):
         bookmarks = {node.get(W + "name") for node in self.document.findall(".//w:bookmarkStart", NS)}
         entries = [para for para in self.document.findall(".//w:p", NS)

@@ -1,5 +1,5 @@
 #import "config.typ": configure
-#import "styles/body.typ": body-style, section-kind, appendix-number, reset-objects
+#import "styles/body.typ": body-style, section-kind, appendix-number, reset-objects, special-title
 #import "pages/bachelor.typ": bachelor-cover, bachelor-statement
 #import "pages/graduate.typ": graduate-cover, graduate-statement, title-pages, backcover
 #import "pages/frontmatter.typ": abstracts, contents-page
@@ -29,10 +29,6 @@
   if current != none { sections.push(current) }
   sections
 }
-
-// 章标题字间距为 15.984 pt，目录项另用一字宽。
-// 书签只读取静态内容，因此仅对字距使用 context。
-#let special-title(first, last) = [#first#context h(if text.size == 16pt { 15.984pt } else { 1em })#last]
 
 // 导出器分次排正文与评阅表。FNV-1a 检测期间的编辑，命令行不传姓名、学号等原值。
 #let export-key(config) = {

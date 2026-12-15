@@ -1,4 +1,5 @@
 #import "../styles/fonts.typ": fonts, shaped-latin-line
+#import "../styles/body.typ": heading-title
 #import "../styles/prose.typ": typeset-prose
 #import "fit.typ": wrap-tokens
 
@@ -90,9 +91,9 @@
   ]
   context {
     set par(first-line-indent: 0pt, leading: 7.44pt)
-    // Times New Roman 的句点靠近基线。按中文字面与页码的可见中线抬高，
-    // 只移动墨迹，保留原有 3 pt 点距、行高和链接位置。
+    // 抬高句点至字面中线，保留 3 pt 点距和原有行高。
     let leaders(count) = box(width: count * 3pt, repeat(justify: false, text(baseline: -.305em)[.]))
+    let digit-width = measure([0]).width
     for entry in query(heading.where(outlined: true)).filter(h => h.level <= depth) {
       let location = entry.location()
       let prefix = if entry.numbering != none and entry.level <= 3 {
@@ -101,11 +102,13 @@
       block(above: 0pt, below: 7.44pt, width: 100%)[
         #layout(size => {
           let indent = (entry.level - 1) * 12pt
-          let name = [#prefix#entry.body]
+          let name = [#prefix#heading-title(entry)]
           let available = size.width - indent
           let page-label = numbering(location.page-numbering(), ..counter(page).at(location))
-          // 引导点按 3 pt 网格对齐，长罗马页码与多行章名分别预留空间。
-          let page-width = calc.max(18.6pt, measure(page-label).width + 3pt)
+          // 窄于一位数字的 I 在末位居中，较长页码仍靠右对齐。
+          let label-width = measure(page-label).width
+          let inset = calc.max(0pt, (digit-width - label-width) / 2)
+          let page-width = calc.max(18.6pt, label-width + 3pt)
           let name-width = calc.min(measure(name).width, available - page-width - 9pt)
           let first-dot = (calc.floor((indent + name-width + 6pt) / 3pt) + 1) * 3pt - indent
           let last-dot = (calc.floor((size.width - page-width) / 3pt) - 1) * 3pt - indent
@@ -114,7 +117,7 @@
             align: (left + bottom, left + bottom, right + bottom),
             link(location, wrap-tokens(name-width, name)),
             [#h(first-dot - name-width)#leaders(count)],
-            link(location, page-label),
+            link(location, [#page-label#h(inset)]),
           ))
         })
       ]
