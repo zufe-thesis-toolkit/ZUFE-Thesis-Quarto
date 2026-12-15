@@ -9,14 +9,15 @@
 # The POSIX bootstrap reads both files as shell input on mixed Windows/WSL checkouts.
 .docker/registries.txt text eol=lf
 .docker/Dockerfile.local text eol=lf
+.docker/requirements.txt text eol=lf
 
 # Preserve vendored upstream bytes, including their original whitespace.
-_extensions/zufe-thesis/pdf/zufe-quarto.cls -whitespace
 _extensions/zufe-thesis/pdf/zufe-quarto-assets/** -whitespace
 .docker/fonts/licenses/corefonts.txt -text -whitespace
 
 # Focus repository language stats on the extension, not maintainer tooling or test fixtures.
 scripts/** -linguist-detectable
+preview/** -linguist-detectable
 tests/** -linguist-detectable
 
 # Private fonts and their source records never belong in source releases.

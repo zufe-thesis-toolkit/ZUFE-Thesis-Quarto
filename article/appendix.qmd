@@ -1,8 +1,8 @@
-::: {.thesis-appendix title="原生 LaTeX 算法与代码"}
+::: {.thesis-appendix title="算法与代码"}
 
-以下内容演示原模板的 LaTeX 能力。原生代码块会直接交给 LaTeX，不会执行其中的程序。
+本例沿用旧稿中的算法、代码与字体命令。扩展会把这些标记转换为 PDF 或 Word 中的排版元素，不执行示例程序。
 
-**算法示例。** `breakablealgorithm` 支持较长算法跨页，标题和引用仍由 LaTeX 维护。
+**算法示例。** `breakablealgorithm` 支持较长算法跨页，标题和引用自动编号。
 
 ```{=latex}
 \begin{breakablealgorithm}
@@ -21,7 +21,7 @@
 算法~\ref{alg-demo-mean} 与正文的均值定义对应。
 ```
 
-**Python、Java 与 C++ 代码样式。** 三种样式来自原模板的 `listings` 配置，也可以使用 `\lstinputlisting` 引用外部文件。
+**Python、Java 与 C++ 代码样式。** 下例展示带题注的代码。也可以使用 `\lstinputlisting` 引用外部文件。
 
 ```{=latex}
 \begin{lstlisting}[style=Python,caption={Python 示例},label={lst-demo-python}]
@@ -49,7 +49,7 @@ int main() {
 \end{lstlisting}
 ```
 
-**普通 QMD 代码。** 标注语言的普通代码围栏也会使用对应的 listings 样式，无需手写 LaTeX：
+**普通 QMD 代码。** 在围栏开头标明语言，PDF 会自动应用配色、边框和行号。
 
 ```python
 values = [2, 3, 4]

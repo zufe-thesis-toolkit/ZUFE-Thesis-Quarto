@@ -12,6 +12,7 @@ scripts/
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf
 /*.docx
+/*.typ
 /*.tex
 /*.log
 /*.aux

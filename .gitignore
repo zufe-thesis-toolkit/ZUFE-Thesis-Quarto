@@ -17,6 +17,7 @@ _output/
 *.out
 *.run.xml
 *.toc
+/index.typ
 /index.tex
 /index.pdf
 /index.docx
