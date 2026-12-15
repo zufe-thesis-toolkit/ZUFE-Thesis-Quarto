@@ -156,7 +156,9 @@ print(mean)
 
 ### 6.2 旧稿与原生排版
 
-保留原有 QMD、YAML、`.bib` 和导出命令。[示例附录](../article/appendix.qmd)中的 `breakablealgorithm`、`lstlisting`、`\lstinputlisting` 及分组字体命令仍可用。
+从 2.x 升级时，把 QMD、插图和文献复制到新版模板，合并自定义配置。Docker 用户重新[构建容器](docker.md)，日常导出命令不变。
+
+[示例附录](../article/appendix.qmd)中的 `breakablealgorithm`、`lstlisting`、`\lstinputlisting` 及分组字体命令仍可用。
 
 ````markdown
 ```{=latex}
