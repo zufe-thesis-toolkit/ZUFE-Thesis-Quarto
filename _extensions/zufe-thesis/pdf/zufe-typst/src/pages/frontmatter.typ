@@ -90,6 +90,9 @@
   ]
   context {
     set par(first-line-indent: 0pt, leading: 7.44pt)
+    // Times New Roman 的句点靠近基线。按中文字面与页码的可见中线抬高，
+    // 只移动墨迹，保留原有 3 pt 点距、行高和链接位置。
+    let leaders(count) = box(width: count * 3pt, repeat(justify: false, text(baseline: -.305em)[.]))
     for entry in query(heading.where(outlined: true)).filter(h => h.level <= depth) {
       let location = entry.location()
       let prefix = if entry.numbering != none and entry.level <= 3 {
@@ -110,7 +113,7 @@
           pad(left: indent, grid(columns: (name-width, 1fr, page-width), column-gutter: 0pt,
             align: (left + bottom, left + bottom, right + bottom),
             link(location, wrap-tokens(name-width, name)),
-            [#h(first-dot - name-width)#box(width: count * 3pt, repeat(justify: false)[.])],
+            [#h(first-dot - name-width)#leaders(count)],
             link(location, page-label),
           ))
         })

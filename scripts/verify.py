@@ -604,19 +604,31 @@ def check_contents_layout(pdf: Path, pages: list[str]) -> None:
         require(abs(left - 275.73) < .6 and abs(right - 307.60) < .6,
                 f"Unexpected contents title position: {left:.2f}, {right:.2f} bp")
         page_column = page.get_width() - 2.5 * 72 / 2.54 - 20
-        baselines = set()
+        numbers, leaders = {}, []
         for i in range(text.count_chars()):
-            if chr(pdfium.raw.FPDFText_GetUnicode(text, i)) not in "0123456789IVXL":
+            char = chr(pdfium.raw.FPDFText_GetUnicode(text, i))
+            if char not in ".0123456789IVXL":
                 continue
             x, y = char_origin(text, i)
-            if x > page_column and y > title_y:
-                baselines.add(round(y, 1))
-        entries = sorted(baselines)
+            if y <= title_y or x < page_column - 30:
+                continue
+            _, bottom, _, top = text.get_charbox(i)
+            middle = (bottom + top) / 2
+            if char == "." and x < page_column:
+                leaders.append(middle)
+            elif x > page_column and char != ".":
+                numbers[round(y, 1)] = middle
+        entries = sorted(numbers)
         expected_gap = 39.32
         require(len(entries) >= 3 and abs(entries[0] - title_y - expected_gap) < 1,
                 "Wrong gap between contents heading and first entry")
         for first, second in zip(entries, entries[1:]):
             require(abs(second - first - 19.44) < .6, "Incorrect spacing between contents entries")
+        # Compare visible glyph centres, not the period's baseline. The fixtures
+        # have short headings with leaders on every row, including Roman pages.
+        for baseline, middle in numbers.items():
+            dots = [y for y in leaders if abs(y - middle) < .5]
+            require(len(dots) >= 4, f"Contents leaders not centred at row {baseline:.1f} bp")
 
 
 def check_titlepage_lines(pdf: Path, cn_page: int, en_page: int, expect_wrap: bool) -> None:
