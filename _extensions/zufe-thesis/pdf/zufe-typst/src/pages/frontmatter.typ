@@ -1,35 +1,41 @@
 #import "../styles/fonts.typ": fonts, shaped-latin-line
 #import "../styles/body.typ": heading-title
 #import "../styles/prose.typ": typeset-prose
-#import "fit.typ": wrap-tokens
+#import "fit.typ": wrap-tokens, line-edges
 
 #let outline-anchor(title) = {
   show heading: it => []
   heading(level: 1, numbering: none, outlined: true, title)
 }
 
-#let title-text(value) = context {
+#let title-text(value, separate: false) = context {
   if value.trim() == "" { return [] }
-  if not value.contains("\n") and measure(text(value)).width <= 160mm {
-    box(width: measure(text(value)).width, height: text.size)[
+  let width = measure(text(value)).width
+  if not value.contains("\n") and width <= 160mm {
+    // 独立英文摘要页以 TeX 的定点字号计算副标题居中位置。
+    if separate {
+      let scale = 1.00375 * 65536
+      width = calc.round(width / text.size * calc.round(text.size / 1pt * scale)) / scale * 1pt
+    }
+    box(width: width, height: text.size)[
       #place(top + left, dy: text.size, shaped-latin-line(value))
     ]
   } else { wrap-tokens(160mm, value) }
 }
 
-#let abstract-title(title, subtitle, english: false, wide-gap: false) = {
+#let abstract-title(title, subtitle, english: false, separate: false, wide-gap: false) = {
   set align(center)
-  set par(first-line-indent: 0pt, leading: 8pt)
+  set par(first-line-indent: 0pt, leading: if english { 8pt } else { 10.88pt })
   set text(font: if english { fonts.song } else { fonts.hei }, size: 16pt, weight: if english { "bold" } else { "regular" })
   set text(kerning: english)
   show " ": it => text(kerning: false, it)
-  block(above: 0pt, below: 0pt, sticky: true, move(dx: -2pt,
-    if english { title-text(title) } else { wrap-tokens(160mm, title) }))
+  block(above: 0pt, below: 0pt, sticky: true,
+    if english { move(dx: -2pt, title-text(title)) } else { wrap-tokens(160mm, title) + h(4pt) })
   if subtitle != "" {
     v(if wide-gap { 16.6063pt } else { 11.8063pt })
     block(sticky: true, text(font: if english { fonts.song } else { fonts.kai },
       size: 13.9477pt, weight: "regular",
-      if english { title-text("—–" + subtitle) } else { wrap-tokens(160mm, [—–#subtitle]) }))
+      if english { title-text("—–" + subtitle, separate: separate) } else { wrap-tokens(160mm, [—–#subtitle]) }))
   }
 }
 
@@ -41,9 +47,14 @@
     v(if practice { 4.1234pt } else if bachelor { 10.8784pt } else { 7.1984pt }, weak: false)
     abstract-title(config.abstract-title, config.subtitle, wide-gap: bachelor)
     outline-anchor([摘#h(1em)要])
-    // 首张摘要页的行距继承前页环境，省略副标题时没有额外的行间胶。
-    let gap = if bachelor { 47.496pt } else { 52.295pt }
-    v(gap - if config.subtitle == "" { 2.667pt } else { 0pt })
+    // 中文摘要从题名末行的字形下缘开始留白。
+    context {
+      let sub = config.subtitle != ""
+      let last = if sub { text(font: fonts.kai, size: 13.9477pt)[—–#config.subtitle] }
+                 else { text(font: fonts.hei, size: 16pt, config.abstract-title) + h(4pt) }
+      let depth = line-edges(160mm, last).below
+      v((if bachelor { 46.079pt } else { 50.878pt }) + depth - if sub { 0pt } else { 4.383pt })
+    }
     {
       set text(font: fonts.kai)
       typeset-prose(chinese, font: fonts.kai,
@@ -64,7 +75,7 @@
       pagebreak()
       v(5.5784pt, weak: false)
     } else { v(44.759pt) }
-    abstract-title(config.title-en, config.subtitle-en, english: true, wide-gap: first and bachelor)
+    abstract-title(config.title-en, config.subtitle-en, english: true, separate: first or graduate, wide-gap: first and bachelor)
     outline-anchor([Abstract])
     let gap = if config.subtitle-en != "" { 48.336pt } else { 62.663pt }
     if config.title-en == "" and config.subtitle-en == "" { gap += 12.547pt }

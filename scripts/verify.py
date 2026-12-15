@@ -485,6 +485,10 @@ def check_cover_centers(pdf: Path, case: RenderCase, metadata: dict) -> None:
         if case.degree != "bachelor":
             labels = ("论文题目", "作者姓名", "专 业", "所在学院", "指导教师", "完成日期")
             origins = [glyph_origin(text, name) for name in labels]
+            # The school name moves three elastic spaces down for each space the fields move up.
+            shift = (first_y - 298.415) / 3
+            require(abs(identity_y + shift - 567) < .2 and abs(origins[-1][1] + shift - 755.516) < .2,
+                    f"{case.name}: graduate cover fields lost their vertical alignment")
             for name, (label_x, _) in zip(labels, origins):
                 require(abs(label_x - x) < .2, f"{case.name}: {name} is outside the cover label column")
             rules = []
@@ -644,6 +648,9 @@ def check_contents_layout(pdf: Path, pages: list[str]) -> None:
 
 def check_titlepage_lines(pdf: Path, cn_page: int, en_page: int, expect_wrap: bool) -> None:
     with pdfium.PdfDocument(pdf) as document:
+        with closing(document[1]) as page, closing(page.get_textpage()) as text:
+            for anchor, y in (("本人郑重声明", 166.381), ("导师签名", 757.283)):
+                require(abs(glyph_origin(text, anchor)[1] - y) < .2, f"Graduate declaration moved at {anchor}")
         for page_index in (cn_page, en_page):
             with closing(document[page_index]) as page, closing(page.get_textpage()) as text:
                 depths = set()

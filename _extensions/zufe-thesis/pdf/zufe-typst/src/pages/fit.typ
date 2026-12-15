@@ -16,6 +16,19 @@
   body
 }
 
+// 零宽盒撑高首行或末行，由高度差得到实际字形边界，换行后仍可用。
+#let line-edges(width, body) = {
+  let probe = 60pt
+  let height(before: false, after: false) = measure(block(width: width, {
+    set text(top-edge: "bounds", bottom-edge: "bounds")
+    if before { box(width: 0pt, height: probe) }
+    wrap-tokens(width, body)
+    if after { box(width: 0pt, height: probe, baseline: probe) }
+  })).height
+  let ref = probe + height()
+  (above: ref - height(before: true), below: ref - height(after: true))
+}
+
 // 宽高同时受限时保留整栏宽度重新断行，选取能容纳全部文字的最大比例。
 #let fit-block(width, height, body) = context {
   let layout(w) = block(width: w, wrap-tokens(w, body))
