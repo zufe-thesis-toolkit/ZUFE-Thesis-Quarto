@@ -178,7 +178,11 @@ zufe-thesis:
             generation = wait(ready)
             assert f"下一节{i}" in read_pdf()[-1]
         # If Tinymist was available, both broken drafts must reach it.
-        assert log.read_text(encoding="utf-8").count("切换到 Quarto 内置 Typst") in (0, 2)
+        switches = log.read_text(encoding="utf-8").count("切换到 Quarto 内置 Typst")
+        if Path("/opt/zufe/editor/tinymist").is_file() and not env.get("QUARTO_TYPST"):
+            assert switches == 2, "Bundled Tinymist did not recover"
+        else:
+            assert switches in (0, 2)
         if editor:
             assert get("/4231F431-58D3-4320-9713-994558E4CC45") == b"stopped"
             assert process.wait(timeout=15) == 0

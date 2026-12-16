@@ -18,7 +18,7 @@
 
 ### 预览
 
-在开发容器或本机 macOS、Linux 中，用 VS Code 打开完整模板，安装 Quarto 扩展。在 `index.qmd` 或任一章节点击 **Preview**，保存后右侧 PDF 自动刷新。若同一环境已安装匹配的 Tinymist，预览会自动加速。
+在 VS Code 中打开完整模板，从 `index.qmd` 或任一章节点击 **Preview**，保存后右侧 PDF 自动刷新。开发容器自动准备 Quarto 扩展和 Tinymist。本机 macOS、Linux 需安装 Quarto 扩展，Tinymist 可选。
 
 Windows 本机或其他编辑器可在模板根目录运行 `quarto run preview/live.ts`，打开终端中的链接。
 

@@ -51,6 +51,13 @@ jobs:
                 if [ "$1" = editor ]; then command -v "$tool"
                 elif command -v "$tool"; then exit 1; fi
               done
+              if [ "$1" = editor ]; then
+                unzip -tq /opt/zufe/editor/quarto.vsix
+                version=$(quarto typst --version 2>&1 | cut -d " " -f 2)
+                /opt/zufe/editor/tinymist --version | grep -F "Typst Version:" | grep -F "$version"
+              else
+                test ! -e /opt/zufe/editor
+              fi
               command -v pdftoppm
               quarto check
             ' -- "$target"
