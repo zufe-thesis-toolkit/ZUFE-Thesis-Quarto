@@ -5,6 +5,8 @@
 !.docker/
 !.docker/requirements.txt
 !.docker/Dockerfile.local
+!.docker/prefetch.py
+!.docker/quarto.sh
 !.docker/fonts.conf
 !.docker/fonts/
 !.docker/fonts/setup.py

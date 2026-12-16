@@ -80,12 +80,19 @@ USER root
 ARG TARGETARCH
 ARG DEBIAN_SNAPSHOT=20261101T000000Z
 
-# Only the font extraction stage needs Python for a regular build.
-FROM foundation AS fonts
+# Share build tools without shipping them in either writing image.
+FROM foundation AS prepare
 RUN --mount=type=bind,from=installer,source=/install,target=/tmp/install \
     --mount=type=cache,id=zufe-apt-archives-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=zufe-apt-lists-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/lib/apt/lists,sharing=locked \
     /tmp/install python3 cabextract fonts-lmodern=2.005-1
+
+FROM prepare AS preview-tools
+RUN --mount=type=bind,source=.docker/prefetch.py,target=/tmp/prefetch.py \
+    --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/fonts/setup.py \
+    python3 /tmp/prefetch.py "$TARGETARCH"
+
+FROM prepare AS fonts
 COPY .docker/fonts/sources.json /opt/zufe/fonts/sources.json
 RUN --mount=type=bind,source=.docker/fonts/setup.py,target=/tmp/setup.py \
     python3 /tmp/setup.py --sources /opt/zufe/fonts/sources.json --destination /fonts \
@@ -106,7 +113,7 @@ ENV TYPST_FONT_PATHS=/fonts
 ARG BASE_REF
 RUN --mount=type=tmpfs,target=/tmp/zufe-cache \
     --mount=type=bind,source=.docker,target=/tmp/inputs,readonly \
-    cd /tmp/inputs && sha256sum Dockerfile.local fonts.conf fonts/setup.py fonts/sources.json \
+    cd /tmp/inputs && sha256sum Dockerfile.local prefetch.py quarto.sh fonts.conf fonts/setup.py fonts/sources.json \
         fonts/README.md fonts/licenses/corefonts.txt > "/opt/zufe/inputs-${BASE_REF##*@}.sha256" \
     && chmod 0555 /fonts && fc-cache -f /fonts \
     && test "$(quarto typst --version 2>&1 | cut -d ' ' -f 2)" = 0.15.1
@@ -119,6 +126,8 @@ RUN --mount=type=bind,from=installer,source=/install,target=/tmp/install \
     --mount=type=cache,id=zufe-apt-archives-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=zufe-apt-lists-${TARGETARCH}-${DEBIAN_SNAPSHOT},target=/var/lib/apt/lists,sharing=locked \
     /tmp/install git procps
+COPY --from=preview-tools /editor/ /opt/zufe/editor/
+COPY .docker/quarto.sh /opt/zufe/editor/
 USER vscode
 
 # Maintainers only. Neither normal builds nor the editor request this stage.

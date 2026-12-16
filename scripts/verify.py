@@ -212,7 +212,7 @@ def installation_archive(repository: Path, destination: Path) -> Path:
         ".vscode/settings.json", ".vscode/tasks.json", "preview/live.ts", "preview/tinymist.ts", "preview/viewer.html",
         "preview/bin/quarto", "preview/bin/tools/pandoc",
         ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-        ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
+        ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/prefetch.py", ".docker/quarto.sh",
         ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
         ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
     }

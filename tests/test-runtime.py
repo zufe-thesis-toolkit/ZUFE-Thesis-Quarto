@@ -61,10 +61,12 @@ class RuntimeMetadataTests(unittest.TestCase):
 
     def test_editor_manifest_matches_pinned_base_and_build_inputs(self):
         folder = ROOT / ".docker"
+        self.assertEqual((RUNTIME / "editor/quarto.sh").read_bytes(), (folder / "quarto.sh").read_bytes())
         manifest = RUNTIME / f"inputs-{BASE_IMAGE.split('@')[-1]}.sha256"
         self.assertIn(str(manifest), self.receipt["files_sha256"])
         entries = {line.split("  ", 1)[1] for line in manifest.read_text().splitlines()}
-        self.assertEqual(entries, {"Dockerfile.local", "fonts.conf", "fonts/setup.py", "fonts/sources.json",
+        self.assertEqual(entries, {"Dockerfile.local", "prefetch.py", "quarto.sh", "fonts.conf",
+                                   "fonts/setup.py", "fonts/sources.json",
                                    "fonts/README.md", "fonts/licenses/corefonts.txt"})
         subprocess.run(["sha256sum", "--check", "--status", str(manifest)], cwd=folder, check=True)
 
@@ -174,7 +176,8 @@ class ComposeBoundaryTests(unittest.TestCase):
         self.assertEqual(editor["workspaceMount"], "source=${localWorkspaceFolder},target=/work,type=bind")
         self.assertEqual(editor["workspaceFolder"], "/work")
         self.assertNotIn(editor["remoteUser"], ("root", "0", 0))
-        self.assertIn("quarto.quarto", editor["customizations"]["vscode"]["extensions"])
+        self.assertEqual(editor["postAttachCommand"], ["sh", "/opt/zufe/editor/quarto.sh"])
+        self.assertNotIn("extensions", editor["customizations"]["vscode"])
 
 
 class RegistryBootstrapTests(unittest.TestCase):

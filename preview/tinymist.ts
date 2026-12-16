@@ -1,23 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An installed Tinymist can compile in memory, without typst watch's 100 ms
-// file-event delay. Use only a registered copy with Quarto's Typst version.
+// file-event delay. Both sources must match Quarto's Typst version.
+import { existsSync } from "node:fs";
 import { Buffer } from "node:buffer";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export async function installed(typst: string) {
+function executable() {
+  const bundled = "/opt/zufe/editor/tinymist";
+  if (Deno.build.os === "linux" && existsSync(bundled)) return bundled;
   const home = Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE");
-  if (!home || Deno.env.get("QUARTO_TYPST")) return;
+  if (!home) return;
   const folder = Deno.env.get("VSCODE_AGENT_FOLDER") || home + "/.vscode";
   const extensions = folder + "/extensions/";
+  const registry = JSON.parse(Deno.readTextFileSync(extensions + "extensions.json"));
+  const entry = registry.find((e: { identifier: { id: string } }) =>
+    e.identifier.id === "myriad-dreamin.tinymist"
+  );
+  const dir = entry?.relativeLocation;
+  if (!dir || !/^myriad-dreamin\.tinymist-[\w.-]+$/.test(dir)) return;
+  return extensions + dir + "/out/tinymist" + (Deno.build.os === "windows" ? ".exe" : "");
+}
+
+export async function installed(typst: string) {
+  if (Deno.env.get("QUARTO_TYPST")) return;
   try {
-    const registry = JSON.parse(Deno.readTextFileSync(extensions + "extensions.json"));
-    const entry = registry.find((e: { identifier: { id: string } }) =>
-      e.identifier.id === "myriad-dreamin.tinymist"
-    );
-    const dir = entry?.relativeLocation;
-    if (!dir || !/^myriad-dreamin\.tinymist-[\w.-]+$/.test(dir)) return;
-    const exe = extensions + dir + "/out/tinymist" + (Deno.build.os === "windows" ? ".exe" : "");
+    const exe = executable();
+    if (!exe) return;
     async function version(bin: string) {
       const result = await new Deno.Command(bin, { args: ["--version"], signal: AbortSignal.timeout(2000) })
         .output();

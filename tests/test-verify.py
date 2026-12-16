@@ -124,7 +124,7 @@ class RunnerTests(unittest.TestCase):
             "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/school.png",
             ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
+            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/prefetch.py", ".docker/quarto.sh",
             ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
             ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
         }
