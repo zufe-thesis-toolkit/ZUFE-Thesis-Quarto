@@ -256,7 +256,9 @@ async function stop() {
   try {
     proc.kill();
   } catch (e) {
-    if (!(e instanceof Deno.errors.NotFound)) throw e;
+    // Deno throws TypeError if it has already reaped the child.
+    const exited = e instanceof TypeError && e.message.includes("already terminated");
+    if (!exited && !(e instanceof Deno.errors.NotFound)) throw e;
   }
   await proc.status;
 }

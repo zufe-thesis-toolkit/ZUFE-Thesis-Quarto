@@ -181,6 +181,14 @@ zufe-thesis:
         switches = log.read_text(encoding="utf-8").count("切换到 Quarto 内置 Typst")
         if Path("/opt/zufe/editor/tinymist").is_file() and not env.get("QUARTO_TYPST"):
             assert switches == 2, "Bundled Tinymist did not recover"
+            # Stop only this preview's server. The next save must still reach the PDF.
+            pid = int(subprocess.check_output(["pgrep", "-s", str(process.pid), "-x", "tinymist"]))
+            os.kill(pid, signal.SIGTERM)
+            wait(lambda: not Path(f"/proc/{pid}").exists())
+            chapter.write_text(source.replace("甲地", "丁地"), encoding="utf-8")
+            generation = wait(ready)
+            assert "丁地" in read_pdf()[-1]
+            assert log.read_text(encoding="utf-8").count("切换到 Quarto 内置 Typst") == switches + 1
         else:
             assert switches in (0, 2)
         if editor:
