@@ -1,30 +1,44 @@
 #!/usr/bin/env python3
-"""Check anonymity contracts and TeX control flow in the Quarto runtime image."""
-from pathlib import Path
-import json
+"""Check identity, statement, title and back cover in all ten installed PDF modes."""
+
+import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
+
+from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
-EXT = ROOT / '_extensions/zufe-thesis'
-CLS = (EXT / 'pdf/zufe-quarto.cls').read_text()
-MODES = (('bachelor', 0), ('bachelor', 1), ('bachelor', 2), ('master', 0), ('doctor', 0))
+MODES = (("bachelor", 0), ("bachelor", 1), ("bachelor", 2), ("master", 0), ("doctor", 0))
 
 
 class Anonymity(unittest.TestCase):
-    def test_pandoc_preserves_metadata_but_removes_hidden_acknowledgements(self):
+    @classmethod
+    def setUpClass(cls):
+        cls.project = Path(cls.enterClassContext(tempfile.TemporaryDirectory(prefix="zufe anonymity ")))
+        extension = Path("_extensions/zufe-thesis")
+        ignore = shutil.ignore_patterns("fonts") if Path("/opt/zufe/runtime.json").is_file() else None
+        shutil.copytree(ROOT / extension, cls.project / extension, ignore=ignore)
+        (cls.project / "_quarto.yml").write_text("project:\n  type: default\n  output-dir: _output\n")
+
+    def test_printed_identity_and_metadata(self):
         for degree, report in MODES:
             for anonymous in (False, True):
                 with self.subTest(degree=degree, report=report, anonymous=anonymous):
-                    source = f"""---
-title: Test
+                    self.check_mode(degree, report, anonymous)
+
+    def check_mode(self, degree: str, report: int, anonymous: bool):
+        source = f"""---
+title: 排版验证
 author: AuthorSentinel
 author-meta: MetadataSentinel
 zufe-thesis:
   degree: {degree}
   report-style: {report}
   anonymous: {str(anonymous).lower()}
+  review-form: none
+  title-en: EnglishTitleAudit
   department: DepartmentSentinel
   major: MajorSentinel
   student-id: StudentSentinel
@@ -32,59 +46,43 @@ zufe-thesis:
   class: ClassSentinel
 ---
 
+# 正文
+
+BodyAudit
+
 ::: {{.acknowledgements}}
 AcknowledgementSentinel
 :::
 """
-                    result = subprocess.run(
-                        ['quarto', 'pandoc', '--from=markdown', '--to=json',
-                         '--lua-filter=' + str(EXT / 'shared/preflight.lua'),
-                         '--lua-filter=' + str(EXT / 'pdf/filter.lua')],
-                        input=source, capture_output=True, text=True)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    doc = json.loads(result.stdout)
-                    meta = doc['meta']; mapped = meta['zufe']['c']
-                    self.assertEqual(mapped['anonymous']['c'], anonymous)
-                    for field, value in [('author', 'AuthorSentinel'), ('department', 'DepartmentSentinel'), ('major', 'MajorSentinel'), ('student-id', 'StudentSentinel'), ('supervisor', 'SupervisorSentinel'), ('class', 'ClassSentinel')]:
-                        self.assertIn(value, json.dumps(mapped[field]))
-                    self.assertIn('AuthorSentinel', json.dumps(meta['author']))
-                    self.assertIn('MetadataSentinel', json.dumps(meta['author-meta']))
-                    expected = not anonymous and (degree != 'bachelor' or report == 0)
-                    self.assertEqual('AcknowledgementSentinel' in json.dumps(mapped), expected)
-                    self.assertNotIn('AcknowledgementSentinel', json.dumps(doc['blocks']))
+        (self.project / "index.qmd").write_text(source, encoding="utf-8")
+        pdf = self.project / "_output/index.pdf"
+        pdf.unlink(missing_ok=True)
+        result = subprocess.run(["quarto", "render", "index.qmd", "--to", "zufe-thesis-pdf"],
+                                cwd=self.project, capture_output=True, text=True, timeout=180)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.project / "index.typ").exists())
+        text = "".join(subprocess.check_output(["pdftotext", "-layout", pdf, "-"], text=True).split())
+        reader = PdfReader(pdf)
+        info = reader.metadata or {}
+        xmp = reader.root_object["/Metadata"].get_data().decode("utf-8")
+        self.assertIn("BodyAudit", text)
+        graduate = degree != "bachelor"
+        self.assertEqual("gs.zufe.edu.cn" in text, graduate and not anonymous)
+        self.assertEqual("EnglishTitleAudit" in text, graduate)
+        self.assertEqual("研究生学位论文原创性声明" in text, graduate)
+        self.assertEqual("声明及论文使用的授权" in text, not graduate and report == 0)
+        self.assertEqual("AcknowledgementSentinel" in text, not anonymous and (graduate or report == 0))
+        if anonymous:
+            self.assertFalse(info.get("/Author"))
+            self.assertNotIn("Sentinel", text + str(info) + xmp)
+        else:
+            self.assertEqual(info.get("/Author"), "AuthorSentinel")
+            self.assertRegex(info.get("/Keywords", ""), r"ZUFE-Thesis-Quarto v\d+\.\d+\.\d+")
+            for field in ("Author", "Department", "Major", "Supervisor"):
+                self.assertIn(field + "Sentinel", text)
+            for field in ("Student", "Class"):
+                self.assertEqual(field + "Sentinel" in text, not graduate)
 
-    def test_isolated_backcover_acknowledgement_ten_modes(self):
-        # Extract the actual macro definitions; article is only a minimal execution
-        # harness. No fonts, thesis pages, Quarto or bibliography are exercised.
-        start = CLS.index(r'\newcommand{\zufeMakeStatement}')
-        end = CLS.index('% 学位相关的页面编排入口----', start)
-        macros = CLS[start:end]
-        for degree, report in MODES:
-            for anonymous in (False, True):
-                with self.subTest(degree=degree, report=report, anonymous=anonymous), tempfile.TemporaryDirectory() as tmp:
-                    source = r'''\documentclass{article}
-\newif\ifanony
-\newif\ifzufeBachelor
-\newcommand{\zufeDegreeDir}{DEGREE}
-\newcommand{\reportStyle}{REPORT}
-''' .replace('DEGREE', 'bachelor' if degree == 'bachelor' else 'graduate').replace('REPORT', str(report))
-                    if degree == 'bachelor': source += '\\zufeBachelortrue\n'
-                    if anonymous: source += '\\anonytrue\n'
-                    source += macros + '\n\\begin{document}\n'
-                    source += r'\def\input#1{\typeout{INPUT=#1}}' + '\n'
-                    source += r'\zufeMakeStatement\zufeMakeTitlePages' + '\n'
-                    source += r'\zufeMakeBackCover' + '\n'
-                    source += r'\ifzufeIncludeAcknowledgement\typeout{ACK=YES}\else\typeout{ACK=NO}\fi' + '\n'
-                    source += 'Control-flow test only.\\end{document}\n'
-                    Path(tmp, 'case.tex').write_text(source)
-                    result = subprocess.run(['xelatex', '-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', 'case.tex'], cwd=tmp, capture_output=True, text=True)
-                    self.assertEqual(result.returncode, 0, result.stdout[-4000:])
-                    self.assertEqual('/backcover' in result.stdout, not anonymous and degree != 'bachelor')
-                    self.assertEqual('/statement' in result.stdout, degree != 'bachelor' or report == 0)
-                    self.assertEqual('/titlepage_cn' in result.stdout, degree != 'bachelor')
-                    self.assertEqual('/titlepage_en' in result.stdout, degree != 'bachelor')
-                    expected_ack = not anonymous and (degree != 'bachelor' or report == 0)
-                    self.assertIn('ACK=' + ('YES' if expected_ack else 'NO'), result.stdout)
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main(verbosity=2)

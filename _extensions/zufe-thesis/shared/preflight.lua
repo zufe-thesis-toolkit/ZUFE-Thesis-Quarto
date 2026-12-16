@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
--- Check before Quarto turns the same target into LaTeX labels or Word bookmarks.
+-- Check before Quarto turns the same target into Typst labels or Word bookmarks.
 local thesis = dofile(pandoc.path.join({pandoc.path.directory(PANDOC_SCRIPT_FILE), "thesis.lua"}))
 local seen = {}
 local function register(id)
@@ -30,22 +30,10 @@ local function equations(inlines)
   end
 end
 
--- The minimal TeX runtime may lack the optional callout boxes and icons.
--- Keep the heading and rich body together as a quote in that case.
-local native_callouts
-local numbered = {nte = true, tip = true, wrn = true, imp = true, cau = true}
+-- Match the thesis quote style without importing a package for callout boxes.
 local labels = {note = "注记", warning = "警告", tip = "提示", important = "重要", caution = "注意"}
 local function plain_callout(c)
-  if FORMAT ~= "latex" then return end
-  if native_callouts == nil then
-    native_callouts = pcall(pandoc.pipe, "kpsewhich", {"tcolorbox.sty", "fontawesome5.sty"}, "")
-  end
-  if native_callouts then return end
-  local id = c.attr.identifier
-  if numbered[id:match("^(%a+)%-")] then
-    thesis.fail("numbered callout #" .. id .. " requires tcolorbox and fontawesome5", "CALLOUT",
-      "编号提示框依赖这两个 TeX 宏包。请安装宏包，或移除提示框编号和对它的引用。")
-  end
+  if FORMAT ~= "typst" then return end
   local body = quarto.utils.as_blocks(c.content)
   local title = c.title and quarto.utils.as_inlines(c.title) or labels[c.type]
   if title then body:insert(1, pandoc.Para(pandoc.Strong(title))) end

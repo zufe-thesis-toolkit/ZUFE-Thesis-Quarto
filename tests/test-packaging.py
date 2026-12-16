@@ -1,4 +1,4 @@
-"""Check real Quarto installation and Git protection without TeX or private fonts.
+"""Check real Quarto installation and Git protection without private fonts.
 
 Requires Git and Quarto. Optional --render also verifies renamed-entry PDFs
 and starter preview using the container runtime and its bundled fonts.
@@ -25,17 +25,20 @@ EXTENSION = Path("_extensions/zufe-thesis")
 FONT_DIRECTORY = EXTENSION / "pdf/zufe-quarto-assets/fonts"
 FONT_PLACEHOLDER = FONT_DIRECTORY / ".gitkeep"
 FONT_GUARD = FONT_DIRECTORY.parent / ".gitignore"
-REVIEW_DIRECTORY = EXTENSION / "pdf/zufe-quarto-assets/review"
-REVIEW_SOURCES = {"forms.tex", "undergraduate.tex", "graduate.tex"}
+TYPST = EXTENSION / "pdf/zufe-typst"
+PREVIEW_FILES = {
+    ".vscode/settings.json", "preview/live.ts", "preview/tinymist.ts", "preview/viewer.html",
+    "preview/bin/quarto", "preview/bin/tools/pandoc",
+}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".dfont", ".pfa", ".pfb"}
 RENDER = "--render" in sys.argv
 HIDDEN_SENTINELS = (
     ".env", ".gitignore.local", ".gitignore-private/secret", ".private/secret",
-    ".devcontainer/private.json", ".vscode/extensions.json",
+    ".devcontainer/private.json", ".vscode/extensions.json", ".vscode/settings.json.bak", ".vscode-private/secret",
 )
 CONSUMER_DOCKER_FILES = {
     ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-    ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
+    ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/prefetch.py", ".docker/quarto.sh",
     ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
     ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
 }
@@ -154,8 +157,13 @@ class PackagingTests(unittest.TestCase):
                          CONSUMER_DOCKER_FILES)
         self.assertFalse({name for name in self.release_files
                           if Path(name).parts[0] in {"scripts", "tests", "docs", ".github"}})
+        self.assertTrue(PREVIEW_FILES | {".vscode/tasks.json"} <= self.release_files)
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):
+                for name in PREVIEW_FILES:
+                    self.assertEqual((project / name).is_file(), mode == "template")
+                    if mode == "template" and os.name == "posix" and name.startswith("preview/bin/"):
+                        self.assertTrue(os.access(project / name, os.X_OK), name)
                 for name in (
                     "scripts", "tests", "docs", ".docker", ".devcontainer", ".github", ".work",
                     ".gitattributes", ".quartoignore", ".dockerignore", *HIDDEN_SENTINELS,
@@ -177,26 +185,27 @@ class PackagingTests(unittest.TestCase):
             )
 
     def test_cover_artwork_and_graduate_pages_are_shared(self):
-        assets = EXTENSION / "pdf/zufe-quarto-assets"
+        assets = EXTENSION / "pdf/zufe-quarto-assets/InitFile"
+        self.assertIn(f"{TYPST}/src/pages/graduate.typ", self.release_files)
         with zipfile.ZipFile(self.archive) as archive:
-            for folder, suffix in (("InitFile", ".png"), ("misc", ".tex")):
-                paths = [name for name in self.release_files
-                         if name.startswith(f"{assets}/{folder}/") and name.endswith(suffix)]
-                self.assertTrue(paths)
-                copies = {}
-                for name in sorted(paths):
-                    data = archive.read(name)
-                    self.assertEqual(copies.setdefault(data, name), name)
+            paths = [name for name in self.release_files if name.startswith(f"{assets}/") and name.endswith(".png")]
+            self.assertTrue(paths)
+            artwork = [archive.read(name) for name in self.release_files
+                       if name.startswith(f"{EXTENSION}/") and name.endswith(".png")]
+            for name in paths:
+                self.assertEqual(artwork.count(archive.read(name)), 1, name)
 
-    def test_review_forms_install_as_latex_sources_without_pdf_backgrounds(self):
-        released_forms = {Path(name).name for name in self.release_files
-                          if Path(name).parent == REVIEW_DIRECTORY}
-        self.assertTrue(REVIEW_SOURCES <= released_forms, released_forms)
-        self.assertFalse({name for name in released_forms if name.lower().endswith(".pdf")})
+    def test_typst_sources_install_without_pdf_backgrounds(self):
+        sources = {"lib.typ", "LICENSE", "src/pages/review.typ", "assets/review/sources.json"}
+        obsolete = [name for name in self.release_files if name.startswith(f"{EXTENSION}/pdf/")
+                    and Path(name).suffix in {".cls", ".tex", ".sty"}]
+        self.assertFalse(obsolete)
         for mode, project in self.projects.items():
             with self.subTest(mode=mode):
-                installed = project / REVIEW_DIRECTORY
-                self.assertTrue(REVIEW_SOURCES <= {path.name for path in installed.iterdir()})
+                installed = project / TYPST
+                for name in sources:
+                    self.assertIn(f"{TYPST}/{name}", self.release_files)
+                    self.assertEqual((installed / name).read_bytes(), (ROOT / TYPST / name).read_bytes())
                 self.assertFalse(list(installed.rglob("*.pdf")))
 
     def test_add_preserves_existing_gitignore(self):
@@ -242,14 +251,18 @@ class PackagingTests(unittest.TestCase):
                     self.assertIn(target, log.split("问题")[-1])
                     self.assertIn("修复", log)
                     self.assertNotIn("stack traceback", log)
-                    self.assertNotIn("running xelatex", log)
+                    self.assertNotIn("[typst]: Compiling", log)
                     for stem in ("index", "index-review"):
                         self.assertFalse((project / "_output" / f"{stem}.{fmt}").exists())
 
     def test_deep_headings_warn_once_without_stopping_render(self):
+        from verify import provide_local_fonts
+
         project = self.workspace / "标题提醒"
         project.mkdir()
         run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        if RENDER:
+            provide_local_fonts(project / EXTENSION)
         source = """---
 title: 标题提醒
 zufe-thesis:
@@ -339,27 +352,25 @@ zufe-thesis:
         project = self.projects["template"]
         generated = (
             ".quarto/preview.json", "_output/index.pdf", "_output/assets/workflow.pdf",
-            "index.tex", "index.pdf", "index_files/figure.pdf", "index.aux", "index.log",
-            "zufe-quarto.cls", "zufe-quarto-assets/misc/cover.tex",
+            "index.typ", "index.pdf", "index_files/figure.pdf",
+            # Former releases copied these files next to the entry. Upgrading must not expose them.
+            "index.tex", "index.aux", "index.log", "zufe-quarto.cls", "zufe-quarto-assets/misc/cover.tex",
             "papers/zufe-quarto.cls", "papers/zufe-quarto-assets/misc/cover.tex",
         )
         # 即使尚未 preview、甚至尚未创建输出，Git 也应能识别这些路径。
         ignored = git("check-ignore", "--no-index", *generated, directory=project).splitlines()
         self.assertEqual(set(ignored), set(generated))
-        namespaced = project / "_extensions/Example/zufe-thesis/pdf"
-        (namespaced / "zufe-quarto-assets/misc").mkdir(parents=True)
-        shutil.copy2(ROOT / EXTENSION / "pdf/zufe-quarto.cls", namespaced / "zufe-quarto.cls")
-        shutil.copy2(ROOT / EXTENSION / "pdf/zufe-quarto-assets/misc/abstract.tex",
-                     namespaced / "zufe-quarto-assets/misc/abstract.tex")
-        for suffix in (".tex", ".pdf"):
+        namespaced = project / "_extensions/Example/zufe-thesis/pdf/zufe-typst"
+        namespaced.mkdir(parents=True)
+        shutil.copy2(ROOT / TYPST / "lib.typ", namespaced / "lib.typ")
+        for suffix in (".typ", ".pdf"):
             shutil.copy2(ROOT / "assets" / f"workflow{suffix}", project / "assets" / f"index{suffix}")
         git("add", "-A", directory=project)
         staged = git("ls-files", "-z", directory=project).split("\0")
         for name in (
-            ".gitignore", "index.qmd", "_quarto.yml", "assets/workflow.tex", "assets/workflow.pdf",
-            "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/pdf/zufe-quarto.cls",
-            "_extensions/Example/zufe-thesis/pdf/zufe-quarto.cls",
-            "_extensions/Example/zufe-thesis/pdf/zufe-quarto-assets/misc/abstract.tex",
+            ".gitignore", "index.qmd", "_quarto.yml", "assets/workflow.typ", "assets/workflow.pdf",
+            "assets/index.typ", "assets/index.pdf", f"{TYPST}/lib.typ",
+            "_extensions/Example/zufe-thesis/pdf/zufe-typst/lib.typ",
         ):
             self.assertIn(name, staged)
 
@@ -399,11 +410,12 @@ zufe-thesis:
 
     @unittest.skipUnless(RENDER, "Pass --render for local preview verification")
     def test_preview_adds_no_generated_files_to_git(self):
-        from verify import stop_process_tree
+        from verify import provide_local_fonts, stop_process_tree
 
         project = self.workspace / "preview thesis"
         project.mkdir()
         run(["quarto", "use", "template", str(self.archive), "--no-prompt"], project)
+        provide_local_fonts(project / EXTENSION)
         # 完整 starter 已由 lifecycle 检查；preview 只需触发真实生成文件与常驻服务。
         (project / "index.qmd").write_text(MINIMAL_PAPER, encoding="utf-8")
         git("init", "--quiet", directory=project)
@@ -411,6 +423,9 @@ zufe-thesis:
         baseline = git("ls-files", "-z", directory=project)
         env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
         log_path = self.workspace / "preview.log"
+        # VS Code tails this log by offset. Nested Quarto commands must not replace it.
+        session = self.workspace / "editor.log"
+        env["QUARTO_LOG"] = str(session)
         with log_path.open("w", encoding="utf-8") as log:
             process = subprocess.Popen(
                 ["quarto", "preview", "index.qmd", "--no-browser", "--no-watch-inputs"],
@@ -425,8 +440,13 @@ zufe-thesis:
                     if process.poll() is not None or time.monotonic() >= deadline:
                         self.fail(f"Preview did not become ready:\n{output}")
                     time.sleep(0.2)
-                for name in ("_output/index.pdf", "index.tex", "zufe-quarto.cls", "zufe-quarto-assets/misc"):
-                    self.assertTrue((project / name).exists(), name)
+                messages = session.read_text(encoding="utf-8")
+                self.assertIn("Output created: _output/index.pdf", messages)
+                self.assertRegex(messages, r"Browse at\s+http://\S+/web/viewer\.html")
+                self.assertNotIn("SimSun", messages.splitlines())
+                self.assertTrue((project / "_output/index.pdf").is_file())
+                for name in ("index.typ", "index.tex", "zufe-quarto.cls", "zufe-quarto-assets"):
+                    self.assertFalse((project / name).exists(), name)
                 git("add", "-A", directory=project)
                 self.assertEqual(git("ls-files", "-z", directory=project), baseline)
                 self.assertEqual(
@@ -439,14 +459,15 @@ zufe-thesis:
 
     @unittest.skipUnless(RENDER, "Pass --render for local PDF and generated-resource verification")
     def test_rendered_renamed_entries_keep_generated_files_private(self):
-        from verify import FontExpectation, inspect_font_roles
+        from verify import FontExpectation, inspect_font_roles, provide_local_fonts
 
         for mode, project in self.projects.items():
-                # add 不替作者设置根忽略规则；在已有项目夹具中明确准备作者的配置。
+            provide_local_fonts(project / EXTENSION)
+            # add 不替作者设置根忽略规则；在已有项目夹具中明确准备作者的配置。
             if mode == "add":
                 shutil.copy2(ROOT / ".gitignore", project / ".gitignore")
             (project / "assets").mkdir(exist_ok=True)
-            for suffix in (".tex", ".pdf"):
+            for suffix in (".typ", ".pdf"):
                 shutil.copy2(ROOT / "assets" / f"workflow{suffix}", project / "assets" / f"index{suffix}")
             shutil.copy2(ROOT / "references.bib", project / "references.bib")
             for entry in ("thesis.qmd", "papers/index.qmd", "papers/thesis.qmd"):
@@ -460,14 +481,15 @@ zufe-thesis:
                     )
                     stem = Path(entry).with_suffix("").as_posix()
                     with (project / ".gitignore").open("a", encoding="utf-8") as guard:
-                        guard.write(f"\n/{stem}.tex\n/{stem}.pdf\n/{stem}_files/\n")
+                        guard.write(f"\n/{stem}.typ\n/{stem}.pdf\n/{stem}_files/\n")
                     git("add", "-A", directory=project)
                     baseline = git("ls-files", "-z", directory=project)
-                    for name in (entry, "references.bib", "assets/index.tex", "assets/index.pdf", f"{EXTENSION}/pdf/zufe-quarto.cls"):
+                    for name in (entry, "references.bib", "assets/index.typ", "assets/index.pdf", f"{TYPST}/lib.typ"):
                         self.assertIn(name, baseline.split("\0"))
                     run(["quarto", "render", entry, "--to", "zufe-thesis-pdf"], project)
                     self.assertTrue(paper.with_suffix(".pdf").is_file())
-                    self.assertTrue((paper.parent / "zufe-quarto-assets/.gitignore").is_file())
+                    self.assertFalse(paper.with_suffix(".typ").exists())
+                    self.assertFalse((paper.parent / "zufe-quarto-assets").exists())
                     inspect_font_roles(paper.with_suffix(".pdf"), [
                         FontExpectation("body", "中文正文", "SimSun"),
                         FontExpectation("latin", "English", "TimesNewRomanPSMT"),

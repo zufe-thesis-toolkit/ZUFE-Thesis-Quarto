@@ -1,4 +1,5 @@
 """Build-only font installation: source integrity, exact faces and failed downloads."""
+import errno
 import hashlib
 import importlib.util
 import io
@@ -61,6 +62,77 @@ class FontInstallerTests(unittest.TestCase):
         for row in sources.values():
             self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
             setup.check_url(row["url"], row.get("official_microsoft_source", False))
+        self.assertEqual([key for key, row in sources.items() if "fallback_url" in row], ["lisu"])
+        self.assertEqual(sources["lisu"]["fallback_url"], "https://ghfast.top/" + sources["lisu"]["url"])
+
+    def test_mirrored_download_alternates_routes_and_restarts_from_zero(self):
+        direct = "https://raw.githubusercontent.com/example/font.ttf"
+        mirror = "https://ghfast.top/" + direct
+        item = source("simli.ttf", self.payload, fallback_url=mirror)
+        item["url"] = direct
+        target = self.directory / "font"
+        for responses, order in (
+            ([Response(self.payload, direct)], [direct]),
+            ([TimeoutError(), Response(self.payload, mirror)], [direct, mirror]),
+            ([Response(self.payload[:3], direct), OSError(), Response(self.payload, direct)],
+             [direct, mirror, direct]),
+            ([TimeoutError(), OSError(), TimeoutError(), Response(self.payload, mirror)],
+             [direct, mirror, direct, mirror]),
+        ):
+            with self.subTest(order=order), patch.object(setup, "urlopen", side_effect=responses) as network:
+                setup.download(item, target)
+                self.assertEqual([call.args[0] for call in network.call_args_list], order)
+                self.assertEqual(target.read_bytes(), self.payload)
+
+        with patch.object(setup, "urlopen", side_effect=TimeoutError("offline")) as network:
+            with self.assertRaisesRegex(OSError, "simli.ttf from ghfast.top, attempt 4/4"):
+                setup.download(item, target)
+            self.assertEqual([call.args[0] for call in network.call_args_list], [direct, mirror] * 2)
+
+    def test_mirrored_download_shares_one_time_budget(self):
+        item = source("simli.ttf", self.payload, fallback_url="https://ghfast.top/font")
+        now = 0
+
+        def stalled(url, timeout):
+            nonlocal now
+            now += 220 if now == 0 else timeout
+            raise TimeoutError("stalled")
+
+        with patch.object(setup, "monotonic", side_effect=lambda: now), patch.object(
+            setup, "urlopen", side_effect=stalled
+        ) as network:
+            with self.assertRaisesRegex(OSError, "simli.ttf.*240"):
+                setup.download(item, self.directory / "font")
+            self.assertEqual([call.kwargs["timeout"] for call in network.call_args_list], [60, 20])
+
+    def test_slow_response_cannot_reset_the_mirror_budget(self):
+        now = 0
+
+        class Trickle(Response):
+            def read1(self, size):
+                nonlocal now
+                now += 40
+                return super().read1(1)
+
+        item = source("simli.ttf", self.payload, fallback_url="https://ghfast.top/font")
+        with patch.object(setup, "monotonic", side_effect=lambda: now), patch.object(
+            setup, "urlopen", return_value=Trickle(self.payload)
+        ) as network:
+            with self.assertRaisesRegex(TimeoutError, "240s budget exhausted"):
+                setup.download(item, self.directory / "font")
+            self.assertEqual(now, 240)
+            network.assert_called_once()
+
+    def test_mirror_does_not_bypass_hash_or_https(self):
+        mirror = "https://ghfast.top/https://raw.githubusercontent.com/example/font.ttf"
+        item = source("simli.ttf", self.payload, fallback_url=mirror)
+        with patch.object(setup, "urlopen", side_effect=[OSError(), Response(b"x" * len(self.payload), mirror)]):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                setup.download(item, self.directory / "font")
+        with patch.object(setup, "urlopen", side_effect=OSError()) as network:
+            with self.assertRaisesRegex(ValueError, "HTTPS"):
+                setup.download({**item, "fallback_url": "http://invalid/"}, self.directory / "font")
+            self.assertEqual(network.call_count, 1)
 
     def test_https_and_microsoft_origin_are_checked_before_use(self):
         target = self.directory / "download"
@@ -99,6 +171,58 @@ class FontInstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "offline"):
                 setup.download(self.source, target)
         self.assertEqual(network.call_count, 3)
+
+    def test_failed_transfer_reports_source_attempt_and_progress(self):
+        for size, reason in ((0, "timed out"), (5, "Incomplete response")):
+            failures = [Response(self.payload[:size]) if size else TimeoutError(reason) for _ in range(3)]
+            with self.subTest(size=size), patch.object(setup, "urlopen", side_effect=failures):
+                with self.assertRaises(OSError) as raised:
+                    setup.download(self.source, self.directory / "download")
+                self.assertIn("test.ttf from fs.microsoft.com, attempt 3/3", str(raised.exception))
+                self.assertIn(f"{size}/{len(self.payload)} bytes", str(raised.exception))
+                self.assertIn(reason, str(raised.exception))
+
+    def test_local_file_errors_never_trigger_another_request(self):
+        item = source("simli.ttf", self.payload, fallback_url="https://ghfast.top/font")
+        target = self.directory / "simli.ttf"
+        for stage, code, reason in (
+            ("open", errno.EACCES, "Permission denied"),
+            ("write", errno.ENOSPC, "No space left on device"),
+            ("close", errno.EIO, "Input/output error"),
+        ):
+            with self.subTest(stage=stage), patch.object(Path, "open") as opener, patch.object(
+                setup, "urlopen", side_effect=lambda url, **kw: Response(self.payload, url)
+            ) as network:
+                error = OSError(code, reason)
+                if stage == "open":
+                    opener.side_effect = error
+                elif stage == "write":
+                    opener.return_value.__enter__.return_value.write.side_effect = error
+                else:
+                    opener.return_value.__exit__.side_effect = error
+                with self.assertRaises(OSError) as raised:
+                    setup.download(item, target)
+                self.assertEqual(network.call_count, 0 if stage == "open" else 1)
+                self.assertEqual(raised.exception.errno, code)
+                self.assertIn(str(target), str(raised.exception))
+                self.assertIn(reason, str(raised.exception))
+                self.assertNotIn("ghfast.top", str(raised.exception))
+
+    def test_response_read_error_after_partial_write_switches_routes(self):
+        class Interrupted(Response):
+            def read1(self, size):
+                if self.tell():
+                    raise ConnectionResetError("connection reset")
+                return super().read1(5)
+
+        item = source("simli.ttf", self.payload, fallback_url="https://ghfast.top/font")
+        first = Interrupted(self.payload)
+        target = self.directory / "font"
+        with patch.object(setup, "urlopen", side_effect=[first, Response(self.payload)]) as network:
+            setup.download(item, target)
+        self.assertTrue(first.closed)
+        self.assertEqual([call.args[0] for call in network.call_args_list], [item["url"], item["fallback_url"]])
+        self.assertEqual(target.read_bytes(), self.payload)
 
     def test_existing_destination_is_rejected_before_network(self):
         self.destination.mkdir()

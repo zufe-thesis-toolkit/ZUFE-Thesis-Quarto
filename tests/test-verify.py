@@ -113,7 +113,9 @@ class RunnerTests(unittest.TestCase):
         # A mounted worktree or a source archive must work without .git metadata.
         keep = {
             ".gitignore", ".quartoignore", "LICENSE", "_quarto.yml", "index.qmd", "references.bib",
-            "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.tex",
+            ".vscode/settings.json", ".vscode/tasks.json", "preview/live.ts", "preview/tinymist.ts", "preview/viewer.html",
+            "preview/bin/quarto", "preview/bin/tools/pandoc",
+            "article/introduction.qmd", "assets/workflow.pdf", "assets/workflow.typ",
             "_extensions/zufe-thesis/LICENSE", "_extensions/zufe-thesis/pdf/LICENSE",
             "_extensions/zufe-thesis/docx/LICENSE",
             "_extensions/zufe-thesis/_extension.yml",
@@ -122,7 +124,7 @@ class RunnerTests(unittest.TestCase):
             "_extensions/other/zufe-quarto-assets/fonts/.gitkeep",
             "_extensions/zufe-thesis/pdf/zufe-quarto-assets/InitFile/school.png",
             ".dockerignore", ".devcontainer/devcontainer.json", ".docker/Dockerfile.local",
-            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt",
+            ".docker/build.cmd", ".docker/build.sh", ".docker/registries.txt", ".docker/prefetch.py", ".docker/quarto.sh",
             ".docker/compose.yaml", ".docker/fonts.conf", ".docker/fonts/setup.py",
             ".docker/fonts/sources.json", ".docker/fonts/README.md", ".docker/fonts/licenses/corefonts.txt",
         }
@@ -137,7 +139,7 @@ class RunnerTests(unittest.TestCase):
             "docs/media/demo.mp4", "docs/media/demo.gif", "docs/media/nested/poster.png",
             ".github/README.md", ".github/CONTRIBUTING.md", "SECURITY.md", ".gitattributes", ".github/workflows/check.yml",
             "scripts/check.sh", "docs/options.md", "tests/fixture.qmd", "notes/experiment.qmd",
-            ".docker/Dockerfile", ".docker/private.env", ".docker/fonts/private.ttf", "zufe",
+            ".docker/Dockerfile", ".docker/requirements.txt", ".docker/private.env", ".docker/fonts/private.ttf", "zufe",
             ".devcontainer/private.json", ".vscode/extensions.json",
             "assets/.env", "_extensions/zufe-thesis/.env", "article/.quarto/cache.txt",
         }

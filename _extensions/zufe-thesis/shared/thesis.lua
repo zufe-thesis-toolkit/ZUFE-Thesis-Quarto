@@ -16,7 +16,7 @@ end
 local function diagnostic(code)
   local input = quarto.doc.input_file
   if quarto.project.directory then input = pandoc.path.make_relative(input, quarto.project.directory) end
-  local format = FORMAT == "latex" and "PDF" or "DOCX"
+  local format = FORMAT == "docx" and "DOCX" or "PDF"
   return "[ZUFE-" .. code .. "] " .. format .. " | " .. clean(input)
 end
 
@@ -238,7 +238,7 @@ local function configure(meta)
   end
   local anonymous = boolean(options, "anonymous", false)
   local provenance = boolean(options, "provenance", true)
-  -- Keep ctex class options, but prevent a second degree/anonymity source.
+  -- Diagnose conflicting legacy class options before changing renderers.
   if meta.classoption then
     local classoptions = meta.classoption
     if pandoc.utils.type(classoptions) ~= "List" then classoptions = {classoptions} end

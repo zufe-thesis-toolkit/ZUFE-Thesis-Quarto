@@ -34,25 +34,25 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           tag="$IMAGE:sha-$GITHUB_SHA-$ARCH"
-          docker build --target base --file .docker/Dockerfile --tag "$tag" .
+          docker build --target base --file .docker/Dockerfile.local --tag "$tag" .
           test "$(docker image inspect "$tag" --format '{{.Architecture}}')" = "$ARCH"
-          docker run --rm -i --network none "$tag" python3 - <<'PY'
-          from pathlib import Path
-          import subprocess
-          import pypdf, pypdfium2, yaml
-
-          assert not list(Path('/fonts').iterdir())
-          assert not Path('/opt/zufe/fonts').exists()
-          assert not Path('/opt/zufe/verification/verify.py').exists()
-          faces = set(subprocess.check_output(
-              ['fc-list', '--format=%{postscriptname}\n'], text=True).replace(',', '\n').splitlines())
-          assert not faces.intersection({
-              'SimSun', 'SimHei', 'KaiTi', 'FangSong', 'LiSu', 'TimesNewRomanPSMT',
-              'TimesNewRomanPS-BoldMT', 'TimesNewRomanPS-ItalicMT', 'TimesNewRomanPS-BoldItalicMT',
-          })
-          for tool in ('quarto', 'xelatex', 'biber', 'uv'):
-              subprocess.run([tool, '--version'], check=True, stdout=subprocess.DEVNULL)
-          PY
+          docker run --rm -i --network none "$tag" bash -euo pipefail <<'CHECK'
+          test -d /fonts
+          test -z "$(ls -A /fonts)"
+          test ! -e /opt/zufe/fonts
+          test ! -e /opt/zufe/verification/verify.py
+          faces=$(fc-list --format='%{postscriptname}\n' | tr ',' '\n')
+          if grep -Ex 'SimSun|SimHei|KaiTi|FangSong|LiSu|TimesNewRomanPS(MT|-BoldMT|-ItalicMT|-BoldItalicMT)' <<< "$faces"; then
+            echo "The public base contains project fonts" >&2
+            exit 1
+          fi
+          for tool in xelatex biber latexmk kpsewhich uv python3 cabextract aria2c git ps; do
+            if command -v "$tool"; then exit 1; fi
+          done
+          command -v pdftoppm
+          test "$(quarto --version)" = 1.10.18
+          test "$(quarto typst --version 2>&1 | cut -d ' ' -f 2)" = 0.15.1
+          CHECK
       - name: Push only the checked base
         env:
           GH_TOKEN: ${{ github.token }}

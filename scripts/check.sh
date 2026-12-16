@@ -6,7 +6,7 @@ contracts_only=false
 case "${1:-}" in
     -h|--help)
         printf '%s\n' 'Usage: bash scripts/check.sh [--contracts]' \
-            'Runs against the preinstalled Quarto, Python and TeX environment.' \
+            'Runs against the preinstalled Quarto, Python and Typst environment.' \
             '--contracts checks packaging and failure paths without PDF rendering.' \
             'Full acceptance uses the image fonts and retains reports in .work/checks/.'
         exit 0 ;;
@@ -37,9 +37,9 @@ run_step() {
 
 collect_results() {
     local failed_status=$1 log relative target
-    local diagnostic_names=(-name '*.log' -o -name '*.blg')
+    local diagnostic_names=(-name '*.log')
     if [ "$failed_status" -ne 0 ]; then
-        diagnostic_names+=(-o -name 'paper.pdf' -o -name 'paper.tex' -o -name 'index.pdf' -o -name 'index.tex')
+        diagnostic_names+=(-o -name 'paper.pdf' -o -name 'paper.typ' -o -name 'index.pdf' -o -name 'index.typ')
     fi
     if [ -d "$scratch/verify/artifacts" ]; then
         cp -R "$scratch/verify/artifacts" "$artifacts/verify" || return
@@ -87,6 +87,7 @@ run_step font-setup python3 tests/test-font-setup.py
 run_step script-lock uv export --offline --locked --script scripts/verify.py --format requirements.txt \
     --output-file "$artifacts/environment/verification-requirements.txt"
 run_step verifier-mocks python3 tests/test-verify.py
+run_step typst-sync python3 tests/test-sync-typst.py
 run_step metadata quarto pandoc lua tests/test-metadata.lua
 run_step docx python3 tests/test-docx.py
 if [ "$contracts_only" = true ]; then
@@ -97,6 +98,7 @@ fi
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/zufe-check.XXXXXX")
 run_step packaging-pdf python3 tests/test-packaging.py --render
+run_step preview python3 tests/test-preview.py
 run_step anonymity python3 tests/test-anonymity.py
 run_step review-forms python3 tests/test-review-forms.py -v
 run_step pdf-writing python3 tests/test-pdf-writing.py -v

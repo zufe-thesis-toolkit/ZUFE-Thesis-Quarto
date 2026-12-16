@@ -16,7 +16,7 @@ cat > "$work/mock-tool" <<'MOCK'
 set -euo pipefail
 name=${0##*/}
 printf '%s %s\n' "$name" "$*" >> "$ZUFE_CHECK_TEST_STATE/calls"
-[ "${TEXMFHOME:-}" = "$ZUFE_CHECK_TEST_ORIGINAL_TREE" ] || exit 95
+[ "${TYPST_FONT_PATHS:-}" = "$ZUFE_CHECK_TEST_ORIGINAL_FONTS" ] || exit 95
 case "$name" in
     cp)
         if [ "${1:-}" != /opt/zufe/runtime.json ]; then exec /bin/cp "$@"; fi
@@ -39,7 +39,7 @@ case "$name" in
                 if [ "${ZUFE_CHECK_TEST_FAILURE:-}" = render ]; then
                     mkdir -p "$render_dir/failed-case/papers"
                     printf 'failed PDF for inspection\n' > "$render_dir/failed-case/papers/paper.pdf"
-                    printf 'failed TeX for inspection\n' > "$render_dir/failed-case/papers/paper.tex"
+                    printf 'failed Typst for inspection\n' > "$render_dir/failed-case/papers/paper.typ"
                     printf 'intentional render failure\n' >&2
                     printf '{"status":"failed"}\n' > "$render_dir/artifacts/summary.json"
                     exit 42
@@ -67,8 +67,8 @@ run_check() {
     (
         cd "$work/outside"
         export PATH="$commands:$PATH" TMPDIR="$work/tmp"
-        export TEXMFHOME="$work/existing TeX tree"
-        export ZUFE_CHECK_TEST_ORIGINAL_TREE="$TEXMFHOME"
+        export TYPST_FONT_PATHS="$work/existing font directory"
+        export ZUFE_CHECK_TEST_ORIGINAL_FONTS="$TYPST_FONT_PATHS"
         export ZUFE_CHECK_TEST_STATE="$state" ZUFE_CHECK_TEST_FAILURE="$failure"
         bash "$fixture/scripts/check.sh" "$@"
     ) > "$state/output" 2>&1 || actual=$?
@@ -89,6 +89,7 @@ for artifacts in "$@"; do
 done
 [ "$(grep -c '^render-complete$' "$state/calls")" = 1 ] || fail 'full regression did not run exactly once'
 grep -q 'tests/test-review-forms.py -v$' "$state/calls" || fail 'review form renders missing'
+grep -q 'tests/test-preview.py$' "$state/calls" || fail 'live preview checks missing'
 grep -q 'tests/test-pdf-writing.py -v$' "$state/calls" || fail 'PDF writing checks missing'
 grep -q 'tests/test-writing-stress.py$' "$state/calls" || fail 'long manuscript checks missing'
 grep -q '^quarto pandoc lua tests/test-metadata.lua$' "$state/calls" || fail 'missing writing checks'
@@ -97,7 +98,7 @@ run_check render 42
 grep -q 'intentional render failure' "$state/output" || fail 'tee hid the render error'
 ! grep -q '^render-complete$' "$state/calls" || fail 'continued after failure'
 grep -r -q 'failed PDF for inspection' "$fixture/.work/checks" || fail 'failed PDF lost'
-grep -r -q 'failed TeX for inspection' "$fixture/.work/checks" || fail 'failed TeX lost'
+grep -r -q 'failed Typst for inspection' "$fixture/.work/checks" || fail 'failed Typst lost'
 printf 'PASS shared check: failure propagates and retains diagnostics before cleanup\n'
 run_check environment 72
 ! grep -q '^python3 ' "$state/calls" || fail 'continued without runtime records'
@@ -105,6 +106,7 @@ printf 'PASS shared check: runtime record failure cannot report success\n'
 run_check '' 0 --contracts
 ! grep -q '^render-complete$' "$state/calls" || fail 'contracts rendered PDFs'
 ! grep -q 'tests/test-packaging.py --render$' "$state/calls" || fail 'contracts ran PDF checks'
+! grep -q 'tests/test-preview.py' "$state/calls" || fail 'contracts started the preview'
 ! grep -q 'tests/test-pdf-writing.py' "$state/calls" || fail 'contracts ran PDF writing checks'
 ! grep -q 'tests/test-writing-stress.py' "$state/calls" || fail 'contracts ran long PDF renders'
 ! grep -q 'tests/test-review-forms.py' "$state/calls" || fail 'contracts rendered review forms'

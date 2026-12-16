@@ -29,7 +29,7 @@
 ## 一、快速开始
 
 > [!NOTE]
-> 推荐使用 Docker，无需在本机安装 Quarto、TeX 或排版字体。若已配置本机环境，可直接看 [1.2 节](#12-使用本机-quarto-生成-pdf)。
+> 推荐使用 Docker，导出 PDF 无需在本机安装 Quarto 或排版字体。若已配置本机环境，可直接看 [1.2 节](#12-使用本机-quarto-生成-pdf)。
 
 ### 1.1 使用 Docker 生成第一份 PDF
 
@@ -43,14 +43,14 @@
 3. 打开 `_output/index.pdf` 查看示例。修改论文后，用[日常导出命令](../docs/docker.md#22-日常导出)重新生成 PDF，无需重建镜像。
 
 > [!TIP]
-> 想边写边看排版效果，可在 VS Code 中启用[实时预览](https://quarto.glacia.fun/guide.html#guide-step-3)。只需导出文件时，可跳过此步骤。
+> 想边写边看排版效果，可在 VS Code 开发容器中启用[实时预览](https://quarto.glacia.fun/guide.html#guide-step-3)，保存后自动刷新。只需导出文件时，可跳过此步骤。
 
 > [!CAUTION]
 > 请勿发布或分享含字体的本地镜像、归档和构建缓存。自动安装字体不能替代[字体授权](../docs/dependency.md#二字体与许可)。
 
 ### 1.2 使用本机 Quarto 生成 PDF
 
-按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+、XeLaTeX、配套的 BibLaTeX 与 Biber、宏包和字体。
+按[依赖说明](../docs/dependency.md)准备 Quarto 1.10.18+ 和字体。Quarto 已内置 Typst。
 
 #### 1.2.1 新建论文
 
@@ -87,6 +87,8 @@ docker compose -f .docker/compose.yaml run --rm render quarto render index.qmd -
 ```
 
 #### 1.3.2 本机 Quarto 或开发容器终端
+
+本机导出含 PDF 插图的稿件时，还需安装 Poppler 的 `pdftoppm`。开发容器已包含此工具。
 
 ```sh
 quarto render index.qmd --to zufe-thesis-docx
@@ -134,7 +136,7 @@ quarto render index.qmd --to zufe-thesis-docx
 
 [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [反馈问题](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/issues) · [自动检查](https://github.com/zufe-thesis-toolkit/ZUFE-Thesis-Quarto/actions)
 
-本项目新增代码采用 [AGPL-3.0](../LICENSE)。论文版式基于 [ZUFE-Thesis v2.0.2](https://github.com/sqsssq/ZUFE-Thesis/tree/02095c182db4d356538eb7ac5dad36e133b4ce89)，上游模板保留 [MIT 许可](../_extensions/zufe-thesis/pdf/LICENSE)。
+本项目新增代码采用 [AGPL-3.0](../LICENSE)。论文版式基于 [ZUFE-Thesis-Typst](../_extensions/zufe-thesis/pdf/zufe-typst/SOURCES.md)，保留 [Apache-2.0 许可](../_extensions/zufe-thesis/pdf/zufe-typst/LICENSE) 与原模板的 [MIT 许可](../_extensions/zufe-thesis/pdf/LICENSE)。
 
 ---
 

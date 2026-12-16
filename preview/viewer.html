@@ -1,0 +1,118 @@
+<link rel="icon" href="data:,">
+<output id="notice" role="status" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:1000;background:#222;color:white;font:13px system-ui;padding:6px 12px;border-radius:5px" hidden></output>
+<label id="follow" class="secondaryToolbarButton"><input type="checkbox" checked> 跟随修改</label>
+<script>
+PDFViewerApplicationOptions.set("defaultUrl", "");
+PDFViewerApplicationOptions.set("disableHistory", true);
+PDFViewerApplicationOptions.set("isEvalSupported", false);
+const app = PDFViewerApplication;
+const notice = document.getElementById("notice");
+const follow = document.getElementById("follow");
+document.getElementById("secondaryToolbarButtonContainer").prepend(follow);
+let version = 0, bookmark, worker, frame, positioned;
+let previousText = [];
+async function followEdit() {
+  const doc = app.pdfDocument;
+  if (!follow.firstChild.checked) {
+    previousText = [];
+    return;
+  }
+  const read = async i => {
+    const page = await doc.getPage(i + 1);
+    return (await page.getTextContent()).items.map(item => item.str).join("");
+  };
+  // If the visible page changed, following an edit cannot take us elsewhere.
+  // Reveal it without waiting for the rest of a long thesis to be indexed.
+  const i = app.page - 1;
+  const here = await read(i);
+  if (doc !== app.pdfDocument) return;
+  if (here !== previousText[i] && i === app.page - 1) {
+    positioned = doc;
+    reveal();
+  }
+  const text = await Promise.all(Array.from({length: doc.numPages}, (_, j) => j === i ? here : read(j)));
+  if (doc !== app.pdfDocument) return;
+  if (previousText.length === text.length) {
+    const changed = text.map((s, i) => s !== previousText[i] ? i + 1 : 0).filter(Boolean);
+    if (changed.length === 1 && changed[0] !== app.page) app.page = changed[0];
+  }
+  previousText = text;
+}
+function message(text) {
+  notice.hidden = !text;
+  if (notice.textContent !== text) notice.textContent = text;
+}
+// PDF.js clears the old canvases before painting the new ones. Hold only the
+// visible pixels during that gap, even when the user is between two pages.
+function holdView() {
+  positioned = null;
+  if (frame?.isConnected) return;
+  const pane = document.getElementById("viewerContainer");
+  const bounds = pane.getBoundingClientRect();
+  frame = document.createElement("canvas");
+  const scale = window.devicePixelRatio;
+  frame.width = pane.clientWidth * scale;
+  frame.height = pane.clientHeight * scale;
+  frame.style.cssText = "position:fixed;pointer-events:none;z-index:1";
+  Object.assign(frame.style, { left: bounds.x+"px", top: bounds.y+"px",
+    width: pane.clientWidth+"px", height: pane.clientHeight+"px" });
+  const ctx = frame.getContext("2d");
+  ctx.scale(scale, scale);
+  for (const canvas of pane.querySelectorAll(".page canvas")) {
+    const rect = canvas.getBoundingClientRect();
+    if (canvas.width && rect.bottom > bounds.top && rect.top < bounds.bottom) {
+      ctx.drawImage(canvas, rect.x - bounds.x, rect.y - bounds.y, rect.width, rect.height);
+    }
+  }
+  pane.append(frame);
+  setTimeout(frame.remove.bind(frame), 1000);
+}
+function reveal() {
+  if (frame && positioned && positioned === app.pdfDocument &&
+      app.pdfViewer.getPageView(app.page - 1)?.renderingState === 3) {
+    frame.remove();
+    frame = null;
+  }
+}
+async function refresh() {
+  try {
+    const response = await fetch("state?after=" + version, { cache: "no-store" });
+    const { status, generation } = await response.json();
+    message(version && status === "正在更新…" ? "" : status);
+    if (version !== generation) {
+      const previous = bookmark;
+      if (!generation) frame?.remove();
+      else if (version) holdView();
+      await app.close();
+      app.initialBookmark = previous;
+      if (generation) await app.open("index.pdf", { worker });
+      version = generation;
+    }
+    setTimeout(refresh, version ? 0 : 80);
+  } catch {
+    message("连接中断，正在重试…");
+    setTimeout(refresh, 1000);
+  }
+}
+app.initializedPromise.then(() => {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFViewerApplicationOptions.get("workerSrc");
+  worker = new pdfjsLib.PDFWorker();
+  app.eventBus.on("pagerendered", reveal);
+  app.eventBus.on("pagesinit", () => {
+    const n = Number(new URLSearchParams(app.initialBookmark).get("page"));
+    if (n > 1 && n <= app.pdfDocument.numPages) app.pdfViewer.currentPageNumber = n;
+  });
+  app.eventBus.on("documentinit", async () => {
+    const doc = app.pdfDocument;
+    await followEdit().catch(() => {});
+    if (doc === app.pdfDocument) {
+      positioned = doc;
+      reveal();
+    }
+  });
+  app.eventBus.on("updateviewarea", ({location}) => {
+    bookmark = location.pdfOpenParams.slice(1);
+  });
+  refresh();
+});
+</script>

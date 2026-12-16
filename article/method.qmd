@@ -2,7 +2,7 @@
 
 ## 从源文件到成品
 
-@fig-workflow 展示最小工作流程。QMD 文件保存正文与结构，Quarto 解析元数据、引用和交叉引用，XeLaTeX 按模板生成 PDF。插图为本项目原创的简化流程示意图。
+@fig-workflow 展示最小工作流程。QMD 文件保存正文与结构，Quarto 解析元数据、引用和交叉引用，Typst 按模板生成 PDF。插图为本项目原创的简化流程示意图。
 
 ![从 QMD 源文件到 PDF 成品的生成流程](assets/workflow.pdf){#fig-workflow width=90%}
 

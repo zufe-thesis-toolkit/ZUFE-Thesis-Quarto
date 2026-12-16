@@ -1,4 +1,4 @@
-"""Render fragile Markdown and check the visible text, not just XeLaTeX's exit code."""
+"""Render fragile Markdown and check the visible text, not just Typst's exit code."""
 
 import shutil
 import struct
@@ -8,6 +8,8 @@ import unittest
 import zlib
 from pathlib import Path
 from xml.etree import ElementTree
+
+from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "Data0123456789" * 16
@@ -80,6 +82,16 @@ $$ {#eq-估计}
 
 # 代码对照
 
+::: {.content-visible when-format="pdf"}
+PDFBLOCK
+:::
+
+::: {.content-visible unless-format="pdf"}
+OTHERBLOCK
+:::
+
+[PDFSPAN]{.content-visible when-format="pdf"} [OTHERSPAN]{.content-visible unless-format="pdf"}
+
 FENCES
 
 # 粘贴的文字和代码
@@ -143,6 +155,30 @@ y = ax+b.
 $$
 
 *BOLDEND 整段斜体说明。*
+
+```{=latex}
+\begin{breakablealgorithm}
+  \caption{续段测试}
+  \begin{algorithmic}
+    \State $a=1$
+  \end{algorithmic}
+\end{breakablealgorithm}
+RESUMED 原段接排。
+
+INDENTED 另起一段。
+
+{\mystsong 字体甲。}
+{\mystkaiti 字体乙。}
+{\xihei 字体丙。}
+
+{\mystsong First}
+{\mystkaiti Second}
+```
+
+```{=typst}
+#math.attach([x], b: [1]) <indexed>
+#context assert.eq(query(<indexed>).len(), 1)
+```
 """.lstrip()
 
 
@@ -181,9 +217,70 @@ class PdfWritingTests(unittest.TestCase):
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
         cls.pdf = project / "_output/index.pdf"
-        cls.tex = (project / "index.tex").read_text(encoding="utf-8")
         text = subprocess.check_output(["pdftotext", "-layout", cls.pdf, "-"], text=True)
         cls.visible = "".join(text.split())
+
+    def test_pdf_conditions_apply_to_blocks_and_spans(self):
+        for marker in ("PDFBLOCK", "PDFSPAN"):
+            self.assertIn(marker, self.visible)
+        for marker in ("OTHERBLOCK", "OTHERSPAN"):
+            self.assertNotIn(marker, self.visible)
+
+    def test_graduate_cover_keeps_final_han_pair(self):
+        project = self.pdf.parent.parent
+        # The 84 mm title column fits 14 full-width characters per line.
+        for degree, length in (("master", 15), ("doctor", 29)):
+            with self.subTest(degree=degree):
+                title = "甲" * (length - 2) + "研究"
+                source = f"---\ntitle: {title}\nzufe-thesis:\n  degree: {degree}\n  review-form: none\n---\n\n# 引言\n"
+                (project / "cover.qmd").write_text(source, encoding="utf-8")
+                subprocess.run(["quarto", "render", "cover.qmd", "--to", "zufe-thesis-pdf", "--quiet"],
+                               cwd=project, check=True, timeout=150)
+                cover = subprocess.check_output(["pdftotext", "-layout", "-l", "1",
+                                                  project / "_output/cover.pdf", "-"], text=True)
+                self.assertIn("研究", cover)
+
+    def test_unsupported_tex_stops_before_export(self):
+        project = self.pdf.parent.parent
+        (project / "header.tex").write_text(r"\usepackage{booktabs}", encoding="utf-8")
+        cases = (
+            ("bad-math", "", r"公式 $\custommacro{x}$。", "PDF-MATH", "custommacro"),
+            ("tex-file", "include-in-header: header.tex", "正文。", "PDF-RAW", "header.tex"),
+            ("tex-option", "classoption: [openright]", "正文。", "PDF-RAW", "classoption"),
+        )
+        for stem, metadata, body, code, detail in cases:
+            with self.subTest(stem=stem):
+                source = f"---\ntitle: 测试\nzufe-thesis:\n  review-form: separate\n{metadata}\n---\n\n# 章节\n\n{body}\n"
+                (project / f"{stem}.qmd").write_text(source, encoding="utf-8")
+                result = subprocess.run(["quarto", "render", f"{stem}.qmd", "--to", "zufe-thesis-pdf"],
+                                        cwd=project, capture_output=True, text=True, timeout=150)
+                log = result.stdout + result.stderr
+                self.assertNotEqual(result.returncode, 0, log)
+                self.assertIn(f"[ZUFE-{code}]", log)
+                self.assertIn(detail, log.split("问题")[-1])
+                self.assertIn("修复", log)
+                for suffix in (".pdf", "-review.pdf"):
+                    self.assertFalse((project / f"_output/{stem}{suffix}").exists())
+
+    def test_mean_equation_script_baselines(self):
+        page = next(p for p in PdfReader(self.pdf).pages if "MEANLEAD" in p.extract_text())
+        glyphs = []
+
+        def record(text, cm, tm, font, size):
+            if text.strip() and font and "Math" in font.get("/BaseFont", ""):
+                y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+                glyphs.append((text.strip(), y, size))
+
+        page.extract_text(visitor_text=record)
+        center, = (y for text, y, _ in glyphs if text == "∑")
+        # 以求和号为原点，向上为正。旧稿的下限、单下标、上限分处三条基线。
+        scripts = [(y - center, size) for _, y, size in glyphs if size < 10 and abs(y - center) < 20]
+        rows = sorted({round(y, 2) for y, _ in scripts})
+        self.assertEqual(len(rows), 3, rows)
+        for actual, expected in zip(rows, (-13.86, -1.80, 15.00)):
+            self.assertAlmostEqual(actual, expected, delta=.15)
+        for _, size in scripts:
+            self.assertAlmostEqual(size, 7.97, delta=.05)
 
     def test_display_math_balances_visible_gaps(self):
         boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
@@ -238,13 +335,13 @@ class PdfWritingTests(unittest.TestCase):
     def test_callout_survives_without_extra_packages(self):
         self.assertIn("TIPTITLE", self.visible)
         self.assertIn("TIPBODY", self.visible)
-        self.assertNotIn("HIDDEN_TIP", self.tex)
+        self.assertNotIn("HIDDEN_TIP", self.visible)
 
     def test_unicode_targets_and_hidden_code(self):
         self.assertIn("交叉检查表1.1、式1.1和章节1。", self.visible)
         self.assertNotIn("??", self.visible)
         self.assertIn("?@fig-code", self.visible)
-        self.assertNotIn("PRIVATE_ACK", self.tex)
+        self.assertNotIn("PRIVATE_ACK", self.visible)
 
     def test_fenced_code_inside_abstracts_and_footnotes(self):
         for marker in ("CN_MARK%#&${}", "EN_MARK", "NOTE_MARK"):
@@ -258,14 +355,11 @@ class PdfWritingTests(unittest.TestCase):
                 self.assertIn(marker + "_" + TOKEN, self.visible)
 
     def test_ordinary_code_keeps_its_renderer(self):
-        self.assertIn(r"\url{https://example.org/research/documents/2026}", self.tex)
-        self.assertIn(r"\texttt{project\_research\_analysis\_preprocessing.py}", self.tex)
-        self.assertIn(r"\textsuperscript{2}", self.tex)
-        for style in ("Python", "Java", "{C++}"):
-            self.assertIn(r"\begin{lstlisting}[style=" + style + "]", self.tex)
-        self.assertEqual(self.tex.count(r"\zufeWrapListing"), 3)
-        self.assertIn('\\begin{lstlisting}[style=Python]\nprint("SHORT")', self.tex)
-        self.assertIn("\\begin{verbatim}\nplain_text", self.tex)
+        for token in ("https://example.org/research/documents/2026", "project_research_analysis_preprocessing.py",
+                      "上标x2", 'print("SHORT")', "plain_text"):
+            self.assertIn(token, self.visible)
+        fonts = subprocess.check_output(["pdffonts", self.pdf], text=True)
+        self.assertIn("LMMono", fonts)
 
     def test_text_stays_inside_right_margin(self):
         boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
@@ -277,8 +371,17 @@ class PdfWritingTests(unittest.TestCase):
 
     def test_long_url_keeps_destination(self):
         self.assertIn(URL, self.visible)
-        annotations = subprocess.check_output(["pdfinfo", "-url", self.pdf], text=True)
-        self.assertIn(URL, annotations)
+        destinations = {link.get_object().get("/A", {}).get("/URI")
+                        for page in PdfReader(self.pdf).pages for link in page.get("/Annots", [])}
+        self.assertIn(URL, destinations)
+
+    def test_legacy_paragraph_spacing(self):
+        boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])
+        words = {w.text: float(w.get("xMin")) for w in ElementTree.fromstring(boxes).iterfind(".//{*}word")}
+        self.assertAlmostEqual(words["RESUMED"], 2.5 * 72 / 2.54, delta=.1)
+        self.assertAlmostEqual(words["INDENTED"] - words["RESUMED"], 24, delta=.1)
+        self.assertAlmostEqual(words["Second"] - words["First"], 24.3, delta=1)
+        self.assertIn("字体甲。字体乙。字体丙。", words)
 
     def test_tall_figures_leave_room_for_captions(self):
         boxes = subprocess.check_output(["pdftotext", "-bbox", self.pdf, "-"])

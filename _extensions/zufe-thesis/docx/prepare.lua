@@ -3,7 +3,7 @@
 local directory = pandoc.path.directory(PANDOC_SCRIPT_FILE)
 local thesis = dofile(pandoc.path.join({directory, "../shared/thesis.lua"}))
 local graduate = dofile(pandoc.path.join({directory, "graduate.lua"}))
-local latex = assert(loadfile(pandoc.path.join({directory, "latex.lua"})))(thesis)
+local latex = assert(loadfile(pandoc.path.join({directory, "../shared/latex.lua"})))(thesis)
 local stringify = pandoc.utils.stringify
 
 local function inline(value)
@@ -46,6 +46,21 @@ local function text_section(frontmatter)
     .. '<w:footerReference w:type="default" r:id="rIdZufeFooter"/><w:type w:val="nextPage"/>'
     .. '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1984" w:right="1417" w:bottom="1417" w:left="1417" w:header="1492" w:footer="932" w:gutter="0"/>'
     .. '<w:pgNumType w:fmt="' .. (frontmatter and "upperRoman" or "decimal") .. '" w:start="1"/></w:sectPr>'
+end
+
+-- Match the PDF chapter title in both the editable heading and Word's TOC.
+-- Process the main body before adding unnumbered sections and appendices.
+local function chapter_title(header)
+  if header.level ~= 1 or #header.content ~= 1 or header.content[1].t ~= "Str" then return end
+  local title = header.content[1].text
+  if utf8.len(title) ~= 2 then return end
+  for _, c in utf8.codes(title) do
+    if not (c >= 0x3400 and c <= 0x9fff or c >= 0xf900 and c <= 0xfaff
+      or c >= 0x20000 and c <= 0x323af) then return end
+  end
+  local second = utf8.offset(title, 2)
+  header.content = {pandoc.Str(title:sub(1, second - 1) .. string.rep(utf8.char(160), 4) .. title:sub(second))}
+  return header
 end
 
 local function heading(text, identifier)
@@ -240,7 +255,7 @@ function Pandoc(doc)
     result:insert(pandoc.RawBlock("openxml", '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'
       .. '<w:rPr><w:sz w:val="2"/></w:rPr>' .. text_section(true) .. '</w:pPr></w:p>'))
   end
-  result:extend(doc.blocks)
+  result:extend(doc.blocks:walk({Header = chapter_title}))
   if zufe.conclusion then
     result:insert(heading(zufe["conclusion-title"], "zufe-conclusion"))
     result:extend(zufe.conclusion)

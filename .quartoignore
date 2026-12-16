@@ -1,8 +1,11 @@
-# Ship the root Git guard; keep all other root hidden files out of new theses.
+# Ship the Git guard and VS Code preview settings with new theses.
 # Quarto's negative extglob also exempts prefixes, so reject suffixes explicitly.
 !.*
-.!(gitignore)
+.!(gitignore|vscode)
 .gitignore?*
+.vscode[[:alnum:]_.-]*
+.vscode/!(settings.json)
+.vscode/settings.json?*
 
 # Developer files are not part of a newly initialized thesis.
 docs/
@@ -12,6 +15,7 @@ scripts/
 # Generated files are not starter content. Bundled extension assets are retained.
 /*.pdf
 /*.docx
+/*.typ
 /*.tex
 /*.log
 /*.aux

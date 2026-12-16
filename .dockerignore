@@ -3,8 +3,10 @@
 **
 !LICENSE
 !.docker/
-!.docker/Dockerfile
+!.docker/requirements.txt
 !.docker/Dockerfile.local
+!.docker/prefetch.py
+!.docker/quarto.sh
 !.docker/fonts.conf
 !.docker/fonts/
 !.docker/fonts/setup.py
@@ -12,9 +14,6 @@
 !.docker/fonts/README.md
 !.docker/fonts/licenses/
 !.docker/fonts/licenses/corefonts.txt
-!scripts/
-!scripts/verify.py
-!scripts/verify.py.lock
 **/__pycache__/
 **/*.pyc
 **/*.[tT][tT][fF]

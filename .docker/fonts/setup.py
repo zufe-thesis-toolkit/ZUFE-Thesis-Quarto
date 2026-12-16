@@ -8,7 +8,9 @@ names before any font is installed.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import hashlib
 from http.client import HTTPException
 import json
@@ -17,8 +19,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from time import monotonic
 from urllib.parse import urlparse
 from urllib.request import urlopen
+
+SOCKET_TIMEOUT = 60
+MIRRORED_DOWNLOAD_BUDGET = 240
 
 TIMES_FONTS = {
     "times.ttf": ("TimesNewRomanPSMT", "4e98adeff8ccc8ef4e3ece8d4547e288ff85fdc9c7ca711a4599c234874bbe86"),
@@ -39,29 +45,60 @@ def check_url(url: str, microsoft: bool) -> None:
         raise ValueError("Downloads require HTTPS and Microsoft fonts require a Microsoft host")
 
 
+class TransferError(Exception):
+    """A network failure or a truncated response that can be retried."""
+
+
+def response_chunks(url: str, microsoft: bool, deadline: float | None) -> Iterator[bytes]:
+    """Keep connection and read errors separate from local file errors."""
+    try:
+        timeout = SOCKET_TIMEOUT if deadline is None else min(SOCKET_TIMEOUT, deadline - monotonic())
+        if timeout <= 0:
+            raise TimeoutError("No time left for another request")
+        with urlopen(url, timeout=timeout) as response:
+            check_url(response.url, microsoft)
+            # Check progress between socket reads even if the server trickles data.
+            while chunk := response.read1(1024 * 1024):
+                if deadline is not None and monotonic() >= deadline:
+                    raise TimeoutError("Download timed out")
+                yield chunk
+    except (OSError, HTTPException) as error:
+        raise TransferError(str(error)) from error
+
+
 def download(source: dict, destination: Path) -> None:
-    """Download one pinned file, retrying interrupted transfers up to three times."""
+    """Try the original URL first. Only transport failures can switch routes."""
     microsoft = source.get("official_microsoft_source", False)
-    check_url(source["url"], microsoft)
-    for attempt in range(3):
-        print(f"Downloading {source['filename']} ({source['bytes']} bytes), attempt {attempt + 1}/3",
-              file=sys.stderr, flush=True)
+    primary = source["url"]
+    fallback = source.get("fallback_url")
+    routes = (primary, fallback) * 2 if fallback else (primary,) * 3
+    deadline = monotonic() + MIRRORED_DOWNLOAD_BUDGET if fallback else None
+    for attempt, url in enumerate(routes, start=1):
+        check_url(url, microsoft)
+        host = urlparse(url).hostname
+        label = f"{source['filename']} from {host}, attempt {attempt}/{len(routes)}"
+        print(f"Downloading {label} ({source['bytes']} bytes)", file=sys.stderr, flush=True)
         digest, size = hashlib.sha256(), 0
         try:
-            with urlopen(source["url"], timeout=60) as response:
-                check_url(response.url, microsoft)
-                with destination.open("wb") as output:
-                    while chunk := response.read(1024 * 1024):
-                        size += len(chunk)
-                        if size > source["bytes"]:
-                            raise ValueError(f"Download size mismatch: {source['filename']}")
-                        digest.update(chunk)
-                        output.write(chunk)
+            with destination.open("wb") as output, closing(response_chunks(url, microsoft, deadline)) as chunks:
+                for chunk in chunks:
+                    size += len(chunk)
+                    if size > source["bytes"]:
+                        raise ValueError(f"Download size mismatch: {source['filename']}")
+                    output.write(chunk)
+                    digest.update(chunk)
             if size != source["bytes"]:
-                raise OSError("Incomplete response")
-        except (OSError, HTTPException):
-            if attempt == 2:
-                raise
+                raise TransferError("Incomplete response")
+        except OSError as error:
+            message = f"Cannot write {source['filename']}: {error.strerror or error}"
+            raise OSError(error.errno, message, str(destination)) from error
+        except TransferError as error:
+            detail = f"{label} ({size}/{source['bytes']} bytes): {error}"
+            if deadline is not None and monotonic() >= deadline:
+                raise TimeoutError(f"{detail} ({MIRRORED_DOWNLOAD_BUDGET}s budget exhausted)") from error
+            if attempt == len(routes):
+                raise OSError(detail) from error
+            print(f"Retrying after failed download: {detail}", file=sys.stderr, flush=True)
             continue
         if digest.hexdigest() != source["sha256"]:
             raise ValueError(f"Download SHA-256 mismatch: {source['filename']}")

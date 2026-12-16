@@ -173,3 +173,33 @@ table.remove(appendices)
 local ordered = arrange(appendices, false).meta.zufe.appendices
 for i = 1, 26 do assert(stringify(ordered[i].content) == tostring(i)) end
 print(string.format("PASS sections: %d accepted, %d rejected with structural diagnostics", valid, invalid))
+
+-- The PDF metadata hook sees the old resource copies before Quarto refreshes them.
+local check_fonts = dofile("_extensions/zufe-thesis/pdf/fonts.lua")
+pandoc.system.with_temporary_directory("zufe-fonts", function(root)
+  local pdf = pandoc.path.join({root, "_extensions", "author", "zufe-thesis", "pdf"})
+  local function put(directory, name, bytes)
+    local fonts = pandoc.path.join({directory, "zufe-quarto-assets", "fonts"})
+    pandoc.system.make_directory(fonts, true)
+    local file = assert(io.open(pandoc.path.join({fonts, name}), "wb"))
+    file:write(bytes)
+    file:close()
+  end
+  assert(not check_fonts(pdf, root))
+  local block = string.rep("x", 65536)
+  put(pdf, "simsun.ttc", block .. "1")
+  local source = check_fonts(pdf, root)
+  assert(source:find("[ZUFE-FONTS]", 1, true) and not source:find("simsun.ttc", 1, true))
+  put(root, "simsun.ttc", block .. "1")
+  assert(check_fonts(pdf, root) == source)
+  put(root, "simsun.ttc", block .. "2")
+  assert(check_fonts(pdf, root):find("simsun.ttc", 1, true))
+  put(root, "simsun.ttf", "old")
+  put(root, "simli.ttf", "old")
+  local stale = check_fonts(pdf, root)
+  for _, name in ipairs({"simsun.ttc", "simsun.ttf", "simli.ttf"}) do
+    assert(stale:find(name, 1, true))
+  end
+  assert(check_fonts(root .. "/missing", root):find("simli.ttf", 1, true))
+end)
+print("PASS fonts: new, matching, changed and leftover PDF resources")
