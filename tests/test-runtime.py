@@ -16,6 +16,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = Path("/opt/zufe")
+BASE_IMAGE = next(
+    line.split("=", 1)[1] for line in (ROOT / ".docker/Dockerfile.local").read_text().splitlines()
+    if line.startswith("ARG BASE_IMAGE=")
+)
 
 
 def digest(path: Path) -> str:
@@ -57,9 +61,7 @@ class RuntimeMetadataTests(unittest.TestCase):
 
     def test_editor_manifest_matches_pinned_base_and_build_inputs(self):
         folder = ROOT / ".docker"
-        base = next(line.split("=", 1)[1].split("@")[-1] for line in (folder / "Dockerfile.local").read_text().splitlines()
-                    if line.startswith("ARG BASE_IMAGE="))
-        manifest = RUNTIME / f"inputs-{base}.sha256"
+        manifest = RUNTIME / f"inputs-{BASE_IMAGE.split('@')[-1]}.sha256"
         self.assertIn(str(manifest), self.receipt["files_sha256"])
         entries = {line.split("  ", 1)[1] for line in manifest.read_text().splitlines()}
         self.assertEqual(entries, {"Dockerfile.local", "fonts.conf", "fonts/setup.py", "fonts/sources.json",
@@ -233,9 +235,8 @@ config_file.write_text(json.dumps(config), encoding='utf-8')
         for name in ("build.cmd", "build.sh", "Dockerfile.local", "registries.txt"):
             shutil.copy2(ROOT / ".docker" / name, docker_files / name)
         self.entry = docker_files / "build.cmd"
-        # Exercise published digest selection even before the first Typst base is published.
-        self.base = "zufe-thesis-toolkit/zufe-quarto-base@sha256:" + "a" * 64
-        self.select_base("ghcr.io/" + self.base)
+        self.assertRegex(BASE_IMAGE, r"^ghcr\.io/zufe-thesis-toolkit/zufe-quarto-base@sha256:[0-9a-f]{64}$")
+        self.base = BASE_IMAGE.removeprefix("ghcr.io/")
         self.local_base = "zufe-quarto-base:local@" + self.base.split("@")[-1]
         self.bin = self.workspace / "bin"
         self.bin.mkdir()

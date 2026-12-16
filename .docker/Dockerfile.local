@@ -1,6 +1,5 @@
 # Only --target base may be published. Local, editor and verify contain private fonts.
-# Before publication, use this file's base stage. Pin the multi-platform image after publishing.
-ARG BASE_IMAGE=base
+ARG BASE_IMAGE=ghcr.io/zufe-thesis-toolkit/zufe-quarto-base@sha256:646b12b85b5efac86fa135280c7088ae1cd35e02032723f1522cb0750020aea6
 ARG BASE_REF=${BASE_IMAGE}
 
 # Debian trixie-slim, pinned by digest.
